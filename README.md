@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # smart_expense_ai
 
 A new Flutter project.
@@ -15,3 +16,7 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+=======
+# smart-expense-ai
+Un étudiant souhaite retrouver rapidement où part son budget et obtenir des catégories cohérentes pour ses dépenses courantes. Le projet combine formulaire, calculs, filtres et suggestions locales de catégories. 
+>>>>>>> 74ced621270f78817bcc02783c41cd3b5b1c12f8
