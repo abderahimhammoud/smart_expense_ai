@@ -1,7 +1,7 @@
 
 class Budget {
   final String month;
-  final double limitMad;
+  final double limitMad ;
 
   const Budget({
     required this.month,
