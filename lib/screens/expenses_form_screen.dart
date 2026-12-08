@@ -1,18 +1,17 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/expense.dart';
 import '../models/app_category.dart';
 import '../providers/expense_provider.dart';
+import '../theme/app_theme.dart';
+import '../theme/category_style.dart';
+import '../utils/formatters.dart';
 
 class ExpensesFormScreen extends StatefulWidget {
   final Expense? expense;
 
-  const ExpensesFormScreen({
-    super.key,
-    this.expense,
-  });
+  const ExpensesFormScreen({super.key, this.expense});
 
   @override
   State<ExpensesFormScreen> createState() => _ExpensesFormScreenState();
@@ -21,12 +20,15 @@ class ExpensesFormScreen extends StatefulWidget {
 class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
+  // Contrôlent le texte saisi dans les champs du formulaire.
   final _descriptionController = TextEditingController();
   final _amountController = TextEditingController();
 
+  // Valeurs choisies dans le formulaire avant l'enregistrement.
   DateTime _selectedDate = DateTime.now();
   String _selectedCategory = AppCategory.names.first;
 
+  // La présence d'une dépense indique que le formulaire est en modification.
   bool get _isEditing => widget.expense != null;
 
   @override
@@ -35,6 +37,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
 
     final expense = widget.expense;
 
+    // Préremplit les champs lorsque le formulaire reçoit une dépense existante.
     if (expense != null) {
       _descriptionController.text = expense.description;
       _amountController.text = expense.amountMad.toString();
@@ -48,12 +51,14 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
 
   @override
   void dispose() {
+    // Libère les contrôleurs lorsque l'écran du formulaire est fermé.
     _descriptionController.dispose();
     _amountController.dispose();
     super.dispose();
   }
 
   Future<void> _selectDate() async {
+    // Ouvre le calendrier et conserve la date choisie par l'utilisateur.
     final pickedDate = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
@@ -68,23 +73,22 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     }
   }
 
-  String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    return '$day/$month/${date.year}';
-  }
-
   void _saveExpense() {
+    // N'enregistre rien tant que les champs du formulaire ne sont pas valides.
     if (!_formKey.currentState!.validate()) return;
 
+    // Accepte aussi la virgule comme séparateur décimal.
     final amount = double.parse(
       _amountController.text.trim().replaceAll(',', '.'),
     );
 
+    // read récupère le provider sans écouter ses changements dans ce formulaire.
     final provider = context.read<ExpenseProvider>();
 
     final expense = Expense(
-      id: widget.expense?.id ??
+      // Garde l'identifiant en modification, sinon en crée un nouveau.
+      id:
+          widget.expense?.id ??
           DateTime.now().microsecondsSinceEpoch.toString(),
       description: _descriptionController.text.trim(),
       amountMad: amount,
@@ -92,6 +96,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       category: _selectedCategory,
     );
 
+    // Met à jour la dépense existante ou ajoute une nouvelle dépense.
     if (_isEditing) {
       provider.update(expense);
     } else {
@@ -110,7 +115,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(kSpace16),
         child: Form(
           key: _formKey,
           child: Column(
@@ -131,7 +136,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: kSpace16),
               TextFormField(
                 controller: _amountController,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -163,7 +168,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: kSpace16),
               InkWell(
                 onTap: _selectDate,
                 child: InputDecorator(
@@ -172,10 +177,10 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.calendar_today),
                   ),
-                  child: Text(_formatDate(_selectedDate)),
+                  child: Text(formatDate(_selectedDate)),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: kSpace16),
               DropdownButtonFormField<String>(
                 initialValue: _selectedCategory,
                 decoration: const InputDecoration(
@@ -183,21 +188,32 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.category),
                 ),
+                // Chaque catégorie reprend son icône et sa couleur du thème.
                 items: AppCategory.names.map((category) {
+                  final color = categoryColor(category);
+
                   return DropdownMenuItem<String>(
                     value: category,
-                    child: Text(category),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(categoryIcon(category), color: color),
+                        const SizedBox(width: kSpace8),
+                        Text(category),
+                      ],
+                    ),
                   );
                 }).toList(),
                 onChanged: (value) {
                   if (value != null) {
+                    // Met à jour la valeur sélectionnée et rafraîchit le menu.
                     setState(() {
                       _selectedCategory = value;
                     });
                   }
                 },
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: kSpace24),
               ElevatedButton.icon(
                 onPressed: _saveExpense,
                 icon: Icon(_isEditing ? Icons.save : Icons.add),
