@@ -1,13 +1,14 @@
 
 import 'package:flutter/material.dart';
 import '../models/category_rule.dart';
+import '../data/default_rules.dart';
 
 class RulesProvider extends ChangeNotifier {
   // Règles créées par l'utilisateur
   final List<CategoryRule> _userRules = [];
 
   // Règles par défaut : ajoutées dans M1-05
-  final List<CategoryRule> _defaultRules = [];
+  final List<CategoryRule> _defaultRules = defaultRules;
 
   // Getter : règles utilisateur d'abord, puis règles par défaut
   List<CategoryRule> get rules => List.unmodifiable([
