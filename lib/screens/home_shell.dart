@@ -33,6 +33,7 @@ class _HomeShellState extends State<HomeShell> {
 
       // Button to add a new expense.
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'home_shell_add_expense',
         onPressed: () {
           Navigator.pushNamed(context, Routes.form);
         },
