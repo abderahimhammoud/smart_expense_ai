@@ -7,6 +7,7 @@ import 'data/sample_data.dart';
 import 'providers/expense_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/rules_provider.dart';
+import 'routes.dart';
 
 void main() {
   runApp(
@@ -19,6 +20,7 @@ void main() {
         ),
         // Partage le budget global de l'utilisateur.
         ChangeNotifierProvider(create: (_) => BudgetProvider()),
+
         // Partage les règles personnalisées de catégorisation.
         ChangeNotifierProvider(create: (_) => RulesProvider()),
       ],
@@ -34,10 +36,18 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Smart Expense',
+
+      // Hide the debug banner.
+      debugShowCheckedModeBanner: false,
+
       // Applique le thème partagé défini dans le dossier theme.
       theme: AppTheme.light,
+
       // Affiche la structure principale de l'application au démarrage.
       home: const HomeShell(),
+
+      // Configure named application routes.
+      onGenerateRoute: onGenerateRoute,
     );
   }
 }
