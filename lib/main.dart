@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'theme/app_theme.dart';
 import 'screens/home_shell.dart';
+import 'data/sample_data.dart';
 import 'providers/expense_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/rules_provider.dart';
@@ -13,10 +14,11 @@ void main() {
     // Rend les providers disponibles dans tous les écrans de l'application.
     MultiProvider(
       providers: [
-        // Partage la liste des dépenses et ses opérations.
-        ChangeNotifierProvider(create: (_) => ExpenseProvider()),
-
-        // Partage les limites de budget par mois.
+        // Partage la liste des dépenses de l'utilisateur.
+        ChangeNotifierProvider(
+          create: (_) => ExpenseProvider(initial: sampleExpenses),
+        ),
+        // Partage le budget global de l'utilisateur.
         ChangeNotifierProvider(create: (_) => BudgetProvider()),
 
         // Partage les règles personnalisées de catégorisation.
