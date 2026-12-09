@@ -7,6 +7,7 @@ import '../providers/expense_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
 import '../utils/formatters.dart';
+import '../utils/validators.dart';
 
 class ExpensesFormScreen extends StatefulWidget {
   final Expense? expense;
@@ -57,19 +58,22 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     super.dispose();
   }
 
-  Future<void> _selectDate() async {
+  Future<void> _selectDate(FormFieldState<DateTime> field) async {
     // Ouvre le calendrier et conserve la date choisie par l'utilisateur.
+    final today = DateTime.now();
+    final lastDate = DateTime(today.year, today.month, today.day);
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
+      initialDate: _selectedDate.isAfter(lastDate) ? lastDate : _selectedDate,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      lastDate: lastDate,
     );
 
     if (pickedDate != null) {
       setState(() {
         _selectedDate = pickedDate;
       });
+      field.didChange(pickedDate);
     }
   }
 
@@ -129,12 +133,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.description),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Veuillez saisir une description';
-                  }
-                  return null;
-                },
+                validator: Validators.validateDescription,
               ),
               const SizedBox(height: kSpace16),
               TextFormField(
@@ -148,36 +147,24 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.money),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Veuillez saisir un montant';
-                  }
-
-                  final amount = double.tryParse(
-                    value.trim().replaceAll(',', '.'),
-                  );
-
-                  if (amount == null) {
-                    return 'Veuillez saisir un montant valide';
-                  }
-
-                  if (amount <= 0) {
-                    return 'Le montant doit être positif';
-                  }
-
-                  return null;
-                },
+                validator: Validators.validateAmount,
               ),
               const SizedBox(height: kSpace16),
-              InkWell(
-                onTap: _selectDate,
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Date',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.calendar_today),
+              // Inclut la date dans la validation du formulaire avant l'enregistrement.
+              FormField<DateTime>(
+                initialValue: _selectedDate,
+                validator: Validators.validateDate,
+                builder: (field) => InkWell(
+                  onTap: () => _selectDate(field),
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Date',
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.calendar_today),
+                      errorText: field.errorText,
+                    ),
+                    child: Text(formatDate(_selectedDate)),
                   ),
-                  child: Text(formatDate(_selectedDate)),
                 ),
               ),
               const SizedBox(height: kSpace16),
