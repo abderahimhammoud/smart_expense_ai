@@ -1,17 +1,28 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 
 import '../models/expense.dart';
+import '../services/storage_service.dart';
 
 class ExpenseProvider extends ChangeNotifier {
-  final List<Expense> _items = [];
+  final List<Expense> _items;
 
-  // Getter : consulter les dépenses sans modifier la liste
+  final StorageService? _storage;
+
+  ExpenseProvider({List<Expense>? initial, this._storage})
+    : _items = initial ?? [];
+  // Liste en lecture seule
   List<Expense> get all => List.unmodifiable(_items);
 
-  // Constructeur avec données initiales facultatives
-  ExpenseProvider({List<Expense>? initial}) {
-    if (initial != null) {
-      _items.addAll(initial);
+  // Sauvegarde automatique
+  Future<void> _save() async {
+    if (_storage == null) return;
+
+    try {
+      await _storage.saveExpenses(_items);
+    } catch (e) {
+      debugPrint('Erreur sauvegarde dépenses : $e');
     }
   }
 
@@ -19,19 +30,21 @@ class ExpenseProvider extends ChangeNotifier {
   void add(Expense expense) {
     _items.add(expense);
     notifyListeners();
+    unawaited(_save());
   }
 
-  // Modifier une dépense existante
+  // Modifier une dépense
   void update(Expense expense) {
     final index = _items.indexWhere((e) => e.id == expense.id);
 
     if (index != -1) {
       _items[index] = expense;
       notifyListeners();
+      unawaited(_save());
     }
   }
 
-  // Supprimer une dépense par son ID
+  // Supprimer une dépense
   void delete(String id) {
     final initialLength = _items.length;
 
@@ -39,6 +52,7 @@ class ExpenseProvider extends ChangeNotifier {
 
     if (_items.length != initialLength) {
       notifyListeners();
+      unawaited(_save());
     }
   }
 
@@ -49,9 +63,10 @@ class ExpenseProvider extends ChangeNotifier {
       ..addAll(expenses);
 
     notifyListeners();
+    unawaited(_save());
   }
 
-  // Récupérer les dépenses d'un mois sans modifier la liste originale
+  // Dépenses d'un mois
   List<Expense> expensesOfMonth(String monthKey) {
     return List.unmodifiable(
       _items.where((expense) {
