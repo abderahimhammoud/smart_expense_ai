@@ -1,4 +1,3 @@
-
 class AppCategory {
   static const List<String> names = [
     'Transport',

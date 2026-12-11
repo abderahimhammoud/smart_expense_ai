@@ -1,10 +1,4 @@
-
-enum BudgetStatus {
-  none,
-  ok,
-  warning,
-  exceeded,
-}
+enum BudgetStatus { none, ok, warning, exceeded }
 
 class BudgetInfo {
   final double? limit;
@@ -29,10 +23,7 @@ class BudgetInfo {
 class BudgetCalc {
   const BudgetCalc._();
 
-  static BudgetInfo calculate({
-    required double? limit,
-    required double spent,
-  }) {
+  static BudgetInfo calculate({required double? limit, required double spent}) {
     // Aucun budget défini
     if (limit == null || limit <= 0) {
       return BudgetInfo(

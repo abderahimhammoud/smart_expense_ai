@@ -1,11 +1,9 @@
-
 import '../models/expense.dart';
 
 /// Jeu de données fictives utilisé pour tester SmartExpense AI.
 /// 30 dépenses : 11 en octobre, 15 en novembre et 4 en décembre 2026.
 
 final List<Expense> sampleExpenses = [
-
   // ==========================================
   // OCTOBRE 2026 — Total : 1 450 MAD
   // ==========================================
@@ -102,7 +100,6 @@ final List<Expense> sampleExpenses = [
   // NOVEMBRE 2026 — Total : 1 668 MAD
   // Données de l'Annexe B du Plan de projet
   // ==========================================
-
   Expense(
     id: 'nov_01',
     description: 'Loyer chambre',
@@ -226,7 +223,6 @@ final List<Expense> sampleExpenses = [
   // ==========================================
   // DÉCEMBRE 2026 — 4 dépenses
   // ==========================================
-
   Expense(
     id: 'dec_01',
     description: 'Bus vers ENIAD',

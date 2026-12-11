@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_expense_ai/models/budget.dart';
 import 'package:smart_expense_ai/providers/budget_provider.dart';
@@ -7,10 +6,7 @@ import 'package:smart_expense_ai/services/budget_calc.dart';
 void main() {
   group('BudgetCalc Tests', () {
     test('0 dépense : statut ok', () {
-      final result = BudgetCalc.calculate(
-        limit: 1000,
-        spent: 0,
-      );
+      final result = BudgetCalc.calculate(limit: 1000, spent: 0);
 
       expect(result.remaining, 1000);
       expect(result.ratio, 0);
@@ -18,10 +14,7 @@ void main() {
     });
 
     test('50 % : statut ok', () {
-      final result = BudgetCalc.calculate(
-        limit: 1000,
-        spent: 500,
-      );
+      final result = BudgetCalc.calculate(limit: 1000, spent: 500);
 
       expect(result.remaining, 500);
       expect(result.ratio, 0.5);
@@ -29,10 +22,7 @@ void main() {
     });
 
     test('80 % : statut warning', () {
-      final result = BudgetCalc.calculate(
-        limit: 1000,
-        spent: 800,
-      );
+      final result = BudgetCalc.calculate(limit: 1000, spent: 800);
 
       expect(result.remaining, 200);
       expect(result.ratio, 0.8);
@@ -40,10 +30,7 @@ void main() {
     });
 
     test('100 % : statut warning', () {
-      final result = BudgetCalc.calculate(
-        limit: 1000,
-        spent: 1000,
-      );
+      final result = BudgetCalc.calculate(limit: 1000, spent: 1000);
 
       expect(result.remaining, 0);
       expect(result.ratio, 1);
@@ -51,10 +38,7 @@ void main() {
     });
 
     test('110 % : statut exceeded', () {
-      final result = BudgetCalc.calculate(
-        limit: 1000,
-        spent: 1100,
-      );
+      final result = BudgetCalc.calculate(limit: 1000, spent: 1100);
 
       expect(result.remaining, -100);
       expect(result.ratio, 1.1);
@@ -62,10 +46,7 @@ void main() {
     });
 
     test('Budget absent : statut none', () {
-      final result = BudgetCalc.calculate(
-        limit: null,
-        spent: 0,
-      );
+      final result = BudgetCalc.calculate(limit: null, spent: 0);
 
       expect(result.limit, isNull);
       expect(result.remaining, isNull);
@@ -79,12 +60,7 @@ void main() {
 
     setUp(() {
       provider = BudgetProvider(
-        initial: [
-          Budget(
-            month: '2026-11',
-            limitMad: 1000,
-          ),
-        ],
+        initial: [Budget(month: '2026-11', limitMad: 1000)],
       );
     });
 
@@ -104,17 +80,11 @@ void main() {
     });
 
     test('setLimit refuse une limite nulle', () {
-      expect(
-        () => provider.setLimit('2026-12', 0),
-        throwsArgumentError,
-      );
+      expect(() => provider.setLimit('2026-12', 0), throwsArgumentError);
     });
 
     test('setLimit refuse une limite négative', () {
-      expect(
-        () => provider.setLimit('2026-12', -100),
-        throwsArgumentError,
-      );
+      expect(() => provider.setLimit('2026-12', -100), throwsArgumentError);
     });
 
     test('setLimit ajoute un nouveau budget', () {

@@ -1,36 +1,43 @@
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
 import '../models/budget.dart';
 import '../services/budget_calc.dart';
+import '../services/storage_service.dart';
 
 class BudgetProvider extends ChangeNotifier {
   final List<Budget> _items;
 
-  BudgetProvider({List<Budget>? initial})
-      : _items = List<Budget>.from(initial ?? []);
+  final StorageService? _storage;
 
-  // Liste en lecture seule
+  BudgetProvider({List<Budget>? initial, this._storage})
+    : _items = initial ?? [];
+
   List<Budget> get all => List.unmodifiable(_items);
 
-  // Recherche du budget explicitement défini pour un mois
   Budget? _findBudget(String monthKey) {
     try {
-      return _items.firstWhere(
-        (budget) => budget.month == monthKey,
-      );
+      return _items.firstWhere((budget) => budget.month == monthKey);
     } catch (_) {
       return null;
     }
   }
 
-  // Retourne la limite du mois.
-  // Valeur par défaut définie dans le contrat M1-04.
+  Future<void> _save() async {
+    if (_storage == null) return;
+
+    try {
+      await _storage.saveBudgets(_items);
+    } catch (e) {
+      debugPrint('Erreur sauvegarde budgets : $e');
+    }
+  }
+
   double limitFor(String monthKey) {
     return _findBudget(monthKey)?.limitMad ?? 1800.0;
   }
 
-  // Ajouter ou modifier une limite
   void setLimit(String monthKey, double value) {
     if (value <= 0 || !value.isFinite) {
       throw ArgumentError(
@@ -38,14 +45,9 @@ class BudgetProvider extends ChangeNotifier {
       );
     }
 
-    final index = _items.indexWhere(
-      (budget) => budget.month == monthKey,
-    );
+    final index = _items.indexWhere((budget) => budget.month == monthKey);
 
-    final newBudget = Budget(
-      month: monthKey,
-      limitMad: value,
-    );
+    final newBudget = Budget(month: monthKey, limitMad: value);
 
     if (index == -1) {
       _items.add(newBudget);
@@ -54,27 +56,19 @@ class BudgetProvider extends ChangeNotifier {
     }
 
     notifyListeners();
+    unawaited(_save());
   }
 
-  // Informations métier pour un mois
   BudgetInfo infoFor(String monthKey, double spent) {
     final budget = _findBudget(monthKey);
 
-    // Pas de budget explicitement défini
     if (budget == null) {
-      return BudgetCalc.calculate(
-        limit: null,
-        spent: spent,
-      );
+      return BudgetCalc.calculate(limit: null, spent: spent);
     }
 
-    return BudgetCalc.calculate(
-      limit: budget.limitMad,
-      spent: spent,
-    );
+    return BudgetCalc.calculate(limit: budget.limitMad, spent: spent);
   }
 
-  // Ajouter un budget
   void add(Budget budget) {
     if (budget.limitMad <= 0 || !budget.limitMad.isFinite) {
       throw ArgumentError('Budget invalide.');
@@ -86,17 +80,15 @@ class BudgetProvider extends ChangeNotifier {
 
     _items.add(budget);
     notifyListeners();
+    unawaited(_save());
   }
 
-  // Modifier un budget
   void update(Budget budget) {
     if (budget.limitMad <= 0 || !budget.limitMad.isFinite) {
       throw ArgumentError('Budget invalide.');
     }
 
-    final index = _items.indexWhere(
-      (item) => item.month == budget.month,
-    );
+    final index = _items.indexWhere((item) => item.month == budget.month);
 
     if (index == -1) {
       throw ArgumentError('Budget introuvable.');
@@ -104,18 +96,20 @@ class BudgetProvider extends ChangeNotifier {
 
     _items[index] = budget;
     notifyListeners();
+    unawaited(_save());
   }
 
-  // Supprimer un budget
   void delete(String monthKey) {
-    _items.removeWhere(
-      (budget) => budget.month == monthKey,
-    );
+    final oldLength = _items.length;
 
-    notifyListeners();
+    _items.removeWhere((budget) => budget.month == monthKey);
+
+    if (_items.length != oldLength) {
+      notifyListeners();
+      unawaited(_save());
+    }
   }
 
-  // Remplacer tous les budgets
   void replaceAll(List<Budget> budgets) {
     if (budgets.any(
       (budget) => budget.limitMad <= 0 || !budget.limitMad.isFinite,
@@ -128,5 +122,6 @@ class BudgetProvider extends ChangeNotifier {
       ..addAll(budgets);
 
     notifyListeners();
+    unawaited(_save());
   }
 }

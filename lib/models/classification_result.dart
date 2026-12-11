@@ -1,4 +1,3 @@
-
 class ClassificationResult {
   final String category;
   final String? matchedKeyword;
