@@ -6,18 +6,68 @@ import '../utils/formatters.dart';
 import '../widgets/summary_card.dart';
 import '../widgets/section_header.dart';
 
+import 'package:provider/provider.dart';
+
+import '../providers/budget_provider.dart';
+import '../providers/expense_provider.dart';
+import '../services/stats_service.dart';
+import '../widgets/empty_state.dart';
+
 /// Displays the monthly financial dashboard.
 /// Uses static demonstration data for the initial UI.
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
-  // Static financial data.
-  static const double budget = 1800.0;
-  static const double spent = 1250.0;
-  static const double remaining = budget - spent;
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  // Selected month.
+  String _month = monthKey(DateTime.now());
+
+  // Changes the selected month by the given offset.
+  void _changeMonth(int offset) {
+    final parts = _month.split('-');
+
+    final year = int.parse(parts[0]);
+    final month = int.parse(parts[1]);
+
+    final newDate = DateTime(year, month + offset, 1);
+
+    setState(() {
+      _month = monthKey(newDate);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    // Listen to expense changes.
+    final expenses = context.watch<ExpenseProvider>();
+
+    // Listen to budget changes.
+    final budgets = context.watch<BudgetProvider>();
+
+    // Retrieve expenses for the selected month.
+    final monthList = expenses.expensesOfMonth(_month);
+
+    // Calculate the total monthly expenses.
+    final monthSpent = StatsService.total(monthList);
+
+    // Retrieve the monthly budget.
+    final monthBudget = budgets.limitFor(_month);
+
+    // Calculate the remaining budget.
+    final monthRemaining = monthBudget - monthSpent;
+    // Retrieve the three highest spending categories.
+    final topCategories = StatsService.topCategories(monthList, 3);
+    // Sort monthly expenses from newest to oldest.
+    final sortedExpenses = monthList.toList();
+
+    sortedExpenses.sort((a, b) => b.date.compareTo(a.date));
+
+    // Retrieve the three most recent expenses.
+    final recentExpenses = sortedExpenses.take(3).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Tableau de bord')),
 
@@ -25,12 +75,17 @@ class DashboardScreen extends StatelessWidget {
         padding: const EdgeInsets.all(kSpace16),
 
         children: [
+          // Month navigation.
+          _buildMonthSelector(context),
+
+          const SizedBox(height: kSpace8),
+
           // 1. Monthly summary.
           const SectionHeader('Résumé mensuel'),
 
           SummaryCard(
             title: 'Budget mensuel',
-            value: formatMad(budget),
+            value: formatMad(monthBudget),
             icon: Icons.account_balance_wallet,
             color: AppTheme.primaryColor,
           ),
@@ -39,7 +94,7 @@ class DashboardScreen extends StatelessWidget {
 
           SummaryCard(
             title: 'Total dépensé',
-            value: formatMad(spent),
+            value: formatMad(monthSpent),
             icon: Icons.receipt_long,
             color: AppTheme.secondaryColor,
           ),
@@ -48,11 +103,12 @@ class DashboardScreen extends StatelessWidget {
 
           SummaryCard(
             title: 'Budget restant',
-            value: formatMad(remaining),
+            value: formatMad(monthRemaining),
             icon: Icons.savings,
-            color: AppTheme.successColor,
+            color: monthRemaining < 0
+                ? AppTheme.errorColor
+                : AppTheme.successColor,
           ),
-
           const SizedBox(height: kSpace16),
 
           // 2. Top expense categories.
@@ -61,20 +117,25 @@ class DashboardScreen extends StatelessWidget {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(kSpace16),
+              child: topCategories.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.pie_chart_outline,
+                      message: 'Aucune dépense pour ce mois.',
+                    )
+                  : Column(
+                      children: [
+                        for (int i = 0; i < topCategories.length; i++) ...[
+                          _buildCategoryRow(
+                            topCategories[i].key,
+                            topCategories[i].value,
+                            monthSpent,
+                          ),
 
-              child: Column(
-                children: [
-                  _buildCategoryRow('Alimentation', 500.0),
-
-                  const SizedBox(height: kSpace16),
-
-                  _buildCategoryRow('Transport', 350.0),
-
-                  const SizedBox(height: kSpace16),
-
-                  _buildCategoryRow('Études', 250.0),
-                ],
-              ),
+                          if (i < topCategories.length - 1)
+                            const SizedBox(height: kSpace16),
+                        ],
+                      ],
+                    ),
             ),
           ),
 
@@ -84,19 +145,25 @@ class DashboardScreen extends StatelessWidget {
           const SectionHeader('Dernières dépenses'),
 
           Card(
-            child: Column(
-              children: [
-                _buildExpenseTile('Taxi', 'Transport', 25.0),
+            child: recentExpenses.isEmpty
+                ? const EmptyState(
+                    icon: Icons.receipt_long,
+                    message: 'Aucune dépense pour ce mois.',
+                  )
+                : Column(
+                    children: [
+                      for (int i = 0; i < recentExpenses.length; i++) ...[
+                        _buildExpenseTile(
+                          recentExpenses[i].description,
+                          recentExpenses[i].category,
+                          recentExpenses[i].amountMad,
+                        ),
 
-                const Divider(height: 1),
-
-                _buildExpenseTile('Déjeuner', 'Alimentation', 45.0),
-
-                const Divider(height: 1),
-
-                _buildExpenseTile('Impression du cours', 'Études', 15.0),
-              ],
-            ),
+                        if (i < recentExpenses.length - 1)
+                          const Divider(height: 1),
+                      ],
+                    ],
+                  ),
           ),
 
           // Bottom space to avoid overlap with the FAB.
@@ -106,17 +173,54 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  // Builds the month navigation selector.
+  Widget _buildMonthSelector(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace8),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Mois précédent',
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () {
+                _changeMonth(-1);
+              },
+            ),
+
+            Expanded(
+              child: Text(
+                monthLabel(_month),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+
+            IconButton(
+              tooltip: 'Mois suivant',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () {
+                _changeMonth(1);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Builds a category row with its amount and progress bar.
-  Widget _buildCategoryRow(String category, double amount) {
+  Widget _buildCategoryRow(String category, double amount, double totalSpent) {
     final color = categoryColor(category);
 
-    final double ratio = spent > 0
-        ? (amount / spent).clamp(0.0, 1.0).toDouble()
+    // Calculate the category's share of total expenses.
+    final double ratio = totalSpent > 0
+        ? (amount / totalSpent).clamp(0.0, 1.0).toDouble()
         : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-
       children: [
         Row(
           children: [
