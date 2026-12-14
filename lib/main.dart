@@ -7,22 +7,44 @@ import 'data/sample_data.dart';
 import 'providers/expense_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/rules_provider.dart';
+import 'services/storage_service.dart';
 import 'routes.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Service de persistance
+  final storage = StorageService();
+
+  // Vérifier si des dépenses ont déjà été enregistrées
+  final hasSavedExpenses = await storage.hasSavedExpenses();
+
+  // Charger les données
+  final expenses = hasSavedExpenses
+      ? await storage.loadExpenses()
+      : sampleExpenses;
+
+  final budgets = await storage.loadBudgets();
+  final userRules = await storage.loadRules();
+
+  // Premier lancement : enregistrer les données d'exemple
+  if (!hasSavedExpenses) {
+    await storage.saveExpenses(expenses);
+  }
+
   runApp(
-    // Rend les providers disponibles dans tous les écrans de l'application.
     MultiProvider(
       providers: [
-        // Partage la liste des dépenses de l'utilisateur.
         ChangeNotifierProvider(
-          create: (_) => ExpenseProvider(initial: sampleExpenses),
+          create: (_) => ExpenseProvider(initial: expenses, storage: storage),
         ),
-        // Partage le budget global de l'utilisateur.
-        ChangeNotifierProvider(create: (_) => BudgetProvider()),
-
-        // Partage les règles personnalisées de catégorisation.
-        ChangeNotifierProvider(create: (_) => RulesProvider()),
+        ChangeNotifierProvider(
+          create: (_) => BudgetProvider(initial: budgets, storage: storage),
+        ),
+        ChangeNotifierProvider(
+          create: (_) =>
+              RulesProvider(initialUserRules: userRules, storage: storage),
+        ),
       ],
       child: const MyApp(),
     ),
@@ -36,17 +58,9 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Smart Expense',
-
-      // Hide the debug banner.
       debugShowCheckedModeBanner: false,
-
-      // Applique le thème partagé défini dans le dossier theme.
       theme: AppTheme.light,
-
-      // Affiche la structure principale de l'application au démarrage.
       home: const HomeShell(),
-
-      // Configure named application routes.
       onGenerateRoute: onGenerateRoute,
     );
   }

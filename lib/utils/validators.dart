@@ -1,4 +1,3 @@
-
 class Validators {
   static String? validateDescription(String? value) {
     if (value == null || value.trim().isEmpty) {
@@ -50,17 +49,9 @@ class Validators {
     final today = DateTime.now();
 
     // Compare les jours calendaires, sans rendre aujourd'hui invalide selon l'heure.
-    final selectedDate = DateTime(
-      value.year,
-      value.month,
-      value.day,
-    );
+    final selectedDate = DateTime(value.year, value.month, value.day);
 
-    final currentDate = DateTime(
-      today.year,
-      today.month,
-      today.day,
-    );
+    final currentDate = DateTime(today.year, today.month, today.day);
 
     if (selectedDate.isAfter(currentDate)) {
       return 'La date ne peut pas être dans le futur';

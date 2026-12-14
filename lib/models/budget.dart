@@ -1,18 +1,11 @@
-
 class Budget {
   final String month;
-  final double limitMad ;
+  final double limitMad;
 
-  const Budget({
-    required this.month,
-    required this.limitMad,
-  });
+  const Budget({required this.month, required this.limitMad});
 
   // Créer une copie avec certaines modifications
-  Budget copyWith({
-    String? month,
-    double? limitMad,
-  }) {
+  Budget copyWith({String? month, double? limitMad}) {
     return Budget(
       month: month ?? this.month,
       limitMad: limitMad ?? this.limitMad,
@@ -21,10 +14,7 @@ class Budget {
 
   // Convertir le budget en JSON
   Map<String, dynamic> toJson() {
-    return {
-      'month': month,
-      'limitMad': limitMad,
-    };
+    return {'month': month, 'limitMad': limitMad};
   }
 
   // Créer un budget depuis JSON
@@ -38,9 +28,7 @@ class Budget {
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        other is Budget &&
-            other.month == month &&
-            other.limitMad == limitMad;
+        other is Budget && other.month == month && other.limitMad == limitMad;
   }
 
   @override

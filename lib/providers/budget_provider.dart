@@ -1,49 +1,127 @@
+import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+
 import '../models/budget.dart';
+import '../services/budget_calc.dart';
+import '../services/storage_service.dart';
 
 class BudgetProvider extends ChangeNotifier {
-  final List<Budget> _items = [];
+  final List<Budget> _items;
 
-  BudgetProvider({List<Budget>? initial}) {
-    if (initial != null) {
-      _items.addAll(initial);
+  final StorageService? _storage;
+
+  BudgetProvider({List<Budget>? initial, this._storage})
+    : _items = initial ?? [];
+
+  List<Budget> get all => List.unmodifiable(_items);
+
+  Budget? _findBudget(String monthKey) {
+    try {
+      return _items.firstWhere((budget) => budget.month == monthKey);
+    } catch (_) {
+      return null;
     }
   }
 
-  // Retourner la limite d'un mois
-  // Si aucun budget n'existe, retourner 1800 MAD
+  Future<void> _save() async {
+    if (_storage == null) return;
+
+    try {
+      await _storage.saveBudgets(_items);
+    } catch (e) {
+      debugPrint('Erreur sauvegarde budgets : $e');
+    }
+  }
+
   double limitFor(String monthKey) {
-    for (final budget in _items) {
-      if (budget.month == monthKey) {
-        return budget.limitMad;
-      }
-    }
-
-    return 1800.0;
+    return _findBudget(monthKey)?.limitMad ?? 1800.0;
   }
 
-  // Ajouter ou modifier la limite d'un mois
   void setLimit(String monthKey, double value) {
-    if (value <= 0) {
-      throw ArgumentError('Budget must be greater than zero');
+    if (value <= 0 || !value.isFinite) {
+      throw ArgumentError(
+        'La limite du budget doit être strictement positive.',
+      );
     }
 
-    final index = _items.indexWhere(
-      (budget) => budget.month == monthKey,
-    );
+    final index = _items.indexWhere((budget) => budget.month == monthKey);
 
-    final newBudget = Budget(
-      month: monthKey,
-      limitMad: value,
-    );
+    final newBudget = Budget(month: monthKey, limitMad: value);
 
-    if (index != -1) {
-      _items[index] = newBudget;
-    } else {
+    if (index == -1) {
       _items.add(newBudget);
+    } else {
+      _items[index] = newBudget;
     }
 
     notifyListeners();
+    unawaited(_save());
+  }
+
+  BudgetInfo infoFor(String monthKey, double spent) {
+    final budget = _findBudget(monthKey);
+
+    if (budget == null) {
+      return BudgetCalc.calculate(limit: null, spent: spent);
+    }
+
+    return BudgetCalc.calculate(limit: budget.limitMad, spent: spent);
+  }
+
+  void add(Budget budget) {
+    if (budget.limitMad <= 0 || !budget.limitMad.isFinite) {
+      throw ArgumentError('Budget invalide.');
+    }
+
+    if (_findBudget(budget.month) != null) {
+      throw ArgumentError('Un budget existe déjà pour ce mois.');
+    }
+
+    _items.add(budget);
+    notifyListeners();
+    unawaited(_save());
+  }
+
+  void update(Budget budget) {
+    if (budget.limitMad <= 0 || !budget.limitMad.isFinite) {
+      throw ArgumentError('Budget invalide.');
+    }
+
+    final index = _items.indexWhere((item) => item.month == budget.month);
+
+    if (index == -1) {
+      throw ArgumentError('Budget introuvable.');
+    }
+
+    _items[index] = budget;
+    notifyListeners();
+    unawaited(_save());
+  }
+
+  void delete(String monthKey) {
+    final oldLength = _items.length;
+
+    _items.removeWhere((budget) => budget.month == monthKey);
+
+    if (_items.length != oldLength) {
+      notifyListeners();
+      unawaited(_save());
+    }
+  }
+
+  void replaceAll(List<Budget> budgets) {
+    if (budgets.any(
+      (budget) => budget.limitMad <= 0 || !budget.limitMad.isFinite,
+    )) {
+      throw ArgumentError('Un ou plusieurs budgets sont invalides.');
+    }
+
+    _items
+      ..clear()
+      ..addAll(budgets);
+
+    notifyListeners();
+    unawaited(_save());
   }
 }
