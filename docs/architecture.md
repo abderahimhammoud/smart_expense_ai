@@ -143,7 +143,7 @@ API publique :
 ```dart
 List<CategoryRule> get rules;
 
-void addUserRule(CategoryRule rule);
+bool addUserRule(CategoryRule rule);
 
 void removeRule(CategoryRule rule);
 
@@ -153,6 +153,14 @@ void resetDefaults();
 Les règles utilisateur sont placées avant les règles par défaut.
 
 La liste des règles par défaut reste vide pour le moment. Elle sera complétée dans M1-05.
+
+Dans M3, le formulaire insère `RememberRuleOption` lorsque la catégorie choisie
+diffère de la suggestion. Le mot-clé proposé est le premier mot significatif
+de la description, normalisé. À l'enregistrement, si l'option est cochée,
+appeler `addUserRule(CategoryRule(keyword: keyword, category: category, isUser: true))`.
+
+`addUserRule` refuse les mots-clés vides et ceux déjà présents pour la même
+catégorie.
 
 ## 5. Enregistrement des Providers
 
