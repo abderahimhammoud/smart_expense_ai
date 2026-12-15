@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
 import '../utils/formatters.dart';
 import '../widgets/summary_card.dart';
+import '../widgets/budget_alert_banner.dart';
 import '../widgets/budget_progress_card.dart';
 import '../widgets/section_header.dart';
 
@@ -120,6 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: kSpace8),
           BudgetProgressCard(budgetInfo: budgetInfo),
+          BudgetAlertBanner(budgetInfo: budgetInfo),
           const SizedBox(height: kSpace8),
 
           // 2. Top expense categories.
