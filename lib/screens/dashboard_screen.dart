@@ -12,9 +12,9 @@ import '../providers/budget_provider.dart';
 import '../providers/expense_provider.dart';
 import '../services/stats_service.dart';
 import '../widgets/empty_state.dart';
+import '../services/budget_calc.dart';
 
-/// Displays the monthly financial dashboard.
-/// Uses static demonstration data for the initial UI.
+/// Displays the monthly financial dashboard using live provider data.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -54,11 +54,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Calculate the total monthly expenses.
     final monthSpent = StatsService.total(monthList);
 
-    // Retrieve the monthly budget.
-    final monthBudget = budgets.limitFor(_month);
+    // Retrieve budget information for the selected month.
+    final budgetInfo = budgets.infoFor(_month, monthSpent);
 
-    // Calculate the remaining budget.
-    final monthRemaining = monthBudget - monthSpent;
+    // Choose a color according to the budget status.
+    final budgetColor = budgetInfo.status == BudgetStatus.exceeded
+        ? AppTheme.errorColor
+        : budgetInfo.status == BudgetStatus.warning
+        ? Colors.orange
+        : budgetInfo.status == BudgetStatus.none
+        ? AppTheme.primaryColor
+        : AppTheme.successColor;
     // Retrieve the three highest spending categories.
     final topCategories = StatsService.topCategories(monthList, 3);
     // Sort monthly expenses from newest to oldest.
@@ -85,7 +91,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           SummaryCard(
             title: 'Budget mensuel',
-            value: formatMad(monthBudget),
+            value: budgetInfo.limit == null
+                ? 'Non défini'
+                : formatMad(budgetInfo.limit!),
             icon: Icons.account_balance_wallet,
             color: AppTheme.primaryColor,
           ),
@@ -103,11 +111,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           SummaryCard(
             title: 'Budget restant',
-            value: formatMad(monthRemaining),
+            value: budgetInfo.remaining == null
+                ? 'Non défini'
+                : formatMad(budgetInfo.remaining!),
             icon: Icons.savings,
-            color: monthRemaining < 0
-                ? AppTheme.errorColor
-                : AppTheme.successColor,
+            color: budgetColor,
           ),
           const SizedBox(height: kSpace16),
 
