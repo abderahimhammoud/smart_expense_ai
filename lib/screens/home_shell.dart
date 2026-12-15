@@ -18,12 +18,14 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
   // Main screens of the application.
-  final List<Widget> _screens = [
-    DashboardScreen(),
+  late final List<Widget> _screens = [
+    DashboardScreen(onSeeAll: () => _selectTab(1)),
     ExpensesScreen(),
     StatsScreen(),
     SettingsScreen(),
   ];
+
+  void _selectTab(int index) => setState(() => _index = index);
 
   @override
   Widget build(BuildContext context) {
@@ -31,25 +33,23 @@ class _HomeShellState extends State<HomeShell> {
       // Keeps the state of each screen.
       body: IndexedStack(index: _index, children: _screens),
 
-      // Button to add a new expense.
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'home_shell_add_expense',
-        onPressed: () {
-          Navigator.pushNamed(context, Routes.form);
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Ajouter'),
-      ),
+      // ExpensesScreen already provides its own add button.
+      floatingActionButton: _index == 1
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'home_shell_add_expense',
+              onPressed: () {
+                Navigator.pushNamed(context, Routes.form);
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Ajouter'),
+            ),
 
       // Bottom navigation bar.
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
 
-        onDestinationSelected: (int index) {
-          setState(() {
-            _index = index;
-          });
-        },
+        onDestinationSelected: _selectTab,
 
         destinations: const [
           NavigationDestination(
