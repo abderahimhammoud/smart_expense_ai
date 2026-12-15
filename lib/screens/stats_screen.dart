@@ -1,176 +1,216 @@
-import 'package:flutter/material.dart';
 
-// Importation du thème et des styles de l'application.
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/expense_provider.dart';
+import '../services/stats_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
-
-// Importation des fonctions de formatage.
 import '../utils/formatters.dart';
-
-// Importation des widgets réutilisables créés par M2.
 import '../widgets/empty_state.dart';
 import '../widgets/section_header.dart';
 import '../widgets/summary_card.dart';
 
-/// Écran des statistiques.
-///
-/// Cette version utilise des données fictives pour la maquette M4-04.
-/// Aucune connexion à la base de données ou au Provider n'est nécessaire.
-class StatsScreen extends StatelessWidget {
+class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
 
-  // ------------------------------------------------------------
-  // 1. DONNÉES FICTIVES
-  // ------------------------------------------------------------
+  @override
+  State<StatsScreen> createState() => _StatsScreenState();
+}
 
-  /// Liste des dépenses fictives réparties par catégorie.
-  ///
-  /// Chaque élément contient :
-  /// - Le nom de la catégorie.
-  /// - Le montant dépensé en MAD.
-  /// - Le pourcentage du total général.
-  static const List<_CategoryStat> _categories = [
-    _CategoryStat('Transport', 800, 20),
-    _CategoryStat('Alimentation', 1200, 30),
-    _CategoryStat('Études', 400, 10),
-    _CategoryStat('Logement', 800, 20),
-    _CategoryStat('Loisirs', 300, 7.5),
-    _CategoryStat('Santé', 200, 5),
-    _CategoryStat('Communication', 200, 5),
-    _CategoryStat('Autres', 100, 2.5),
-  ];
+class _StatsScreenState extends State<StatsScreen> {
+  late String _monthA;
+  late String _monthB;
 
-  /// Total général des dépenses fictives.
-  static const double _total = 4000;
+  @override
+  void initState() {
+    super.initState();
 
-  /// Données fictives pour comparer deux périodes.
-  ///
-  /// Chaque catégorie contient :
-  /// - Le montant de la période précédente.
-  /// - Le montant de la période actuelle.
-  static const List<_ComparisonStat> _comparisons = [
-    _ComparisonStat('Alimentation', 1000, 1200),
-    _ComparisonStat('Transport', 700, 800),
-    _ComparisonStat('Logement', 800, 800),
-    _ComparisonStat('Loisirs', 400, 300),
-  ];
+    final now = DateTime.now();
 
-  // ------------------------------------------------------------
-  // 2. CONSTRUCTION DE L'ÉCRAN
-  // ------------------------------------------------------------
+    _monthB = monthKey(now);
+    _monthA = monthKey(DateTime(now.year, now.month - 1, 1));
+  }
+
+  // Generate the current month and the previous 23 months.
+  List<String> get _availableMonths {
+    final now = DateTime.now();
+
+    return List.generate(
+      24,
+      (index) => monthKey(
+        DateTime(now.year, now.month - index, 1),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Récupération du thème actuel de l'application.
-    final theme = Theme.of(context);
+    final expenseProvider = context.watch<ExpenseProvider>();
+
+    // Selected month's expenses.
+    final expenses = expenseProvider.expensesOfMonth(_monthB);
+
+    // Calculate category totals using StatsService.
+    final categoryTotals = StatsService.totalsByCategory(expenses);
+
+    final categories = categoryTotals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    // Calculate the general total using StatsService.
+    final total = StatsService.total(expenses);
+
+    // Expenses for the two comparison periods.
+    final expensesA = expenseProvider.expensesOfMonth(_monthA);
+    final expensesB = expenseProvider.expensesOfMonth(_monthB);
+
+    // Compare periods using StatsService.
+    final comparisons = StatsService.comparePeriods(
+      expensesA,
+      expensesB,
+    )..sort((a, b) {
+        final amountA = a.amountA > a.amountB
+            ? a.amountA
+            : a.amountB;
+
+        final amountB = b.amountA > b.amountB
+            ? b.amountA
+            : b.amountB;
+
+        return amountB.compareTo(amountA);
+      });
 
     return Scaffold(
-      // Barre supérieure de l'écran.
-      appBar: AppBar(title: const Text('Statistiques')),
-
-      // Contenu principal avec défilement vertical.
+      appBar: AppBar(
+        title: const Text('Statistiques'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(kSpace16),
         children: [
-          // Section : vue générale.
+          // 1. MONTH SELECTION
           const SectionHeader('Vue générale'),
 
-          // Carte affichant le total de toutes les dépenses.
+          _buildMonthSelector(
+            label: 'Mois analysé',
+            selectedMonth: _monthB,
+            onChanged: (value) {
+              setState(() {
+                _monthB = value;
+              });
+            },
+          ),
+
+          const SizedBox(height: kSpace16),
+
+          // 2. GENERAL TOTAL
           SummaryCard(
             title: 'Total général',
-            value: formatMad(_total),
+            value: formatMad(total),
             icon: Icons.account_balance_wallet,
             color: AppTheme.primaryColor,
           ),
 
-          // Section : répartition des dépenses par catégorie.
+          const SizedBox(height: kSpace16),
+
+          // 3. CATEGORY STATISTICS
           const SectionHeader('Dépenses par catégorie'),
 
-          // Affichage d'un message si aucune catégorie n'est disponible.
-          if (_categories.isEmpty)
+          if (expenses.isEmpty)
             const EmptyState(
               icon: Icons.bar_chart,
-              message: 'Aucune dépense disponible pour le moment.',
+              message: 'Aucune dépense pour ce mois.',
             )
-          else
-            // Affichage d'une carte pour chaque catégorie.
-            ..._categories.map((category) => _CategoryCard(category: category)),
-
-          // Section : comparaison entre deux périodes.
-          const SectionHeader('Comparaison'),
-
-          // Carte contenant les informations de comparaison.
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(kSpace16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Titre de la comparaison.
-                  Text(
-                    'Mois précédent vs mois actuel',
-                    style: theme.textTheme.titleMedium,
-                  ),
-
-                  const SizedBox(height: kSpace8),
-
-                  // Description de la comparaison.
-                  Text(
-                    'Comparaison des dépenses par catégorie',
-                    style: theme.textTheme.bodySmall,
-                  ),
-
-                  const SizedBox(height: kSpace16),
-
-                  // Affichage des résultats pour chaque catégorie.
-                  ..._comparisons.map(
-                    (comparison) => _ComparisonTile(comparison: comparison),
-                  ),
-                ],
-              ),
+          else ...[
+            Text(
+              '${categories.length} catégories',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
+
+            const SizedBox(height: kSpace8),
+
+            ...categories.map(
+              (category) => _buildCategoryCard(category, total),
+            ),
+          ],
+
+          const SizedBox(height: kSpace16),
+
+          // 4. PERIOD COMPARISON
+          const SectionHeader('Comparaison des périodes'),
+
+          _buildComparisonSection(
+            comparisons,
+            expensesA,
+            expensesB,
           ),
 
-          // Espacement à la fin de la liste.
           const SizedBox(height: kSpace24),
         ],
       ),
     );
   }
-}
 
-// ------------------------------------------------------------
-// 3. MODÈLE DES STATISTIQUES PAR CATÉGORIE
-// ------------------------------------------------------------
+  // MONTH SELECTOR
+  Widget _buildMonthSelector({
+    required String label,
+    required String selectedMonth,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
 
-/// Représente les statistiques d'une seule catégorie.
-///
-/// Ce modèle contient uniquement les données nécessaires
-/// à l'affichage de la maquette.
-class _CategoryStat {
-  final String name;
-  final double amount;
-  final double percentage;
+            const SizedBox(height: kSpace8),
 
-  const _CategoryStat(this.name, this.amount, this.percentage);
-}
+            DropdownButtonFormField<String>(
+              initialValue: selectedMonth,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.calendar_month),
+                border: OutlineInputBorder(),
+              ),
+              items: _availableMonths.map((month) {
+                return DropdownMenuItem<String>(
+                  value: month,
+                  child: Text(monthLabel(month)),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  onChanged(value);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-// ------------------------------------------------------------
-// 4. WIDGET D'AFFICHAGE D'UNE CATÉGORIE
-// ------------------------------------------------------------
-
-/// Affiche une catégorie avec son montant et sa barre de progression.
-class _CategoryCard extends StatelessWidget {
-  final _CategoryStat category;
-
-  const _CategoryCard({required this.category});
-
-  @override
-  Widget build(BuildContext context) {
+  // CATEGORY CARD
+  Widget _buildCategoryCard(
+    MapEntry<String, double> category,
+    double total,
+  ) {
     final theme = Theme.of(context);
 
-    // Récupération de la couleur officielle de la catégorie.
-    final color = categoryColor(category.name);
+    final name = category.key;
+    final amount = category.value;
+
+    // Prevent division by zero.
+    final percentage = total > 0
+        ? (amount / total) * 100
+        : 0.0;
+
+    final ratio = (percentage / 100).clamp(0.0, 1.0);
+    final color = categoryColor(name);
 
     return Card(
       margin: const EdgeInsets.only(bottom: kSpace8),
@@ -179,26 +219,25 @@ class _CategoryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Première ligne : icône, nom et montant.
             Row(
               children: [
-                // Icône associée à la catégorie.
-                Icon(categoryIcon(category.name), color: color),
+                Icon(
+                  categoryIcon(name),
+                  color: color,
+                ),
 
                 const SizedBox(width: kSpace8),
 
-                // Nom de la catégorie.
                 Expanded(
                   child: Text(
-                    category.name,
+                    name,
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
 
-                // Montant dépensé dans cette catégorie.
                 Text(
-                  formatMad(category.amount),
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  formatMad(amount),
+                  style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -207,25 +246,23 @@ class _CategoryCard extends StatelessWidget {
 
             const SizedBox(height: kSpace16),
 
-            // Deuxième ligne : barre de progression et pourcentage.
             Row(
               children: [
-                // Barre représentant le pourcentage des dépenses.
                 Expanded(
                   child: LinearProgressIndicator(
-                    value: category.percentage / 100,
-                    minHeight: 8,
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    value: ratio,
+                    minHeight: 9,
                     color: color,
+                    backgroundColor:
+                        theme.colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
 
-                const SizedBox(width: kSpace16),
+                const SizedBox(width: 12),
 
-                // Pourcentage des dépenses de cette catégorie.
                 Text(
-                  '${category.percentage.toStringAsFixed(1).replaceAll('.', ',')}%',
+                  '${percentage.toStringAsFixed(1).replaceAll('.', ',')}%',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -237,124 +274,233 @@ class _CategoryCard extends StatelessWidget {
       ),
     );
   }
-}
 
-// ------------------------------------------------------------
-// 5. MODÈLE DE COMPARAISON
-// ------------------------------------------------------------
+  // COMPARISON SECTION
+  Widget _buildComparisonSection(
+    List<ComparisonRow> comparisons,
+    List<dynamic> expensesA,
+    List<dynamic> expensesB,
+  ) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Choisissez deux périodes',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
 
-/// Représente les données de comparaison d'une catégorie.
-///
-/// previousAmount : montant de la période précédente.
-/// currentAmount  : montant de la période actuelle.
-class _ComparisonStat {
-  final String category;
-  final double previousAmount;
-  final double currentAmount;
+            const SizedBox(height: kSpace16),
 
-  const _ComparisonStat(this.category, this.previousAmount, this.currentAmount);
-}
+            _buildMonthSelector(
+              label: 'Période A',
+              selectedMonth: _monthA,
+              onChanged: (value) {
+                setState(() {
+                  _monthA = value;
+                });
+              },
+            ),
 
-// ------------------------------------------------------------
-// 6. WIDGET D'AFFICHAGE DE LA COMPARAISON
-// ------------------------------------------------------------
+            const SizedBox(height: kSpace8),
 
-/// Affiche l'évolution des dépenses d'une catégorie.
-class _ComparisonTile extends StatelessWidget {
-  final _ComparisonStat comparison;
+            _buildMonthSelector(
+              label: 'Période B',
+              selectedMonth: _monthB,
+              onChanged: (value) {
+                setState(() {
+                  _monthB = value;
+                });
+              },
+            ),
 
-  const _ComparisonTile({required this.comparison});
+            const SizedBox(height: kSpace16),
 
-  @override
-  Widget build(BuildContext context) {
+            Text(
+              '${monthLabel(_monthA)}  →  ${monthLabel(_monthB)}',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+
+            const SizedBox(height: kSpace16),
+
+            if (comparisons.isEmpty)
+              const EmptyState(
+                icon: Icons.compare_arrows,
+                message: 'Aucune dépense à comparer pour ces périodes.',
+              )
+            else ...[
+              _buildComparisonTable(comparisons),
+
+              const SizedBox(height: kSpace16),
+
+              _buildComparisonSynthesis(comparisons),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // COMPARISON TABLE
+  Widget _buildComparisonTable(List<ComparisonRow> comparisons) {
     final theme = Theme.of(context);
 
-    // Calcul de la différence entre les deux périodes.
-    final difference = comparison.currentAmount - comparison.previousAmount;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columnSpacing: 18,
+        horizontalMargin: 8,
+        columns: const [
+          DataColumn(label: Text('Catégorie')),
+          DataColumn(label: Text('A')),
+          DataColumn(label: Text('B')),
+          DataColumn(label: Text('Delta')),
+          DataColumn(label: Text('Delta %')),
+        ],
+        rows: comparisons.map((row) {
+          final isIncrease = row.delta > 0;
+          final isDecrease = row.delta < 0;
 
-    // Détermination de l'évolution des dépenses.
-    final isIncrease = difference > 0;
-    final isDecrease = difference < 0;
+          final color = isIncrease
+              ? AppTheme.errorColor
+              : isDecrease
+                  ? AppTheme.successColor
+                  : Colors.grey;
 
-    // Couleur selon l'évolution :
-    // Rouge : augmentation des dépenses.
-    // Vert  : diminution des dépenses.
-    // Gris  : aucune variation.
-    final color = isIncrease
-        ? AppTheme.errorColor
-        : isDecrease
-        ? AppTheme.successColor
-        : Colors.grey;
+          final icon = isIncrease
+              ? Icons.arrow_upward
+              : isDecrease
+                  ? Icons.arrow_downward
+                  : Icons.remove;
 
-    // Icône correspondant à l'évolution.
-    final icon = isIncrease
-        ? Icons.trending_up
-        : isDecrease
-        ? Icons.trending_down
-        : Icons.trending_flat;
+          final percentage = row.deltaPct == null
+              ? '—'
+              : '${row.deltaPct! > 0 ? '+' : ''}${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')}%';
 
-    // Texte décrivant l'évolution.
-    final status = isIncrease
-        ? 'Hausse'
-        : isDecrease
-        ? 'Baisse'
-        : 'Stable';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: kSpace8),
-      child: Column(
-        children: [
-          // Première ligne : catégorie et montant actuel.
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  comparison.category,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-
-              // Montant de la période actuelle.
-              Text(
-                formatMad(comparison.currentAmount),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: kSpace8),
-
-          // Deuxième ligne : ancien montant et évolution.
-          Row(
-            children: [
-              // Montant de la période précédente.
-              Expanded(
-                child: Text(
-                  'Précédent : ${formatMad(comparison.previousAmount)}',
+          return DataRow(
+            cells: [
+              DataCell(
+                Text(
+                  row.category,
                   style: theme.textTheme.bodySmall,
                 ),
               ),
 
-              // Icône indiquant la tendance.
-              Icon(icon, color: color, size: 18),
+              DataCell(Text(formatMad(row.amountA))),
 
-              const SizedBox(width: kSpace8),
+              DataCell(Text(formatMad(row.amountB))),
 
-              // Montant de la différence entre les périodes.
-              Text(
-                '$status : ${formatMad(difference.abs())}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.bold,
+              DataCell(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      color: color,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      formatMad(row.delta.abs()),
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              DataCell(
+                Text(
+                  percentage,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
-          ),
+          );
+        }).toList(),
+      ),
+    );
+  }
 
-          // Séparateur entre les catégories.
-          const Divider(height: kSpace24),
+  // AUTOMATIC SYNTHESIS
+  Widget _buildComparisonSynthesis(
+    List<ComparisonRow> comparisons,
+  ) {
+    final theme = Theme.of(context);
+
+    final increases = comparisons
+        .where((row) => row.delta > 0)
+        .toList()
+      ..sort((a, b) => b.delta.compareTo(a.delta));
+
+    final decreases = comparisons
+        .where((row) => row.delta < 0)
+        .toList()
+      ..sort((a, b) => a.delta.compareTo(b.delta));
+
+    String message;
+    Color color;
+    IconData icon;
+
+    if (increases.isNotEmpty) {
+      final row = increases.first;
+
+      if (row.deltaPct == null) {
+        message =
+            'Nouvelle dépense en ${row.category} : ${formatMad(row.amountB)}.';
+      } else {
+        message =
+            'Vous dépensez ${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')}% de plus en ${row.category}.';
+      }
+
+      color = AppTheme.errorColor;
+      icon = Icons.trending_up;
+    } else if (decreases.isNotEmpty) {
+      final row = decreases.first;
+
+      message =
+          'Vous dépensez ${row.deltaPct!.abs().toStringAsFixed(1).replaceAll('.', ',')}% de moins en ${row.category}.';
+
+      color = AppTheme.successColor;
+      icon = Icons.trending_down;
+    } else {
+      message = 'Vos dépenses sont stables entre ces deux périodes.';
+      color = theme.colorScheme.onSurfaceVariant;
+      icon = Icons.trending_flat;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(kSpace16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+
+          const SizedBox(width: kSpace8),
+
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
     );
