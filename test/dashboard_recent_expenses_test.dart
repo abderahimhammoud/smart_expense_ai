@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:smart_expense_ai/data/sample_data.dart';
 import 'package:smart_expense_ai/models/expense.dart';
 import 'package:smart_expense_ai/providers/budget_provider.dart';
 import 'package:smart_expense_ai/providers/expense_provider.dart';
@@ -64,6 +65,65 @@ void main() {
       .widgetList<ExpenseTile>(tiles)
       .map((tile) => tile.expense)
       .toList();
+
+  testWidgets('Mes dépenses permet de parcourir tout le jeu d’essai de M3', (
+    tester,
+  ) async {
+    final data = sampleExpenses.toList();
+    await showDashboard(tester, data, shell: true, size: const Size(360, 800));
+    await tester.tap(find.text('Dépenses'));
+    await tester.pumpAndSettle();
+    final list = find.descendant(
+      of: find.byType(ExpensesScreen),
+      matching: find.byType(ListView),
+    );
+    expect(
+      tester.widget<ListView>(list).childrenDelegate.estimatedChildCount,
+      data.length,
+    );
+    final byDate = data.toList()..sort((a, b) => b.date.compareTo(a.date));
+    expect(visible(tester).first, byDate.first);
+    await tester.scrollUntilVisible(
+      find.byWidgetPredicate(
+        (w) => w is ExpenseTile && w.expense == byDate.last,
+      ),
+      400,
+      scrollable: find.descendant(of: list, matching: find.byType(Scrollable)),
+    );
+    await tester.pumpAndSettle();
+    expect(visible(tester).last, byDate.last);
+  });
+
+  testWidgets('À 360 × 800, un ajout rend Voir tout actif dans HomeShell', (
+    tester,
+  ) async {
+    final provider = await showDashboard(
+      tester,
+      [],
+      shell: true,
+      size: const Size(360, 800),
+    );
+    provider.add(item(1));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      seeAll,
+      200,
+      scrollable: find.descendant(
+        of: find.byType(DashboardScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(visible(tester), [item(1)]);
+    await tester.tap(seeAll);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExpensesScreen), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(visible(tester), [item(1)]);
+  });
 
   testWidgets('Mois vide sans bouton ni dépense', (tester) async {
     await showDashboard(tester, []);
