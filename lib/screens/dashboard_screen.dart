@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
 import '../utils/formatters.dart';
 import '../widgets/summary_card.dart';
+import '../widgets/budget_progress_card.dart';
 import '../widgets/section_header.dart';
 
 import 'package:provider/provider.dart';
@@ -117,7 +118,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             icon: Icons.savings,
             color: budgetColor,
           ),
-          const SizedBox(height: kSpace16),
+          const SizedBox(height: kSpace8),
+          BudgetProgressCard(budgetInfo: budgetInfo),
+          const SizedBox(height: kSpace8),
 
           // 2. Top expense categories.
           const SectionHeader('Catégories principales'),
