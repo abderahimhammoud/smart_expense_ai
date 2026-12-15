@@ -1,11 +1,11 @@
 {
-    "name": "smart_expense_ai",
-    "short_name": "smart_expense_ai",
+    "name": "FinFloussi",
+    "short_name": "FinFloussi",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "FinFloussi — gérez vos dépenses simplement.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
