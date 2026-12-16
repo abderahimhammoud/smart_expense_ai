@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
 import '../utils/formatters.dart';
 import '../widgets/summary_card.dart';
+import '../widgets/budget_alert_banner.dart';
 import '../widgets/budget_progress_card.dart';
 import '../widgets/section_header.dart';
 
@@ -20,8 +21,9 @@ import '../services/budget_calc.dart';
 
 /// Displays the monthly financial dashboard using live provider data.
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, this.onSeeAll, this.today});
+  const DashboardScreen({super.key, this.onSeeAll});
 
+  final bool reserveFabSpace;
   final VoidCallback? onSeeAll;
   final DateTime? today;
 
@@ -75,7 +77,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final budgetColor = budgetInfo.status == BudgetStatus.exceeded
         ? AppTheme.errorColor
         : budgetInfo.status == BudgetStatus.warning
-        ? Colors.orange
+        ? AppTheme.warningColor
         : budgetInfo.status == BudgetStatus.none
         ? AppTheme.primaryColor
         : AppTheme.successColor;
@@ -134,6 +136,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: kSpace8),
           BudgetProgressCard(budgetInfo: budgetInfo),
+          BudgetAlertBanner(budgetInfo: budgetInfo),
           if (projection != null) ...[
             const SizedBox(height: kSpace8),
             _buildProjectionCard(projection, budgetInfo.limit),
@@ -195,15 +198,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _RecentExpense(key: ValueKey(expense.id), expense: expense),
 
           // Bottom space to avoid overlap with the FAB.
-          const SizedBox(height: 96),
+          if (widget.reserveFabSpace) const SizedBox(height: 96),
         ],
       ),
     );
   }
 
   Widget _buildProjectionCard(double projection, double? limit) {
+    final colors = Theme.of(context).colorScheme;
     final warning = limit != null && projection > limit;
-    final color = warning ? AppTheme.warningColor : AppTheme.secondaryColor;
+    final color = warning ? colors.budgetWarning : colors.secondary;
     final style = Theme.of(context).textTheme;
 
     return Card(
@@ -229,9 +233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       text: formatMad(projection),
                       style: style.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: warning
-                            ? AppTheme.errorColor
-                            : AppTheme.primaryColor,
+                        color: warning ? colors.error : colors.budgetPrimary,
                       ),
                     ),
                     const TextSpan(text: ' à la fin du mois'),
@@ -285,7 +287,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // Builds a category row with its amount and progress bar.
   Widget _buildCategoryRow(String category, double amount, double totalSpent) {
-    final color = categoryColor(category);
+    final colors = Theme.of(context).colorScheme;
+    final base = categoryColor(category);
+    final color = colors.brightness == Brightness.dark
+        ? Color.lerp(base, colors.onSurface, 0.5)!
+        : base;
 
     // Calculate the category's share of total expenses.
     final double ratio = totalSpent > 0
@@ -295,27 +301,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: kSpace8,
+          runSpacing: kSpace8,
           children: [
-            Icon(categoryIcon(category), color: color),
-
-            const SizedBox(width: kSpace8),
-
-            Expanded(
-              child: Text(
-                category,
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(categoryIcon(category), color: color),
+                const SizedBox(width: kSpace8),
+                Flexible(
+                  child: Text(
+                    category,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
             ),
-
-            const SizedBox(width: kSpace8),
-
-            Flexible(
-              child: Text(
-                formatMad(amount),
-                textAlign: TextAlign.end,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+            Text(
+              formatMad(amount),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
         ),

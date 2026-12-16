@@ -17,24 +17,25 @@ class BudgetProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final (color, icon, message) = switch (budgetInfo.status) {
       BudgetStatus.ok => (
-        AppTheme.successColor,
+        colors.budgetSuccess,
         Icons.check_circle_outline,
         'Budget maîtrisé',
       ),
       BudgetStatus.warning => (
-        AppTheme.warningColor,
+        colors.budgetWarning,
         Icons.warning_amber_rounded,
         'Attention au budget',
       ),
       BudgetStatus.exceeded => (
-        AppTheme.errorColor,
+        colors.error,
         Icons.error_outline,
         'Budget dépassé',
       ),
       BudgetStatus.none => (
-        Colors.grey,
+        colors.onSurfaceVariant,
         Icons.account_balance_wallet_outlined,
         'Aucun budget défini pour ce mois.',
       ),
@@ -69,7 +70,7 @@ class BudgetProgressCard extends StatelessWidget {
                     child: Text(
                       percent,
                       style: styles.titleLarge?.copyWith(
-                        color: AppTheme.primaryColor,
+                        color: colors.budgetPrimary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
