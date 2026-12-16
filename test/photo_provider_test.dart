@@ -77,6 +77,35 @@ void main() {
     await setup();
   });
   const camera = ScanSource.camera;
+  test(
+    'probable duplicate by normalized distance and cent tolerance',
+    () async {
+      final r = (await p.scan(camera))!;
+      await p.clear();
+      expenses.update(
+        r.expense.copyWith(description: 'Marche Luno', amountMad: 39.51),
+      );
+      expect((await p.scan(camera))!.duplicate, isTrue);
+      expect(expenses.all.length, 1);
+    },
+  );
+  test('stored source survives activity recreation', () async {
+    p.dispose();
+    storage.data = '{"pending":"gallery","history":[]}';
+    await setup();
+    expect(p.pending, ScanSource.gallery);
+    await p.scan(p.pending!, obtain: () async => 'recovered');
+    expect(p.pending, isNull);
+    expect(p.meta(expenses.all.single.id)!.source, ScanSource.gallery);
+  });
+  test('auto save requires a valid expense description', () async {
+    await setup(
+      input: fixture(['Pain 10', 'Riz 20', 'TOTAL 30', '12/12/2026', 'MERCI']),
+    );
+    final r = await p.scan(camera);
+    expect(r!.meta.status, ScanStatus.needsReview);
+    expect(expenses.all, isEmpty);
+  });
   test('thresholds', () {
     for (final n in [.5, 50000.0]) {
       expect(shouldSave(.80, n, 'MAD'), isTrue);

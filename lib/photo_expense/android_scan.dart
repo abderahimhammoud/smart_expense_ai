@@ -17,7 +17,7 @@ class MlKitTextRecognizerService implements TextRecognizerService {
       final result = await recognizer.processImage(
         InputImage.fromFilePath(imagePath),
       );
-      final size = await compute(_size, imagePath);
+      final size = await compute(orientedSize, imagePath);
       final lines = <OcrLine>[];
       for (final block in result.blocks) {
         for (final line in block.lines) {
@@ -34,10 +34,16 @@ class MlKitTextRecognizerService implements TextRecognizerService {
   }
 }
 
-(int, int) _size(String path) {
+(int, int) orientedSize(String path) {
   final bytes = File(path).readAsBytesSync();
   final info = img.findDecoderForData(bytes)?.startDecode(bytes);
-  return (info?.width ?? 0, info?.height ?? 0);
+  if (info == null) return (0, 0);
+  // ML Kit returns boxes in upright coordinates.
+  if (bytes.length >= 2 && bytes[0] == 0xff && bytes[1] == 0xd8) {
+    final orientation = img.decodeJpgExif(bytes)?.imageIfd.orientation ?? 1;
+    if (orientation >= 5 && orientation <= 8) return (info.height, info.width);
+  }
+  return (info.width, info.height);
 }
 
 class AndroidPicker implements ImageSourceService {
@@ -84,9 +90,10 @@ void _compress((String, String) paths) {
 }
 
 class LocalPhotos implements PhotoFiles {
-  Future<Directory> _directory() async => Directory(
-    '${(await getApplicationDocumentsDirectory()).path}/photo_expense',
-  );
+  LocalPhotos({this.documents = getApplicationDocumentsDirectory});
+  final Future<Directory> Function() documents;
+  Future<Directory> _directory() async =>
+      Directory('${(await documents()).path}/photo_expense');
   @override
   Future<void> keep(String path, String id) async {
     final dir = await (await _directory()).create(recursive: true);

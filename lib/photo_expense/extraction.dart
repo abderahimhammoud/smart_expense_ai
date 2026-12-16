@@ -43,7 +43,10 @@ String fold(String s) {
   return t.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
-final _money = RegExp(r'MAD|DHS?|EUR|USD|€|\$', caseSensitive: false);
+final _money = RegExp(
+  r'(?<![A-Z])(?:MAD|DHS?|EUR|USD)(?![A-Z])|€|\$',
+  caseSensitive: false,
+);
 
 class AmountNormalizer {
   static final _number = RegExp(
@@ -219,9 +222,17 @@ class ReceiptExtractor {
     if (date == null) {
       notes.add('Date absente ou invalide, date du jour utilisée.');
     }
-    final currency = labels.any((s) => s.contains('EUR') || s.contains('€'))
+    final currency =
+        labels.any(
+          (s) =>
+              RegExp(r'(?<![A-Z])EUR(?![A-Z])').hasMatch(s) || s.contains('€'),
+        )
         ? 'EUR'
-        : labels.any((s) => s.contains('USD') || s.contains(r'$'))
+        : labels.any(
+            (s) =>
+                RegExp(r'(?<![A-Z])USD(?![A-Z])').hasMatch(s) ||
+                s.contains(r'$'),
+          )
         ? 'USD'
         : 'MAD';
     final tag = type == DocumentType.priceTag;
@@ -266,7 +277,9 @@ class ReceiptExtractor {
         for (final i in prices.keys) {
           candidates.add((
             amount: prices[i]!,
-            score: rows[i].height / rows[best].height,
+            score: i == best
+                ? 1.0
+                : (rows[i].height / rows[best].height).clamp(0.0, .999),
           ));
           if (i != best) notes.add('Autre prix : ${prices[i]}');
         }

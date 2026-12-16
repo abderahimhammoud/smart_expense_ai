@@ -21,7 +21,7 @@ tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
 }
 
 android {
-    sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("photoDemoAssets"))
+    sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("photoDemoAssets").get().asFile)
     buildFeatures { buildConfig = true }
     namespace = "com.example.smart_expense_ai"
     compileSdk = flutter.compileSdkVersion

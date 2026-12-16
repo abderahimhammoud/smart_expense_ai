@@ -6,6 +6,12 @@ import 'fixtures/photo_expense_fixtures.dart';
 
 void main() {
   final parser = ReceiptExtractor();
+  test('currency letters inside shop names', () {
+    expect(
+      parser.extract(fixture(['FLEUR BLEUE', 'TOTAL 50 DH']), today).currency,
+      'MAD',
+    );
+  });
   ExtractionResult scan(String s) =>
       parser.extract(fixture(s.split('|')), today);
   for (final e in totals.entries) {

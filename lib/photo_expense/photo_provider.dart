@@ -178,12 +178,14 @@ class PhotoExpenseProvider extends ChangeNotifier {
         _history.clear();
       }
     }
+    storage.onClearScans = clear;
     expenses.addListener(_changed);
     await _prune(force: true);
   }
 
   @override
   void dispose() {
+    if (storage.onClearScans == clear) storage.onClearScans = null;
     expenses.removeListener(_changed);
     super.dispose();
   }
@@ -304,7 +306,11 @@ class PhotoExpenseProvider extends ChangeNotifier {
         amount,
         r.currency,
         duplicate: duplicate,
-        autoSave: autoSave,
+        autoSave:
+            autoSave &&
+            name.trim().length >= 3 &&
+            name.length <= 100 &&
+            !r.date.isAfter(DateTime(now.year, now.month, now.day)),
       );
       final meta = ScanMeta(
         e.id,
