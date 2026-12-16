@@ -10,6 +10,7 @@ import '../widgets/section_header.dart';
 
 import 'package:provider/provider.dart';
 
+import '../models/expense.dart';
 import '../providers/budget_provider.dart';
 import '../providers/expense_provider.dart';
 import '../services/projection.dart';
@@ -70,6 +71,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // Retrieve budget information for the selected month.
     final budgetInfo = budgets.infoFor(_month, monthSpent);
+
     final projection = projectedEndOfMonth(
       spent: monthSpent,
       today: _today,
@@ -198,7 +200,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             )
           else
             for (final expense in recentExpenses)
-              ExpenseTile(key: ValueKey(expense.id), expense: expense),
+              _RecentExpense(key: ValueKey(expense.id), expense: expense),
 
           // Bottom space to avoid overlap with the FAB.
           if (widget.reserveFabSpace) const SizedBox(height: 96),
@@ -347,6 +349,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+// ExpenseTile places the amount beside the description. Keep both readable
+// when a large amount or enlarged text needs more than the available width.
+class _RecentExpense extends StatelessWidget {
+  const _RecentExpense({super.key, required this.expense});
+
+  final Expense expense;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = ExpenseTile(expense: expense);
+    final scaler = MediaQuery.textScalerOf(context);
+    final amount = TextPainter(
+      text: TextSpan(
+        text: formatMad(expense.amountMad),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(fontWeight: FontWeight.bold),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    // Card margins, ListTile padding, avatar and gaps, then space for the date.
+    final minWidth = 136 + scaler.scale(80) + amount.width;
+    amount.dispose();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= minWidth) return tile;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: minWidth, child: tile),
+        );
+      },
     );
   }
 }

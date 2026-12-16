@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'theme/app_theme.dart';
 import 'screens/home_shell.dart';
+import 'screens/finfloussi_splash_screen.dart';
 import 'data/sample_data.dart';
 import 'providers/expense_provider.dart';
 import 'providers/budget_provider.dart';
@@ -51,16 +52,27 @@ Future<void> main() async {
   );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  bool _showSplash = true;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Smart Expense',
+      title: 'FinFloussi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const HomeShell(),
+      home: _showSplash
+          ? FinFloussiSplashScreen(
+              onFinished: () => setState(() => _showSplash = false),
+            )
+          : const HomeShell(),
       onGenerateRoute: onGenerateRoute,
     );
   }

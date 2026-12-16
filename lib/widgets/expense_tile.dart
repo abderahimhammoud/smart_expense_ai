@@ -15,14 +15,6 @@ class ExpenseTile extends StatelessWidget {
     // La couleur et l'icône dépendent de la catégorie de cette dépense.
     final color = categoryColor(expense.category);
 
-    final compact =
-        MediaQuery.sizeOf(context).width < 480 ||
-        MediaQuery.textScalerOf(context).scale(14) > 18;
-    final amount = Text(
-      formatMad(expense.amountMad),
-      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-    );
-
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: ListTile(
@@ -36,15 +28,14 @@ class ExpenseTile extends StatelessWidget {
           expense.description,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('${formatDate(expense.date)} • ${expense.category}'),
-            if (compact) amount,
-          ],
+        subtitle: Text(
+          // Les fonctions partagées assurent un format identique dans l'application.
+          '${formatDate(expense.date)} • ${expense.category}',
         ),
-        trailing: compact ? null : amount,
+        trailing: Text(
+          formatMad(expense.amountMad),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        ),
       ),
     );
   }

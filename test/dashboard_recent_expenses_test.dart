@@ -281,19 +281,27 @@ void main() {
         amountMad: 1234567890.99,
       );
       await showDashboard(tester, [expense], size: size, scale: scale);
-      await tester.scrollUntilVisible(seeAll, 200);
+      final vertical = find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      );
+      await tester.scrollUntilVisible(seeAll, 200, scrollable: vertical);
       await tester.pumpAndSettle();
       expect(seeAll.hitTestable(), findsOneWidget);
-      await tester.scrollUntilVisible(tiles, 150);
+      await tester.scrollUntilVisible(tiles, 150, scrollable: vertical);
       await tester.pumpAndSettle();
       expect(
         find.widgetWithText(ExpenseTile, expense.description),
         findsOneWidget,
       );
-      expect(
-        find.widgetWithText(ExpenseTile, '1234567890,99 MAD'),
-        findsOneWidget,
+      final amount = find.descendant(
+        of: tiles,
+        matching: find.text('1234567890,99 MAD'),
       );
+      expect(amount, findsOneWidget);
+      await tester.ensureVisible(amount);
+      await tester.pumpAndSettle();
+      expect(amount.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
