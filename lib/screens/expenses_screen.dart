@@ -8,6 +8,7 @@ import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../utils/expense_filters.dart';
 import '../widgets/expense_tile.dart';
+import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({
@@ -133,6 +134,20 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),
+            )
+          : ListView.builder(
+              padding: EdgeInsets.only(bottom: widget.showAddButton ? 88 : 0),
+              itemCount: sortedExpenses.length,
+              itemBuilder: (context, index) {
+                final expense = sortedExpenses[index];
+
+                return GestureDetector(
+                  onTap: () => _openEditForm(context, expense),
+                  child: ExpenseTile(
+                    expense: expense,
+                  ),
+                );
+              },
             ),
           ),
           Expanded(
