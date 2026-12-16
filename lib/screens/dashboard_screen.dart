@@ -21,7 +21,12 @@ import '../services/budget_calc.dart';
 
 /// Displays the monthly financial dashboard using live provider data.
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, this.onSeeAll});
+  const DashboardScreen({
+    super.key,
+    this.onSeeAll,
+    this.reserveFabSpace = false,
+    this.today,
+  });
 
   final bool reserveFabSpace;
   final VoidCallback? onSeeAll;
