@@ -82,7 +82,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final budgetColor = budgetInfo.status == BudgetStatus.exceeded
         ? AppTheme.errorColor
         : budgetInfo.status == BudgetStatus.warning
-        ? Colors.orange
+        ? AppTheme.warningColor
         : budgetInfo.status == BudgetStatus.none
         ? AppTheme.primaryColor
         : AppTheme.successColor;
@@ -210,8 +210,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildProjectionCard(double projection, double? limit) {
+    final colors = Theme.of(context).colorScheme;
     final warning = limit != null && projection > limit;
-    final color = warning ? AppTheme.warningColor : AppTheme.secondaryColor;
+    final color = warning ? colors.budgetWarning : colors.secondary;
     final style = Theme.of(context).textTheme;
 
     return Card(
@@ -237,9 +238,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       text: formatMad(projection),
                       style: style.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: warning
-                            ? AppTheme.errorColor
-                            : AppTheme.primaryColor,
+                        color: warning ? colors.error : colors.budgetPrimary,
                       ),
                     ),
                     const TextSpan(text: ' à la fin du mois'),
@@ -293,7 +292,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // Builds a category row with its amount and progress bar.
   Widget _buildCategoryRow(String category, double amount, double totalSpent) {
-    final color = categoryColor(category);
+    final colors = Theme.of(context).colorScheme;
+    final base = categoryColor(category);
+    final color = colors.brightness == Brightness.dark
+        ? Color.lerp(base, colors.onSurface, 0.5)!
+        : base;
 
     // Calculate the category's share of total expenses.
     final double ratio = totalSpent > 0

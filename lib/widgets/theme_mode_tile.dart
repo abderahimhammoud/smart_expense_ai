@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/theme_provider.dart';
+import '../theme/app_theme.dart';
+
+class ThemeModeTile extends StatelessWidget {
+  const ThemeModeTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ThemeProvider>();
+    final styles = Theme.of(context).textTheme;
+    return Card(
+      // Dernière carte des paramètres : dégager le bouton flottant Ajouter.
+      margin: const EdgeInsets.fromLTRB(4, 4, 4, 80),
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text('Apparence', style: styles.titleMedium),
+            ),
+            const SizedBox(height: kSpace16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final labelSize = MediaQuery.textScalerOf(context)
+                    .scale(styles.labelLarge!.fontSize!);
+                // Trois segments de largeur égale, avec icône et libellé.
+                final vertical =
+                    constraints.maxWidth < 3 * (60 + 7 * labelSize);
+                return SegmentedButton<ThemeMode>(
+                  direction: vertical ? Axis.vertical : Axis.horizontal,
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_outlined),
+                      label: Text('Clair'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_outlined),
+                      label: Text('Sombre'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.settings_brightness_outlined),
+                      label: Text('Système'),
+                    ),
+                  ],
+                  selected: {provider.mode},
+                  onSelectionChanged: (selection) async {
+                    final mode = selection.single;
+                    final saved = await provider.setMode(mode);
+                    if (!saved && context.mounted && provider.mode == mode) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Thème appliqué, mais la préférence n’a pas pu être enregistrée.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

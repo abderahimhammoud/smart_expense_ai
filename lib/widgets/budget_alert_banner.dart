@@ -12,6 +12,7 @@ class BudgetAlertBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final remaining = budgetInfo.remaining;
     if (remaining == null) return const SizedBox.shrink();
 
@@ -27,7 +28,7 @@ class BudgetAlertBanner extends StatelessWidget {
       case BudgetStatus.warning:
         final ratio = budgetInfo.ratio;
         if (ratio == null) return const SizedBox.shrink();
-        color = AppTheme.warningColor;
+        color = colors.budgetWarning;
         icon = Icons.warning_amber_rounded;
         if (remaining == 0) {
           title = 'Budget entièrement consommé';
@@ -39,7 +40,7 @@ class BudgetAlertBanner extends StatelessWidget {
               'Vous avez utilisé $percent % de votre budget. Il vous reste ${formatMad(remaining)} pour ce mois.';
         }
       case BudgetStatus.exceeded:
-        color = AppTheme.errorColor;
+        color = colors.error;
         icon = Icons.error_outline;
         title = 'Budget dépassé !';
         message =

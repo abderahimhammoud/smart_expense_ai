@@ -65,4 +65,49 @@ class AppTheme {
       ),
     ),
   );
+
+  static final _darkColors = ColorScheme.fromSeed(
+    seedColor: primaryColor,
+    brightness: Brightness.dark,
+    secondary: const Color(0xFFADC6FF),
+    onSecondary: const Color(0xFF002E69),
+  );
+
+  // Les composants Material 3 héritent des surfaces et contrastes du schéma.
+  static final ThemeData dark = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: _darkColors,
+    scaffoldBackgroundColor: _darkColors.surface,
+    appBarTheme: AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      backgroundColor: _darkColors.surfaceContainer,
+      foregroundColor: _darkColors.onSurface,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: light.elevatedButtonTheme.style!.copyWith(
+        backgroundColor: WidgetStatePropertyAll(_darkColors.primary),
+        foregroundColor: WidgetStatePropertyAll(_darkColors.onPrimary),
+      ),
+    ),
+    inputDecorationTheme: light.inputDecorationTheme.copyWith(
+      fillColor: _darkColors.surfaceContainerHighest,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: _darkColors.primary, width: 2),
+      ),
+    ),
+  );
+}
+
+extension BudgetColors on ColorScheme {
+  Color get budgetSuccess => brightness == Brightness.dark
+      ? const Color(0xFF69DBAD)
+      : AppTheme.successColor;
+  Color get budgetWarning => brightness == Brightness.dark
+      ? const Color(0xFFFFBE69)
+      : AppTheme.warningColor;
+  Color get budgetPrimary =>
+      brightness == Brightness.dark ? primary : AppTheme.primaryColor;
 }
