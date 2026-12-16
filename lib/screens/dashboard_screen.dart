@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../models/expense.dart';
 import '../providers/budget_provider.dart';
 import '../providers/expense_provider.dart';
+import '../services/projection.dart';
 import '../services/stats_service.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/expense_tile.dart';
@@ -29,7 +30,8 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   // Selected month.
-  String _month = monthKey(DateTime.now());
+  DateTime get _today => widget.today ?? DateTime.now();
+  late String _month = monthKey(_today);
 
   // Changes the selected month by the given offset.
   void _changeMonth(int offset) {
@@ -61,6 +63,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // Retrieve budget information for the selected month.
     final budgetInfo = budgets.infoFor(_month, monthSpent);
+
+    final projection = projectedEndOfMonth(
+      spent: monthSpent,
+      today: _today,
+      monthKey: _month,
+    );
 
     // Choose a color according to the budget status.
     final budgetColor = budgetInfo.status == BudgetStatus.exceeded
@@ -125,6 +133,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: kSpace8),
           BudgetProgressCard(budgetInfo: budgetInfo),
+          if (projection != null) ...[
+            const SizedBox(height: kSpace8),
+            _buildProjectionCard(projection, budgetInfo.limit),
+          ],
           const SizedBox(height: kSpace8),
 
           // 2. Top expense categories.
@@ -184,6 +196,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Bottom space to avoid overlap with the FAB.
           const SizedBox(height: 96),
         ],
+      ),
+    );
+  }
+
+  Widget _buildProjectionCard(double projection, double? limit) {
+    final warning = limit != null && projection > limit;
+    final color = warning ? AppTheme.warningColor : AppTheme.secondaryColor;
+    final style = Theme.of(context).textTheme;
+
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace16),
+        child: Row(
+          children: [
+            Icon(
+              warning ? Icons.warning_amber_rounded : Icons.trending_up,
+              color: color,
+              semanticLabel: warning
+                  ? 'Risque de dépassement du budget'
+                  : 'Projection de fin de mois',
+            ),
+            const SizedBox(width: kSpace16),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'À ce rythme : '),
+                    TextSpan(
+                      text: formatMad(projection),
+                      style: style.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: warning
+                            ? AppTheme.errorColor
+                            : AppTheme.primaryColor,
+                      ),
+                    ),
+                    const TextSpan(text: ' à la fin du mois'),
+                  ],
+                ),
+                style: style.bodyMedium,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
