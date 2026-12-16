@@ -1,3 +1,5 @@
+import 'providers/theme_provider.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -25,6 +27,7 @@ Future<void> main() async {
       ? await storage.loadExpenses()
       : sampleExpenses;
 
+  final mode = await ThemeProvider.loadMode(storage);
   final budgets = await storage.loadBudgets();
   final userRules = await storage.loadRules();
 
@@ -36,6 +39,9 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => ThemeProvider(storage: storage, initial: mode),
+        ),
         ChangeNotifierProvider(
           create: (_) => ExpenseProvider(initial: expenses, storage: storage),
         ),
@@ -68,6 +74,8 @@ class _MyAppState extends State<MyApp> {
       title: 'FinFloussi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: context.watch<ThemeProvider?>()?.mode ?? ThemeMode.system,
       home: _showSplash
           ? FinFloussiSplashScreen(
               onFinished: () => setState(() => _showSplash = false),

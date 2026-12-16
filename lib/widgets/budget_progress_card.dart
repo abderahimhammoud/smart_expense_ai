@@ -10,31 +10,34 @@ class BudgetProgressCard extends StatelessWidget {
     super.key,
     required this.budgetInfo,
     this.onSetBudget,
+    this.showAmounts = true,
   });
 
   final BudgetInfo budgetInfo;
+  final bool showAmounts;
   final VoidCallback? onSetBudget;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final (color, icon, message) = switch (budgetInfo.status) {
       BudgetStatus.ok => (
-        AppTheme.successColor,
+        colors.budgetSuccess,
         Icons.check_circle_outline,
         'Budget maîtrisé',
       ),
       BudgetStatus.warning => (
-        AppTheme.warningColor,
+        colors.budgetWarning,
         Icons.warning_amber_rounded,
         'Attention au budget',
       ),
       BudgetStatus.exceeded => (
-        AppTheme.errorColor,
+        colors.error,
         Icons.error_outline,
         'Budget dépassé',
       ),
       BudgetStatus.none => (
-        Colors.grey,
+        colors.onSurfaceVariant,
         Icons.account_balance_wallet_outlined,
         'Aucun budget défini pour ce mois.',
       ),
@@ -69,7 +72,7 @@ class BudgetProgressCard extends StatelessWidget {
                     child: Text(
                       percent,
                       style: styles.titleLarge?.copyWith(
-                        color: AppTheme.primaryColor,
+                        color: colors.budgetPrimary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -84,7 +87,9 @@ class BudgetProgressCard extends StatelessWidget {
                 excludeSemantics: true,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: ratio!.clamp(0.0, 1.0)),
-                  duration: const Duration(milliseconds: 450),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 450),
                   curve: Curves.easeOut,
                   builder: (context, value, child) => LinearProgressIndicator(
                     value: value,
@@ -97,17 +102,19 @@ class BudgetProgressCard extends StatelessWidget {
               ),
               const SizedBox(height: kSpace16),
             ],
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: kSpace24,
-              runSpacing: kSpace8,
-              children: [
-                _amount(styles, 'Dépensé', budgetInfo.spent),
-                if (budgetInfo.hasBudget)
-                  _amount(styles, 'Budget mensuel', budgetInfo.limit!),
-              ],
-            ),
-            const SizedBox(height: kSpace16),
+            if (showAmounts) ...[
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: kSpace24,
+                runSpacing: kSpace8,
+                children: [
+                  _amount(styles, 'Dépensé', budgetInfo.spent),
+                  if (budgetInfo.hasBudget)
+                    _amount(styles, 'Budget mensuel', budgetInfo.limit!),
+                ],
+              ),
+              const SizedBox(height: kSpace16),
+            ],
             Row(
               children: [
                 Icon(icon, color: color),
@@ -115,12 +122,12 @@ class BudgetProgressCard extends StatelessWidget {
                 Expanded(child: Text(message, style: styles.titleSmall)),
               ],
             ),
-            if (budgetInfo.hasBudget)
+            if (showAmounts && budgetInfo.hasBudget)
               Padding(
                 padding: const EdgeInsets.only(left: kSpace24 + kSpace8),
                 child: Text(_balanceLabel(), style: styles.bodyMedium),
               )
-            else if (onSetBudget != null)
+            else if (!budgetInfo.hasBudget && onSetBudget != null)
               OutlinedButton(
                 onPressed: onSetBudget,
                 child: const Text('Définir un budget'),

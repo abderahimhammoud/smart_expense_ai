@@ -3,12 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
-import '../theme/app_theme.dart';
 import '../widgets/expense_tile.dart';
 import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatelessWidget {
-  const ExpensesScreen({super.key});
+  const ExpensesScreen({super.key, this.showAddButton = true});
+  final bool showAddButton;
 
   void _openAddForm(BuildContext context) {
     // Ouvre le formulaire sans dépense pour créer une nouvelle entrée.
@@ -28,16 +28,16 @@ class ExpensesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // watch reconstruit l'écran lorsque la liste des dépenses change.
     final expenses = context.watch<ExpenseProvider>().all;
 
-    // Trie une copie pour afficher les dépenses les plus récentes en premier.
+    // Trier les dépenses de la plus récente à la plus ancienne.
     final sortedExpenses = List<Expense>.from(expenses)
       ..sort((a, b) => b.date.compareTo(a.date));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes dépenses')),
-      // Affiche un message vide ou la liste des dépenses triées.
+      appBar: AppBar(
+        title: const Text('Mes dépenses'),
+      ),
       body: sortedExpenses.isEmpty
           ? const Center(
               child: Column(
@@ -46,17 +46,17 @@ class ExpensesScreen extends StatelessWidget {
                   Icon(
                     Icons.receipt_long,
                     size: 70,
-                    color: AppTheme.primaryColor,
+                    color: Colors.grey,
                   ),
-                  SizedBox(height: kSpace16),
+                  SizedBox(height: 16),
                   Text(
                     'Aucune dépense pour le moment',
                     style: TextStyle(
                       fontSize: 16,
-                      color: AppTheme.primaryColor,
+                      color: Colors.grey,
                     ),
                   ),
-                  SizedBox(height: kSpace8),
+                  SizedBox(height: 8),
                   Text(
                     'Vos dépenses apparaîtront ici.',
                     style: TextStyle(color: Colors.grey),
@@ -65,23 +65,24 @@ class ExpensesScreen extends StatelessWidget {
               ),
             )
           : ListView.builder(
+              padding: EdgeInsets.only(bottom: showAddButton ? 88 : 0),
               itemCount: sortedExpenses.length,
               itemBuilder: (context, index) {
                 final expense = sortedExpenses[index];
 
-                // Réutilise la tuile commune ; toucher une tuile lance la modification.
                 return ExpenseTile(
                   expense: expense,
                   onTap: () => _openEditForm(context, expense),
                 );
               },
             ),
-      floatingActionButton: FloatingActionButton(
-        // Le bouton ouvre le formulaire en mode ajout.
-        onPressed: () => _openAddForm(context),
-        tooltip: 'Ajouter une dépense',
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: showAddButton
+          ? FloatingActionButton(
+              tooltip: 'Ajouter une dépense',
+              onPressed: () => _openAddForm(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }

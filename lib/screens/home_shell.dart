@@ -13,69 +13,118 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell>
+    with SingleTickerProviderStateMixin {
+  late final _entry = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+  late final _slide = Tween(
+    begin: const Offset(0, .025),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_entry);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entry.value = 1;
+    } else if (_entry.isDismissed) {
+      _entry.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _entry.dispose();
+    super.dispose();
+  }
+
   // Index of the selected navigation destination.
   int _index = 0;
 
-  // Main screens of the application.
-  late final List<Widget> _screens = [
-    DashboardScreen(onSeeAll: () => _selectTab(1)),
-    ExpensesScreen(),
+  final List<Widget> _otherScreens = [
+    ExpensesScreen(showAddButton: false),
     StatsScreen(),
     SettingsScreen(),
   ];
 
-  void _selectTab(int index) => setState(() => _index = index);
+  void _selectTab(int index) {
+    if (_index == index) return;
+    setState(() => _index = index);
+    if (!MediaQuery.disableAnimationsOf(context)) _entry.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 620;
+    final addButton = FloatingActionButton.extended(
+      heroTag: 'home_shell_add_expense',
+      tooltip: 'Ajouter une dépense',
+      onPressed: () => Navigator.pushNamed(context, Routes.form),
+      isExtended: wide,
+      icon: const Icon(Icons.add),
+      label: const Text('Ajouter'),
+    );
+    final navigation = NavigationBar(
+      selectedIndex: _index,
+
+      onDestinationSelected: _selectTab,
+
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: 'Accueil',
+        ),
+
+        NavigationDestination(
+          icon: Icon(Icons.receipt_long_outlined),
+          selectedIcon: Icon(Icons.receipt_long),
+          label: 'Dépenses',
+        ),
+
+        NavigationDestination(
+          icon: Icon(Icons.bar_chart_outlined),
+          selectedIcon: Icon(Icons.bar_chart),
+          label: 'Statistiques',
+        ),
+
+        NavigationDestination(
+          icon: Icon(Icons.settings_outlined),
+          selectedIcon: Icon(Icons.settings),
+          label: 'Paramètres',
+        ),
+      ],
+    );
+
     return Scaffold(
-      // Keeps the state of each screen.
-      body: IndexedStack(index: _index, children: _screens),
-
-      // ExpensesScreen already provides its own add button.
-      floatingActionButton: _index == 1
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: 'home_shell_add_expense',
-              onPressed: () {
-                Navigator.pushNamed(context, Routes.form);
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Ajouter'),
+      body: SlideTransition(
+        position: _slide,
+        child: FadeTransition(
+          opacity: _entry,
+          child: IndexedStack(
+            index: _index,
+            children: [
+              DashboardScreen(onSeeAll: () => _selectTab(1)),
+              ..._otherScreens,
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: Row(
+          children: [
+            Expanded(child: navigation),
+            SafeArea(
+              top: false,
+              left: false,
+              minimum: const EdgeInsets.only(right: 10),
+              child: addButton,
             ),
-
-      // Bottom navigation bar.
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-
-        onDestinationSelected: _selectTab,
-
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Accueil',
-          ),
-
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Dépenses',
-          ),
-
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Statistiques',
-          ),
-
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Paramètres',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
