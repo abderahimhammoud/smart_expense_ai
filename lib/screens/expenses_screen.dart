@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,7 +23,31 @@ class ExpensesScreen extends StatefulWidget {
 }
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
   SortOrder _sort = SortOrder.dateDesc;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() => _query = value.trim());
+    });
+  }
+
+  void _clearSearch() {
+    _debounce?.cancel();
+    _searchController.clear();
+    setState(() => _query = '');
+  }
 
   // Ouvrir le formulaire pour ajouter une dépense.
   void _openAddForm(BuildContext context) {
@@ -46,7 +72,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final expenses = context.watch<ExpenseProvider>().all;
-    final sortedExpenses = applyFilters(expenses, sort: _sort);
+    final filteredExpenses = applyFilters(
+      expenses,
+      query: _query,
+      sort: _sort,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -80,30 +110,29 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         ],
       ),
 
-      body: sortedExpenses.isEmpty
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.receipt_long,
-                    size: 70,
-                    color: Colors.grey,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Aucune dépense pour le moment',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Vos dépenses apparaîtront ici.',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Rechercher une dépense',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _searchController,
+                  builder: (context, value, _) => value.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: 'Effacer la recherche',
+                          icon: const Icon(Icons.clear),
+                          onPressed: _clearSearch,
+                        ),
+                ),
+                border: const OutlineInputBorder(),
+                isDense: true,
               ),
             )
           : ListView.builder(
@@ -120,6 +149,52 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 );
               },
             ),
+          ),
+          Expanded(
+            child: filteredExpenses.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.receipt_long,
+                          size: 70,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          _query.isEmpty
+                              ? 'Aucune dépense pour le moment'
+                              : 'Aucune dépense ne correspond à « $_query »',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Vos dépenses apparaîtront ici.',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: filteredExpenses.length,
+                    itemBuilder: (context, index) {
+                      final expense = filteredExpenses[index];
+
+                      return GestureDetector(
+                        onTap: () => _openEditForm(context, expense),
+                        child: ExpenseTile(
+                          expense: expense,
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
 
       // Bouton pour ajouter une nouvelle dépense.
       floatingActionButton: widget.showAddButton
