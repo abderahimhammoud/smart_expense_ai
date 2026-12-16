@@ -1,3 +1,4 @@
+import '../widgets/brand.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,7 +10,7 @@ import '../theme/category_style.dart';
 import '../utils/formatters.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/section_header.dart';
-import '../widgets/summary_card.dart';
+import '../widgets/spending_panel.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -38,9 +39,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
     return List.generate(
       24,
-      (index) => monthKey(
-        DateTime(now.year, now.month - index, 1),
-      ),
+      (index) => monthKey(DateTime(now.year, now.month - index, 1)),
     );
   }
 
@@ -65,27 +64,19 @@ class _StatsScreenState extends State<StatsScreen> {
     final expensesB = expenseProvider.expensesOfMonth(_monthB);
 
     // Compare periods using StatsService.
-    final comparisons = StatsService.comparePeriods(
-      expensesA,
-      expensesB,
-    )..sort((a, b) {
-        final amountA = a.amountA > a.amountB
-            ? a.amountA
-            : a.amountB;
+    final comparisons = StatsService.comparePeriods(expensesA, expensesB)
+      ..sort((a, b) {
+        final amountA = a.amountA > a.amountB ? a.amountA : a.amountB;
 
-        final amountB = b.amountA > b.amountB
-            ? b.amountA
-            : b.amountB;
+        final amountB = b.amountA > b.amountB ? b.amountA : b.amountB;
 
         return amountB.compareTo(amountA);
       });
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Statistiques'),
-      ),
+      appBar: brandBar(context, 'Statistiques'),
       body: ListView(
-        padding: const EdgeInsets.all(kSpace16),
+        padding: pageInsets(context),
         children: [
           // 1. MONTH SELECTION
           const SectionHeader('Vue générale'),
@@ -103,11 +94,13 @@ class _StatsScreenState extends State<StatsScreen> {
           const SizedBox(height: kSpace16),
 
           // 2. GENERAL TOTAL
-          SummaryCard(
-            title: 'Total général',
-            value: formatMad(total),
-            icon: Icons.account_balance_wallet,
-            color: AppTheme.primaryColor,
+          SpendingPanel(
+            total: total,
+            categories: [
+              if (total > 0)
+                for (final entry in categories)
+                  (categoryColor(entry.key), entry.value / total),
+            ],
           ),
 
           const SizedBox(height: kSpace16),
@@ -138,11 +131,7 @@ class _StatsScreenState extends State<StatsScreen> {
           // 4. PERIOD COMPARISON
           const SectionHeader('Comparaison des périodes'),
 
-          _buildComparisonSection(
-            comparisons,
-            expensesA,
-            expensesB,
-          ),
+          _buildComparisonSection(comparisons, expensesA, expensesB),
 
           const SizedBox(height: kSpace24),
         ],
@@ -162,19 +151,16 @@ class _StatsScreenState extends State<StatsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            Text(label, style: Theme.of(context).textTheme.titleSmall),
 
             const SizedBox(height: kSpace8),
 
             DropdownButtonFormField<String>(
+              key: ValueKey(selectedMonth),
               initialValue: selectedMonth,
               isExpanded: true,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.calendar_month),
-                border: OutlineInputBorder(),
               ),
               items: _availableMonths.map((month) {
                 return DropdownMenuItem<String>(
@@ -195,19 +181,14 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   // CATEGORY CARD
-  Widget _buildCategoryCard(
-    MapEntry<String, double> category,
-    double total,
-  ) {
+  Widget _buildCategoryCard(MapEntry<String, double> category, double total) {
     final theme = Theme.of(context);
 
     final name = category.key;
     final amount = category.value;
 
     // Prevent division by zero.
-    final percentage = total > 0
-        ? (amount / total) * 100
-        : 0.0;
+    final percentage = total > 0 ? (amount / total) * 100 : 0.0;
 
     final ratio = (percentage / 100).clamp(0.0, 1.0);
     final color = categoryColor(name);
@@ -219,20 +200,21 @@ class _StatsScreenState extends State<StatsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Icon(
-                  categoryIcon(name),
-                  color: color,
-                ),
-
-                const SizedBox(width: kSpace8),
-
-                Expanded(
-                  child: Text(
-                    name,
-                    style: theme.textTheme.titleMedium,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(categoryIcon(name), color: color),
+                    const SizedBox(width: kSpace8),
+                    Flexible(
+                      child: Text(name, style: theme.textTheme.titleMedium),
+                    ),
+                  ],
                 ),
 
                 Text(
@@ -249,13 +231,20 @@ class _StatsScreenState extends State<StatsScreen> {
             Row(
               children: [
                 Expanded(
-                  child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 9,
-                    color: color,
-                    backgroundColor:
-                        theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: ratio),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 580),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, _) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 9,
+                      color: color,
+                      backgroundColor:
+                          theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
 
@@ -320,9 +309,8 @@ class _StatsScreenState extends State<StatsScreen> {
 
             Text(
               '${monthLabel(_monthA)}  →  ${monthLabel(_monthB)}',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: kSpace16),
@@ -352,6 +340,9 @@ class _StatsScreenState extends State<StatsScreen> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
+        headingRowColor: WidgetStatePropertyAll(
+          theme.colorScheme.primary.withValues(alpha: .07),
+        ),
         columnSpacing: 18,
         horizontalMargin: 8,
         columns: const [
@@ -366,16 +357,16 @@ class _StatsScreenState extends State<StatsScreen> {
           final isDecrease = row.delta < 0;
 
           final color = isIncrease
-              ? AppTheme.errorColor
+              ? theme.colorScheme.error
               : isDecrease
-                  ? AppTheme.successColor
-                  : Colors.grey;
+              ? theme.colorScheme.budgetSuccess
+              : Colors.grey;
 
           final icon = isIncrease
               ? Icons.arrow_upward
               : isDecrease
-                  ? Icons.arrow_downward
-                  : Icons.remove;
+              ? Icons.arrow_downward
+              : Icons.remove;
 
           final percentage = row.deltaPct == null
               ? '—'
@@ -383,12 +374,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
           return DataRow(
             cells: [
-              DataCell(
-                Text(
-                  row.category,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
+              DataCell(Text(row.category, style: theme.textTheme.bodySmall)),
 
               DataCell(Text(formatMad(row.amountA))),
 
@@ -398,11 +384,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      icon,
-                      color: color,
-                      size: 16,
-                    ),
+                    Icon(icon, color: color, size: 16),
                     const SizedBox(width: 4),
                     Text(
                       formatMad(row.delta.abs()),
@@ -418,10 +400,7 @@ class _StatsScreenState extends State<StatsScreen> {
               DataCell(
                 Text(
                   percentage,
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(color: color, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -432,19 +411,13 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   // AUTOMATIC SYNTHESIS
-  Widget _buildComparisonSynthesis(
-    List<ComparisonRow> comparisons,
-  ) {
+  Widget _buildComparisonSynthesis(List<ComparisonRow> comparisons) {
     final theme = Theme.of(context);
 
-    final increases = comparisons
-        .where((row) => row.delta > 0)
-        .toList()
+    final increases = comparisons.where((row) => row.delta > 0).toList()
       ..sort((a, b) => b.delta.compareTo(a.delta));
 
-    final decreases = comparisons
-        .where((row) => row.delta < 0)
-        .toList()
+    final decreases = comparisons.where((row) => row.delta < 0).toList()
       ..sort((a, b) => a.delta.compareTo(b.delta));
 
     String message;
@@ -462,7 +435,7 @@ class _StatsScreenState extends State<StatsScreen> {
             'Vous dépensez ${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')}% de plus en ${row.category}.';
       }
 
-      color = AppTheme.errorColor;
+      color = theme.colorScheme.error;
       icon = Icons.trending_up;
     } else if (decreases.isNotEmpty) {
       final row = decreases.first;
@@ -470,7 +443,7 @@ class _StatsScreenState extends State<StatsScreen> {
       message =
           'Vous dépensez ${row.deltaPct!.abs().toStringAsFixed(1).replaceAll('.', ',')}% de moins en ${row.category}.';
 
-      color = AppTheme.successColor;
+      color = theme.colorScheme.budgetSuccess;
       icon = Icons.trending_down;
     } else {
       message = 'Vos dépenses sont stables entre ces deux périodes.';

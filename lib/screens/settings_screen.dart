@@ -1,3 +1,6 @@
+import '../providers/theme_provider.dart';
+import '../widgets/theme_mode_tile.dart';
+import '../widgets/brand.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -28,9 +31,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _currentMonth = monthKey(DateTime.now());
 
     if (_budgetController.text.isEmpty) {
-      final currentBudget = context
-          .read<BudgetProvider>()
-          .limitFor(_currentMonth);
+      final currentBudget = context.read<BudgetProvider>().limitFor(
+        _currentMonth,
+      );
 
       _budgetController.text = currentBudget.toStringAsFixed(2);
     }
@@ -51,10 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _budgetController.text.trim().replaceAll(',', '.'),
     );
 
-    context.read<BudgetProvider>().setLimit(
-      _currentMonth,
-      value,
-    );
+    context.read<BudgetProvider>().setLimit(_currentMonth, value);
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -66,15 +66,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final budget = context.watch<BudgetProvider>()
-        .limitFor(_currentMonth);
+    final budget = context.watch<BudgetProvider>().limitFor(_currentMonth);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Paramètres'),
-      ),
+      appBar: brandBar(context, 'Paramètres'),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: pageInsets(context),
         children: [
           Card(
             child: Padding(
@@ -102,24 +99,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                     const SizedBox(height: 16),
 
-                    Text(
-                      'Budget actuel : ${formatMad(budget)}',
-                      style: Theme.of(context).textTheme.bodyLarge,
+                    Reveal(
+                      key: ValueKey(budget),
+                      child: Text(
+                        'Budget actuel : ${formatMad(budget)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
 
                     const SizedBox(height: 16),
 
                     TextFormField(
                       controller: _budgetController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(
+                      keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
                       decoration: const InputDecoration(
                         labelText: 'Nouveau budget',
                         hintText: 'Exemple : 2500',
+                        prefixIcon: Icon(Icons.savings_outlined),
                         suffixText: 'MAD',
-                        border: OutlineInputBorder(),
                       ),
                       validator: Validators.validateAmount,
                     ),
@@ -139,9 +138,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          if (context.watch<ThemeProvider?>() != null) const ThemeModeTile(),
         ],
       ),
     );
   }
 }
-
