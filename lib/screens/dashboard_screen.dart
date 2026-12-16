@@ -148,11 +148,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               const Expanded(child: SectionHeader('Dernières dépenses')),
               if (recentExpenses.isNotEmpty && widget.onSeeAll != null)
-                TextButton.icon(
-                  onPressed: widget.onSeeAll,
-                  icon: const Icon(Icons.chevron_right),
-                  iconAlignment: IconAlignment.end,
-                  label: const Text('Voir tout'),
+                Tooltip(
+                  message: 'Voir toutes les dépenses',
+                  child: TextButton.icon(
+                    onPressed: widget.onSeeAll,
+                    icon: const Icon(Icons.chevron_right),
+                    iconAlignment: IconAlignment.end,
+                    label: const Text('Voir tout'),
+                  ),
                 ),
             ],
           ),
@@ -178,6 +181,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final colors = Theme.of(context).colorScheme;
     final warning = limit != null && projection > limit;
     final color = warning ? colors.budgetWarning : colors.secondary;
+    final description = warning
+        ? 'Risque de dépassement du budget'
+        : 'Projection de fin de mois';
     final style = Theme.of(context).textTheme;
 
     return Card(
@@ -186,12 +192,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         padding: const EdgeInsets.all(kSpace16),
         child: Row(
           children: [
-            Icon(
-              warning ? Icons.warning_amber_rounded : Icons.trending_up,
-              color: color,
-              semanticLabel: warning
-                  ? 'Risque de dépassement du budget'
-                  : 'Projection de fin de mois',
+            Tooltip(
+              message: description,
+              excludeFromSemantics: true,
+              child: Icon(
+                warning ? Icons.warning_amber_rounded : Icons.trending_up,
+                semanticLabel: description,
+                color: color,
+              ),
             ),
             const SizedBox(width: kSpace16),
             Expanded(
