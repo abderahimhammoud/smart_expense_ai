@@ -9,15 +9,19 @@ import '../widgets/section_header.dart';
 
 import 'package:provider/provider.dart';
 
+import '../models/expense.dart';
 import '../providers/budget_provider.dart';
 import '../providers/expense_provider.dart';
 import '../services/stats_service.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/expense_tile.dart';
 import '../services/budget_calc.dart';
 
 /// Displays the monthly financial dashboard using live provider data.
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({super.key, this.onSeeAll});
+
+  final VoidCallback? onSeeAll;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -71,10 +75,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Sort monthly expenses from newest to oldest.
     final sortedExpenses = monthList.toList();
 
-    sortedExpenses.sort((a, b) => b.date.compareTo(a.date));
-
-    // Retrieve the three most recent expenses.
-    final recentExpenses = sortedExpenses.take(3).toList();
+    sortedExpenses.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0 ? byDate : a.id.compareTo(b.id);
+    });
+    final recentExpenses = sortedExpenses.take(5);
     return Scaffold(
       appBar: AppBar(title: const Text('Tableau de bord')),
 
@@ -153,29 +158,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: kSpace16),
 
           // 3. Recent expenses.
-          const SectionHeader('Dernières dépenses'),
-
-          Card(
-            child: recentExpenses.isEmpty
-                ? const EmptyState(
-                    icon: Icons.receipt_long,
-                    message: 'Aucune dépense pour ce mois.',
-                  )
-                : Column(
-                    children: [
-                      for (int i = 0; i < recentExpenses.length; i++) ...[
-                        _buildExpenseTile(
-                          recentExpenses[i].description,
-                          recentExpenses[i].category,
-                          recentExpenses[i].amountMad,
-                        ),
-
-                        if (i < recentExpenses.length - 1)
-                          const Divider(height: 1),
-                      ],
-                    ],
-                  ),
+          Row(
+            children: [
+              const Expanded(child: SectionHeader('Dernières dépenses')),
+              if (recentExpenses.isNotEmpty && widget.onSeeAll != null)
+                TextButton.icon(
+                  onPressed: widget.onSeeAll,
+                  icon: const Icon(Icons.chevron_right),
+                  iconAlignment: IconAlignment.end,
+                  label: const Text('Voir tout'),
+                ),
+            ],
           ),
+          if (recentExpenses.isEmpty)
+            const Card(
+              child: EmptyState(
+                icon: Icons.receipt_long,
+                message: 'Aucune dépense pour ce mois.',
+              ),
+            )
+          else
+            for (final expense in recentExpenses)
+              _RecentExpense(key: ValueKey(expense.id), expense: expense),
 
           // Bottom space to avoid overlap with the FAB.
           const SizedBox(height: 96),
@@ -280,36 +284,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
     );
   }
+}
 
-  // Builds an adaptive tile for a recent expense.
-  Widget _buildExpenseTile(String description, String category, double amount) {
-    final color = categoryColor(category);
+// ExpenseTile places the amount beside the description. Keep both readable
+// when a large amount or enlarged text needs more than the available width.
+class _RecentExpense extends StatelessWidget {
+  const _RecentExpense({super.key, required this.expense});
+
+  final Expense expense;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = ExpenseTile(expense: expense);
+    final scaler = MediaQuery.textScalerOf(context);
+    final amount = TextPainter(
+      text: TextSpan(
+        text: formatMad(expense.amountMad),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(fontWeight: FontWeight.bold),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    // Card margins, ListTile padding, avatar and gaps, then space for the date.
+    final minWidth = 136 + scaler.scale(80) + amount.width;
+    amount.dispose();
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact =
-            constraints.maxWidth < 420 ||
-            MediaQuery.textScalerOf(context).scale(14) > 18.2;
-
-        final amountText = Text(
-          formatMad(amount),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        );
-
-        return ListTile(
-          leading: CircleAvatar(
-            backgroundColor: color.withValues(alpha: 0.12),
-            child: Icon(categoryIcon(category), color: color),
-          ),
-
-          title: Text(description),
-
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Text(category), if (compact) amountText],
-          ),
-
-          trailing: compact ? null : amountText,
+        if (constraints.maxWidth >= minWidth) return tile;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: minWidth, child: tile),
         );
       },
     );
