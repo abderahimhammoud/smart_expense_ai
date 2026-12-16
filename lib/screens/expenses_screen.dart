@@ -1,43 +1,85 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'expenses_form_screen.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../utils/expense_filters.dart';
 import '../widgets/expense_tile.dart';
 import 'expenses_form_screen.dart';
 
-class ExpensesScreen extends StatelessWidget {
-  const ExpensesScreen({super.key, this.showAddButton = true});
+class ExpensesScreen extends StatefulWidget {
+  const ExpensesScreen({
+    super.key,
+    this.showAddButton = true,
+  });
+
   final bool showAddButton;
 
+  @override
+  State<ExpensesScreen> createState() => _ExpensesScreenState();
+}
+
+class _ExpensesScreenState extends State<ExpensesScreen> {
+  SortOrder _sort = SortOrder.dateDesc;
+
+  // Ouvrir le formulaire pour ajouter une dépense.
   void _openAddForm(BuildContext context) {
-    // Ouvre le formulaire sans dépense pour créer une nouvelle entrée.
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const ExpensesFormScreen()),
+      MaterialPageRoute(
+        builder: (_) => const ExpensesFormScreen(),
+      ),
     );
   }
 
+  // Ouvrir le formulaire pour modifier une dépense.
   void _openEditForm(BuildContext context, Expense expense) {
-    // Transmet la dépense sélectionnée pour préremplir le formulaire.
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => ExpensesFormScreen(expense: expense)),
+      MaterialPageRoute(
+        builder: (_) => ExpensesFormScreen(expense: expense),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final expenses = context.watch<ExpenseProvider>().all;
-
-    // Trier les dépenses de la plus récente à la plus ancienne.
-    final sortedExpenses = List<Expense>.from(expenses)
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final sortedExpenses = applyFilters(expenses, sort: _sort);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mes dépenses'),
+        actions: [
+          PopupMenuButton<SortOrder>(
+            tooltip: 'Trier : ${_sort.label}',
+            initialValue: _sort,
+            onSelected: (sort) => setState(() => _sort = sort),
+            itemBuilder: (context) => [
+              for (final sort in SortOrder.values)
+                PopupMenuItem<SortOrder>(
+                  value: sort,
+                  child: Row(
+                    children: [
+                      Icon(
+                        sort == _sort ? Icons.check : Icons.sort,
+                        size: 18,
+                        color: sort == _sort
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(sort.label),
+                    ],
+                  ),
+                ),
+            ],
+            icon: const Icon(Icons.sort),
+          ),
+        ],
       ),
+
       body: sortedExpenses.isEmpty
           ? const Center(
               child: Column(
@@ -70,15 +112,18 @@ class ExpensesScreen extends StatelessWidget {
               itemBuilder: (context, index) {
                 final expense = sortedExpenses[index];
 
-                return ExpenseTile(
-                  expense: expense,
+                return GestureDetector(
                   onTap: () => _openEditForm(context, expense),
+                  child: ExpenseTile(
+                    expense: expense,
+                  ),
                 );
               },
             ),
-      floatingActionButton: showAddButton
+
+      // Bouton pour ajouter une nouvelle dépense.
+      floatingActionButton: widget.showAddButton
           ? FloatingActionButton(
-              tooltip: 'Ajouter une dépense',
               onPressed: () => _openAddForm(context),
               child: const Icon(Icons.add),
             )
