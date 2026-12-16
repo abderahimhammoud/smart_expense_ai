@@ -1,4 +1,3 @@
-
 class Expense {
   final String id;
   final String description;
@@ -66,11 +65,5 @@ class Expense {
   }
 
   @override
-  int get hashCode => Object.hash(
-        id,
-        description,
-        amountMad,
-        date,
-        category,
-      );
+  int get hashCode => Object.hash(id, description, amountMad, date, category);
 }

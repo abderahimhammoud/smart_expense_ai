@@ -1,13 +1,145 @@
-import 'package:flutter/material.dart';
+import '../providers/theme_provider.dart';
+import '../widgets/theme_mode_tile.dart';
+import '../widgets/brand.dart';
 
-class SettingsScreen extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/budget_provider.dart';
+import '../utils/formatters.dart';
+import '../utils/validators.dart';
+
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
   @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _budgetController = TextEditingController();
+
+  late String _currentMonth;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (!mounted) return;
+
+    _currentMonth = monthKey(DateTime.now());
+
+    if (_budgetController.text.isEmpty) {
+      final currentBudget = context.read<BudgetProvider>().limitFor(
+        _currentMonth,
+      );
+
+      _budgetController.text = currentBudget.toStringAsFixed(2);
+    }
+  }
+
+  @override
+  void dispose() {
+    _budgetController.dispose();
+    super.dispose();
+  }
+
+  void _saveBudget() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final value = double.parse(
+      _budgetController.text.trim().replaceAll(',', '.'),
+    );
+
+    context.read<BudgetProvider>().setLimit(_currentMonth, value);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Budget mensuel enregistré avec succès.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Text('Settings'),
+    final budget = context.watch<BudgetProvider>().limitFor(_currentMonth);
+
+    return Scaffold(
+      appBar: brandBar(context, 'Paramètres'),
+      body: ListView(
+        padding: pageInsets(context),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.account_balance_wallet_outlined),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Budget mensuel',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    Reveal(
+                      key: ValueKey(budget),
+                      child: Text(
+                        'Budget actuel : ${formatMad(budget)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    TextFormField(
+                      controller: _budgetController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Nouveau budget',
+                        hintText: 'Exemple : 2500',
+                        prefixIcon: Icon(Icons.savings_outlined),
+                        suffixText: 'MAD',
+                      ),
+                      validator: Validators.validateAmount,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _saveBudget,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Enregistrer'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (context.watch<ThemeProvider?>() != null) const ThemeModeTile(),
+        ],
       ),
     );
   }

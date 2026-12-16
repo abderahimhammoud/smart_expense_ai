@@ -1,4 +1,3 @@
-
 class CategoryRule {
   final String keyword;
   final String category;
@@ -11,11 +10,7 @@ class CategoryRule {
   });
 
   // Créer une copie avec des modifications
-  CategoryRule copyWith({
-    String? keyword,
-    String? category,
-    bool? isUser,
-  }) {
+  CategoryRule copyWith({String? keyword, String? category, bool? isUser}) {
     return CategoryRule(
       keyword: keyword ?? this.keyword,
       category: category ?? this.category,
@@ -25,11 +20,7 @@ class CategoryRule {
 
   // Convertir la règle en JSON
   Map<String, dynamic> toJson() {
-    return {
-      'keyword': keyword,
-      'category': category,
-      'isUser': isUser,
-    };
+    return {'keyword': keyword, 'category': category, 'isUser': isUser};
   }
 
   // Reconstruire une règle depuis JSON

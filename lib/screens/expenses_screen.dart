@@ -7,7 +7,24 @@ import '../providers/expense_provider.dart';
 import '../widgets/expense_tile.dart';
 
 class ExpensesScreen extends StatelessWidget {
-  const ExpensesScreen({super.key});
+  const ExpensesScreen({super.key, this.showAddButton = true});
+  final bool showAddButton;
+
+  void _openAddForm(BuildContext context) {
+    // Ouvre le formulaire sans dépense pour créer une nouvelle entrée.
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ExpensesFormScreen()),
+    );
+  }
+
+  void _openEditForm(BuildContext context, Expense expense) {
+    // Transmet la dépense sélectionnée pour préremplir le formulaire.
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ExpensesFormScreen(expense: expense)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
