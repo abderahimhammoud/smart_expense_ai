@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'expenses_form_screen.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../utils/expense_filters.dart';
@@ -134,20 +133,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),
-            )
-          : ListView.builder(
-              padding: EdgeInsets.only(bottom: widget.showAddButton ? 88 : 0),
-              itemCount: sortedExpenses.length,
-              itemBuilder: (context, index) {
-                final expense = sortedExpenses[index];
-
-                return GestureDetector(
-                  onTap: () => _openEditForm(context, expense),
-                  child: ExpenseTile(
-                    expense: expense,
-                  ),
-                );
-              },
             ),
           ),
           Expanded(
@@ -180,6 +165,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     ),
                   )
                 : ListView.builder(
+                    padding: EdgeInsets.only(bottom: widget.showAddButton ? 88 : 0),
                     itemCount: filteredExpenses.length,
                     itemBuilder: (context, index) {
                       final expense = filteredExpenses[index];
