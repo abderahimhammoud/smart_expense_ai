@@ -1,5 +1,15 @@
 # SmartExpense AI
 
+## Capture Wallet facultative sur Android
+
+Lancez `flutter run --dart-define=WALLET_CAPTURE=true`, puis ouvrez
+**Paramètres → Capture des paiements Wallet**. La capture reste désactivée
+jusqu’à votre autorisation et votre activation. Les règles locales analysent
+les paiements et proposent une vérification pour les devises étrangères,
+les remboursements, les retraits et les doublons possibles. Utilisez uniquement
+des données fictives pour les démonstrations. Consultez le
+[guide de configuration et de confidentialité](docs/wallet_capture.md).
+
 **Application mobile de gestion des dépenses personnelles avec catégorisation intelligente simulée**
 
 Projet académique — Mini-projet 07  
