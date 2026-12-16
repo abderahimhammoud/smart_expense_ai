@@ -82,9 +82,52 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
+  // Demander confirmation avant de supprimer une dépense.
+  Future<bool> _confirmDelete(BuildContext context, Expense expense) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer cette dépense ?'),
+        content: Text(expense.description),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Non'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Oui'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  // Supprimer la dépense et proposer de l'annuler.
+  void _deleteWithUndo(
+    BuildContext context,
+    ExpenseProvider provider,
+    Expense expense,
+  ) {
+    final messenger = ScaffoldMessenger.of(context);
+    provider.delete(expense.id);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Dépense supprimée'),
+        action: SnackBarAction(
+          label: 'ANNULER',
+          onPressed: () => provider.add(expense),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final expenses = context.watch<ExpenseProvider>().all;
+    final provider = context.watch<ExpenseProvider>();
+    final expenses = provider.all;
     final filteredExpenses = applyFilters(
       expenses,
       query: _query,
@@ -201,10 +244,23 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     itemBuilder: (context, index) {
                       final expense = filteredExpenses[index];
 
-                      return GestureDetector(
-                        onTap: () => _openEditForm(context, expense),
-                        child: ExpenseTile(
-                          expense: expense,
+                      return Dismissible(
+                        key: ValueKey(expense.id),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          color: Theme.of(context).colorScheme.error,
+                          child: const Icon(Icons.delete, color: Colors.white),
+                        ),
+                        confirmDismiss: (_) => _confirmDelete(context, expense),
+                        onDismissed: (_) =>
+                            _deleteWithUndo(context, provider, expense),
+                        child: GestureDetector(
+                          onTap: () => _openEditForm(context, expense),
+                          child: ExpenseTile(
+                            expense: expense,
+                          ),
                         ),
                       );
                     },
