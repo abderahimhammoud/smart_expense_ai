@@ -1,91 +1,125 @@
+
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
-import '../theme/category_style.dart';
-import '../utils/formatters.dart';
 
 class ExpenseTile extends StatelessWidget {
   final Expense expense;
   final VoidCallback? onTap;
 
-  const ExpenseTile({super.key, required this.expense, this.onTap});
+  const ExpenseTile({
+    super.key,
+    required this.expense,
+    this.onTap,
+  });
+
+  IconData _getCategoryIcon(String category) {
+    switch (category.toLowerCase()) {
+      case 'alimentation':
+        return Icons.restaurant;
+
+      case 'transport':
+        return Icons.directions_bus;
+
+      case 'logement':
+        return Icons.home;
+
+      case 'études':
+      case 'etudes':
+        return Icons.school;
+
+      case 'communication':
+        return Icons.phone_android;
+
+      case 'santé':
+      case 'sante':
+        return Icons.local_hospital;
+
+      case 'loisirs':
+        return Icons.sports_esports;
+
+      default:
+        return Icons.category;
+    }
+  }
+
+  Color _getCategoryColor(String category) {
+    switch (category.toLowerCase()) {
+      case 'alimentation':
+        return Colors.orange;
+
+      case 'transport':
+        return Colors.blue;
+
+      case 'logement':
+        return Colors.brown;
+
+      case 'études':
+      case 'etudes':
+        return Colors.purple;
+
+      case 'communication':
+        return Colors.teal;
+
+      case 'santé':
+      case 'sante':
+        return Colors.red;
+
+      case 'loisirs':
+        return Colors.pink;
+
+      default:
+        return Colors.grey;
+    }
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$day/$month/${date.year}';
+  }
+
+  String _formatAmount(double amount) {
+    return '${amount.toStringAsFixed(2).replaceAll('.', ',')} MAD';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final base = categoryColor(expense.category);
-    final color = theme.brightness == Brightness.dark
-        ? Color.lerp(base, Colors.white, .45)!
-        : base;
+    final color = _getCategoryColor(expense.category);
+
     return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      margin: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 5,
+      ),
+      child: ListTile(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final amount = formatMad(expense.amountMad);
-              final stacked =
-                  constraints.maxWidth <
-                  MediaQuery.textScalerOf(context)
-                      .scale(175 + amount.length * 9.0);
-              final price = Text(
-                amount,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 15,
-                  color: theme.colorScheme.primary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Icon(
-                            categoryIcon(expense.category),
-                            color: color,
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              expense.description,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${formatDate(expense.date)} • ${expense.category}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!stacked) ...[const SizedBox(width: 8), price],
-                    ],
-                  ),
-                  if (stacked) ...[
-                    const SizedBox(height: 10),
-                    Align(alignment: Alignment.centerRight, child: price),
-                  ],
-                ],
-              );
-            },
+
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.15),
+          child: Icon(
+            _getCategoryIcon(expense.category),
+            color: color,
+          ),
+        ),
+
+        title: Text(
+          expense.description,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+
+        subtitle: Text(
+          '${_formatDate(expense.date)} • ${expense.category}',
+        ),
+
+        trailing: Text(
+          _formatAmount(expense.amountMad),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
           ),
         ),
       ),
