@@ -107,7 +107,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               ),
             )
           : ListView.builder(
-              padding: EdgeInsets.only(bottom: showAddButton ? 88 : 0),
+              padding: EdgeInsets.only(bottom: widget.showAddButton ? 88 : 0),
               itemCount: sortedExpenses.length,
               itemBuilder: (context, index) {
                 final expense = sortedExpenses[index];
