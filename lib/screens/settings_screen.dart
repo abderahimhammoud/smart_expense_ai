@@ -1,6 +1,8 @@
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
+import 'package:smart_expense_ai/coach/settings_screen.dart';
+
 import '../providers/theme_provider.dart';
 import '../wallet_capture/ai_labs_provider.dart';
 import '../wallet_capture/wallet_capture_screen.dart';
@@ -160,6 +162,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           if (context.watch<ThemeProvider?>() != null) const ThemeModeTile(),
+          if (context.watch<AiLabsProvider?>()?.coach == true)
+            ListTile(
+              leading: const Icon(Icons.insights),
+              title: const Text('Coach budgétaire'),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CoachSettingsScreen()),
+              ),
+            ),
         ],
       ),
     );

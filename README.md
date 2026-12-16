@@ -19,6 +19,10 @@ ENIAD Berkane · Année universitaire 2026–2027
 
 ## 1. Présentation du projet
 
+### Coach budgétaire (AI-30)
+
+Lancez `flutter run --dart-define=COACH=true`, puis enregistrez le budget du mois dans **Paramètres**. Ajoutez vos charges fixes dans **Coach budgétaire**. Depuis le tableau de bord du mois en cours, ouvrez le coach pour simuler un achat, consulter vos conseils ou poser une question. Les calculs et la discussion restent sur l’appareil. Le coach est désactivé par défaut. [Calculs, règles et confidentialité](docs/coach.md).
+
 ### 1.1 Description
 
 SmartExpense AI est une application mobile développée avec Flutter. Elle a pour objectif d'aider les étudiants à suivre leurs dépenses quotidiennes, à comprendre la répartition de leur budget et à identifier les principales catégories de dépenses.

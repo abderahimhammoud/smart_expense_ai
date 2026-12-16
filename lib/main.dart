@@ -2,6 +2,9 @@ import 'package:smart_expense_ai/photo_expense/android_scan.dart';
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
+import 'package:smart_expense_ai/coach/provider.dart';
+import 'package:smart_expense_ai/coach/settings.dart';
+
 import 'providers/theme_provider.dart';
 import 'wallet_capture/ai_labs_provider.dart';
 import 'wallet_capture/capture_provider.dart';
@@ -44,6 +47,8 @@ Future<void> main() async {
   }
 
   final labs = AiLabsProvider();
+  final coachSettings = labs.coach ? CoachSettingsProvider(storage) : null;
+  await coachSettings?.load();
   runApp(
     MultiProvider(
       providers: [
@@ -61,6 +66,17 @@ Future<void> main() async {
           create: (_) =>
               RulesProvider(initialUserRules: userRules, storage: storage),
         ),
+        if (coachSettings != null) ...[
+          ChangeNotifierProvider.value(value: coachSettings),
+          ChangeNotifierProvider(
+            lazy: false,
+            create: (context) => CoachProvider(
+              context.read<ExpenseProvider>(),
+              context.read<BudgetProvider>(),
+              coachSettings,
+            ),
+          ),
+        ],
         if (labs.walletCapture)
           ChangeNotifierProvider(
             lazy: false,
@@ -99,22 +115,40 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  CoachProvider? _coach;
+  int _alerts = 0;
+
+  void _showAlert() {
+    final count = _coach?.alerts ?? 0;
+    if (count == _alerts) return;
+    _alerts = count;
+    _messenger.currentState?.showSnackBar(
+      const SnackBar(
+        content: Text('Budget du jour dépassé. Consultez le coach.'),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _coach = context.read<CoachProvider?>()?..addListener(_showAlert);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       context.read<CaptureProvider?>()?.sync();
+      _coach?.refresh();
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _coach?.removeListener(_showAlert);
     super.dispose();
   }
 
@@ -143,6 +177,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      scaffoldMessengerKey: _messenger,
       navigatorKey: _nav,
       title: 'FinFloussi',
       debugShowCheckedModeBanner: false,

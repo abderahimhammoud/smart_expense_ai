@@ -1,3 +1,5 @@
+import 'package:smart_expense_ai/coach/coach_screen.dart';
+
 import '../widgets/brand.dart';
 
 import 'package:flutter/material.dart';
@@ -107,6 +109,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 12),
           BudgetProgressCard(budgetInfo: budgetInfo, showAmounts: false),
           BudgetAlertBanner(budgetInfo: budgetInfo),
+          CoachCard(month: _month),
           if (projection != null) ...[
             const SizedBox(height: kSpace8),
             _buildProjectionCard(projection, budgetInfo.limit),
