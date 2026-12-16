@@ -93,33 +93,55 @@ class ExpenseTile extends StatelessWidget {
         horizontal: 12,
         vertical: 5,
       ),
-      child: ListTile(
+      child: InkWell(
         onTap: onTap,
-
-        leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.15),
-          child: Icon(
-            _getCategoryIcon(expense.category),
-            color: color,
-          ),
-        ),
-
-        title: Text(
-          expense.description,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-
-        subtitle: Text(
-          '${_formatDate(expense.date)} • ${expense.category}',
-        ),
-
-        trailing: Text(
-          _formatAmount(expense.amountMad),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: color.withValues(alpha: 0.15),
+                child: Icon(
+                  _getCategoryIcon(expense.category),
+                  color: color,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      expense.description,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_formatDate(expense.date)} • ${expense.category}',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    _formatAmount(expense.amountMad),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
