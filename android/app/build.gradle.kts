@@ -1,10 +1,18 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val walletCapture = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(",").any {
+        String(Base64.getDecoder().decode(it)) == "WALLET_CAPTURE=true"
+    }
+
 android {
+    buildFeatures { buildConfig = true }
     namespace = "com.example.smart_expense_ai"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -15,6 +23,8 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["walletEnabled"] = walletCapture.toString()
+        buildConfigField("boolean", "WALLET_CAPTURE", walletCapture.toString())
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.smart_expense_ai"
         // You can update the following values to match your application needs.
