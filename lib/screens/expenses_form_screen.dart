@@ -34,6 +34,9 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   // La présence d'une dépense indique que le formulaire est en modification.
   bool get _isEditing => widget.expense != null;
 
+  // Empêche un second enregistrement pendant que le premier s'exécute.
+  bool _saving = false;
+
   @override
   void initState() {
     super.initState();
@@ -80,8 +83,13 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   }
 
   void _saveExpense() {
+    // Ignore les clics suivants tant que l'enregistrement est en cours.
+    if (_saving) return;
+
     // N'enregistre rien tant que les champs du formulaire ne sont pas valides.
     if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _saving = true);
 
     // Accepte aussi la virgule comme séparateur décimal.
     final amount = double.parse(
@@ -90,6 +98,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
 
     // read récupère le provider sans écouter ses changements dans ce formulaire.
     final provider = context.read<ExpenseProvider>();
+    final messenger = ScaffoldMessenger.of(context);
 
     final expense = Expense(
       // Garde l'identifiant en modification, sinon en crée un nouveau.
@@ -110,6 +119,9 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     }
 
     Navigator.pop(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Dépense enregistrée')),
+    );
   }
 
   @override
@@ -209,7 +221,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                     ),
                     const SizedBox(height: kSpace24),
                     ElevatedButton.icon(
-                      onPressed: _saveExpense,
+                      onPressed: _saving ? null : _saveExpense,
                       icon: Icon(_isEditing ? Icons.save : Icons.add),
                       label: Text(
                         _isEditing
