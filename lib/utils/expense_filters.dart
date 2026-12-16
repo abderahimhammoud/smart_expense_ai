@@ -17,12 +17,16 @@ extension SortOrderLabel on SortOrder {
   }
 }
 
-/// Applique le tri demandé sur une copie de la liste.
+/// Filtre par description (insensible à la casse) puis applique le tri demandé.
 List<Expense> applyFilters(
   List<Expense> expenses, {
+  String query = '',
   SortOrder sort = SortOrder.dateDesc,
 }) {
-  final result = List<Expense>.from(expenses);
+  final needle = query.toLowerCase();
+  final result = expenses
+      .where((e) => e.description.toLowerCase().contains(needle))
+      .toList();
 
   int compare(Expense a, Expense b) {
     final primary = switch (sort) {
