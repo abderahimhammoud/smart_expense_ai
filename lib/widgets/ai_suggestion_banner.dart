@@ -38,9 +38,14 @@ class AiSuggestionBanner extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            const Chip(
-              avatar: Icon(Icons.info_outline, size: 18),
-              label: Text('Simulation locale — résultat illustratif'),
+            const Row(
+              children: [
+                Icon(Icons.info_outline, size: 18),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text('Simulation locale — résultat illustratif'),
+                ),
+              ],
             ),
 
             const SizedBox(height: 8),
