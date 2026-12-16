@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
 import '../utils/formatters.dart';
 import '../widgets/summary_card.dart';
+import '../widgets/budget_alert_banner.dart';
 import '../widgets/budget_progress_card.dart';
 import '../widgets/section_header.dart';
 
@@ -20,9 +21,16 @@ import '../services/budget_calc.dart';
 
 /// Displays the monthly financial dashboard using live provider data.
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, this.onSeeAll});
+  const DashboardScreen({
+    super.key,
+    this.onSeeAll,
+    this.today,
+    this.reserveFabSpace = true,
+  });
 
+  final bool reserveFabSpace;
   final VoidCallback? onSeeAll;
+  final DateTime? today;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -133,6 +141,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: kSpace8),
           BudgetProgressCard(budgetInfo: budgetInfo),
+          BudgetAlertBanner(budgetInfo: budgetInfo),
           if (projection != null) ...[
             const SizedBox(height: kSpace8),
             _buildProjectionCard(projection, budgetInfo.limit),
@@ -194,7 +203,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _RecentExpense(key: ValueKey(expense.id), expense: expense),
 
           // Bottom space to avoid overlap with the FAB.
-          const SizedBox(height: 96),
+          if (widget.reserveFabSpace) const SizedBox(height: 96),
         ],
       ),
     );
@@ -294,27 +303,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: kSpace8,
+          runSpacing: kSpace8,
           children: [
-            Icon(categoryIcon(category), color: color),
-
-            const SizedBox(width: kSpace8),
-
-            Expanded(
-              child: Text(
-                category,
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(categoryIcon(category), color: color),
+                const SizedBox(width: kSpace8),
+                Flexible(
+                  child: Text(
+                    category,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
             ),
-
-            const SizedBox(width: kSpace8),
-
-            Flexible(
-              child: Text(
-                formatMad(amount),
-                textAlign: TextAlign.end,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+            Text(
+              formatMad(amount),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
         ),

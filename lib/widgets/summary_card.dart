@@ -27,7 +27,10 @@ class SummaryCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(kSpace16),
-        child: Row(
+        child: Wrap(
+          spacing: kSpace16,
+          runSpacing: kSpace8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(kSpace16),
@@ -38,26 +41,22 @@ class SummaryCard extends StatelessWidget {
               child: Icon(icon, color: color, size: 28),
             ),
 
-            const SizedBox(width: kSpace16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: theme.textTheme.bodyMedium),
 
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(title, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: kSpace8),
 
-                  const SizedBox(height: kSpace8),
-
-                  Text(
-                    value,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.bold,
-                    ),
+                Text(
+                  value,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.bold,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
