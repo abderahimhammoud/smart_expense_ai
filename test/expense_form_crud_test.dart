@@ -104,6 +104,8 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Taxi modifié');
     await tester.enterText(find.byType(TextFormField).at(1), '50');
+    await tester.ensureVisible(find.text('Enregistrer les modifications'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Enregistrer les modifications'));
     await tester.pumpAndSettle();
 

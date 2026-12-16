@@ -3,13 +3,21 @@ import '../widgets/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:async';
+
 import '../models/expense.dart';
 import '../models/app_category.dart';
+import '../models/category_rule.dart';
+import '../models/classification_result.dart';
 import '../providers/expense_provider.dart';
+import '../providers/rules_provider.dart';
+import '../services/classifier_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
+import '../widgets/ai_suggestion_banner.dart';
+import '../widgets/remember_rule_option.dart';
 
 class ExpensesFormScreen extends StatefulWidget {
   final Expense? expense;
@@ -37,11 +45,31 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   // Empêche un second enregistrement pendant que le premier s'exécute.
   bool _saving = false;
 
+  // Suggestion IA et délai de 300 ms sur la description.
+  Timer? _descriptionDebounce;
+  ClassificationResult? _result;
+
+  // Passe à true dès que l'utilisateur choisit la catégorie lui-même.
+  bool _categoryManual = false;
+
+  // Règle à mémoriser si la case est cochée à l'enregistrement.
+  bool _rememberRule = false;
+  String _ruleKeyword = '';
+
+  RulesProvider? _rulesProvider(BuildContext context) {
+    try {
+      return context.read<RulesProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
 
     final expense = widget.expense;
+    _categoryManual = _isEditing;
 
     // Préremplit les champs lorsque le formulaire reçoit une dépense existante.
     if (expense != null) {
@@ -52,15 +80,80 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       _selectedCategory = AppCategory.names.contains(expense.category)
           ? expense.category
           : AppCategory.names.first;
+
+      _result = classify(
+        expense.description,
+        _rulesProvider(context)?.rules ?? const <CategoryRule>[],
+      );
     }
   }
 
   @override
   void dispose() {
+    // Annule le délai en attente pour éviter un setState après la fermeture.
+    _descriptionDebounce?.cancel();
     // Libère les contrôleurs lorsque l'écran du formulaire est fermé.
     _descriptionController.dispose();
     _amountController.dispose();
     super.dispose();
+  }
+
+  void _onDescriptionChanged(String value) {
+    _descriptionDebounce?.cancel();
+    final text = value.trim();
+
+    if (text.isEmpty) {
+      setState(() {
+        _result = null;
+        _rememberRule = false;
+        _ruleKeyword = '';
+        _categoryManual = _isEditing;
+      });
+      return;
+    }
+
+    _descriptionDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      final result = classify(
+        text,
+        _rulesProvider(context)?.rules ?? const <CategoryRule>[],
+      );
+      setState(() {
+        _result = result;
+        _rememberRule = false;
+        _ruleKeyword = '';
+        // La suggestion ne remplace la catégorie que si elle n'est pas manuelle.
+        if (!_categoryManual && AppCategory.names.contains(result.category)) {
+          _selectedCategory = result.category;
+        }
+      });
+    });
+  }
+
+  void _acceptSuggestion() {
+    final result = _result;
+    if (result == null) return;
+    setState(() {
+      if (AppCategory.names.contains(result.category)) {
+        _selectedCategory = result.category;
+      }
+      _categoryManual = true;
+      _rememberRule = false;
+      _ruleKeyword = '';
+    });
+  }
+
+  void _markCategoryManual() {
+    if (!_categoryManual) {
+      setState(() => _categoryManual = true);
+    }
+  }
+
+  bool get _showRememberRule {
+    final result = _result;
+    return _categoryManual &&
+        result != null &&
+        _selectedCategory != result.category;
   }
 
   Future<void> _selectDate(FormFieldState<DateTime> field) async {
@@ -99,6 +192,17 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     // read récupère le provider sans écouter ses changements dans ce formulaire.
     final provider = context.read<ExpenseProvider>();
     final messenger = ScaffoldMessenger.of(context);
+
+    // Mémorise la correction manuelle si l'option est cochée.
+    if (_showRememberRule && _rememberRule && _ruleKeyword.trim().isNotEmpty) {
+      _rulesProvider(context)?.addUserRule(
+        CategoryRule(
+          keyword: _ruleKeyword.trim(),
+          category: _selectedCategory,
+          isUser: true,
+        ),
+      );
+    }
 
     final expense = Expense(
       // Garde l'identifiant en modification, sinon en crée un nouveau.
@@ -144,6 +248,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   children: [
                     TextFormField(
                       controller: _descriptionController,
+                      onChanged: _onDescriptionChanged,
                       decoration: const InputDecoration(
                         labelText: 'Description',
                         hintText: 'Exemple : Courses alimentaires',
@@ -151,6 +256,14 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       ),
                       validator: Validators.validateDescription,
                     ),
+                    if (_result != null) ...[
+                      const SizedBox(height: kSpace8),
+                      AiSuggestionBanner(
+                        result: _result!,
+                        onAccept: _acceptSuggestion,
+                        onChange: _markCategoryManual,
+                      ),
+                    ],
                     const SizedBox(height: kSpace16),
                     TextFormField(
                       controller: _amountController,
@@ -212,13 +325,35 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       }).toList(),
                       onChanged: (value) {
                         if (value != null) {
-                          // Met à jour la valeur sélectionnée et rafraîchit le menu.
+                          // Un choix manuel reste prioritaire sur la suggestion.
                           setState(() {
                             _selectedCategory = value;
+                            _categoryManual = true;
+                            _rememberRule = false;
+                            _ruleKeyword = '';
                           });
                         }
                       },
                     ),
+                    if (_showRememberRule) ...[
+                      const SizedBox(height: kSpace8),
+                      RememberRuleOption(
+                        key: ValueKey(
+                          suggestedRuleKeyword(
+                            _descriptionController.text,
+                          ),
+                        ),
+                        suggestedKeyword: suggestedRuleKeyword(
+                          _descriptionController.text,
+                        ),
+                        onChanged: (keyword) {
+                          setState(() {
+                            _ruleKeyword = keyword?.trim() ?? '';
+                            _rememberRule = _ruleKeyword.isNotEmpty;
+                          });
+                        },
+                      ),
+                    ],
                     const SizedBox(height: kSpace24),
                     ElevatedButton.icon(
                       onPressed: _saving ? null : _saveExpense,
