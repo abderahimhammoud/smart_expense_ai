@@ -22,7 +22,8 @@ import '../widgets/remember_rule_option.dart';
 class ExpensesFormScreen extends StatefulWidget {
   final Expense? expense;
 
-  const ExpensesFormScreen({super.key, this.expense});
+  final bool returnDraft;
+  const ExpensesFormScreen({super.key, this.expense, this.returnDraft = false});
 
   @override
   State<ExpensesFormScreen> createState() => _ExpensesFormScreenState();
@@ -215,6 +216,10 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       category: _selectedCategory,
     );
 
+    if (widget.returnDraft) {
+      Navigator.pop(context, expense);
+      return;
+    }
     // Met à jour la dépense existante ou ajoute une nouvelle dépense.
     if (_isEditing) {
       provider.update(expense);
@@ -339,9 +344,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       const SizedBox(height: kSpace8),
                       RememberRuleOption(
                         key: ValueKey(
-                          suggestedRuleKeyword(
-                            _descriptionController.text,
-                          ),
+                          suggestedRuleKeyword(_descriptionController.text),
                         ),
                         suggestedKeyword: suggestedRuleKeyword(
                           _descriptionController.text,

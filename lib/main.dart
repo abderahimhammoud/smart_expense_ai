@@ -1,4 +1,7 @@
 import 'providers/theme_provider.dart';
+import 'wallet_capture/ai_labs_provider.dart';
+import 'wallet_capture/capture_provider.dart';
+import 'wallet_capture/method_channel_capture.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -36,9 +39,11 @@ Future<void> main() async {
     await storage.saveExpenses(expenses);
   }
 
+  final labs = AiLabsProvider();
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: labs),
         ChangeNotifierProvider(
           create: (_) => ThemeProvider(storage: storage, initial: mode),
         ),
@@ -52,6 +57,17 @@ Future<void> main() async {
           create: (_) =>
               RulesProvider(initialUserRules: userRules, storage: storage),
         ),
+        if (labs.walletCapture)
+          ChangeNotifierProvider(
+            lazy: false,
+            create: (context) => CaptureProvider(
+              featureEnabled: labs.walletCapture,
+              service: MethodChannelNotificationCaptureService(),
+              expenses: context.read<ExpenseProvider>(),
+              rules: context.read<RulesProvider>(),
+              storage: storage,
+            )..initialize(),
+          ),
       ],
       child: const MyApp(),
     ),
@@ -65,7 +81,26 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context.read<CaptureProvider?>()?.sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   bool _showSplash = true;
 
   @override

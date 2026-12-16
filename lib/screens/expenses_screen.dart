@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/expense.dart';
+import '../wallet_capture/capture_provider.dart';
 import '../providers/expense_provider.dart';
 import '../services/stats_service.dart';
 import '../utils/expense_filters.dart';
@@ -12,10 +13,7 @@ import '../widgets/filter_bar.dart';
 import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
-  const ExpensesScreen({
-    super.key,
-    this.showAddButton = true,
-  });
+  const ExpensesScreen({super.key, this.showAddButton = true});
 
   final bool showAddButton;
 
@@ -66,9 +64,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   void _openAddForm(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ExpensesFormScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ExpensesFormScreen()),
     );
   }
 
@@ -76,9 +72,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   void _openEditForm(BuildContext context, Expense expense) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => ExpensesFormScreen(expense: expense),
-      ),
+      MaterialPageRoute(builder: (_) => ExpensesFormScreen(expense: expense)),
     );
   }
 
@@ -127,6 +121,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
+    final capture = context.watch<CaptureProvider?>();
     final expenses = provider.all;
     final filteredExpenses = applyFilters(
       expenses,
@@ -223,8 +218,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           _query.isNotEmpty
                               ? 'Aucune dépense ne correspond à « $_query »'
                               : hasActiveFilters
-                                  ? 'Aucune dépense ne correspond aux filtres'
-                                  : 'Aucune dépense pour le moment',
+                              ? 'Aucune dépense ne correspond aux filtres'
+                              : 'Aucune dépense pour le moment',
                           style: const TextStyle(
                             fontSize: 16,
                             color: Colors.grey,
@@ -239,10 +234,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: EdgeInsets.only(bottom: widget.showAddButton ? 88 : 0),
+                    padding: EdgeInsets.only(
+                      bottom: widget.showAddButton ? 88 : 0,
+                    ),
                     itemCount: filteredExpenses.length,
                     itemBuilder: (context, index) {
                       final expense = filteredExpenses[index];
+                      final payment = capture?.forExpense(expense.id);
 
                       return Dismissible(
                         key: ValueKey(expense.id),
@@ -260,6 +258,19 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           onTap: () => _openEditForm(context, expense),
                           child: ExpenseTile(
                             expense: expense,
+                            badge: payment == null
+                                ? null
+                                : Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    label: const Text('Wallet'),
+                                    avatar: payment.reviewed
+                                        ? null
+                                        : const Icon(
+                                            Icons.circle,
+                                            size: 10,
+                                            semanticLabel: 'À vérifier',
+                                          ),
+                                  ),
                           ),
                         ),
                       );

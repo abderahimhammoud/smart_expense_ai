@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
@@ -6,12 +5,9 @@ import '../models/expense.dart';
 class ExpenseTile extends StatelessWidget {
   final Expense expense;
   final VoidCallback? onTap;
+  final Widget? badge;
 
-  const ExpenseTile({
-    super.key,
-    required this.expense,
-    this.onTap,
-  });
+  const ExpenseTile({super.key, required this.expense, this.onTap, this.badge});
 
   IconData _getCategoryIcon(String category) {
     switch (category.toLowerCase()) {
@@ -89,10 +85,7 @@ class ExpenseTile extends StatelessWidget {
     final color = _getCategoryColor(expense.category);
 
     return Card(
-      margin: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 5,
-      ),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -102,10 +95,7 @@ class ExpenseTile extends StatelessWidget {
             children: [
               CircleAvatar(
                 backgroundColor: color.withValues(alpha: 0.15),
-                child: Icon(
-                  _getCategoryIcon(expense.category),
-                  color: color,
-                ),
+                child: Icon(_getCategoryIcon(expense.category), color: color),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -115,14 +105,11 @@ class ExpenseTile extends StatelessWidget {
                   children: [
                     Text(
                       expense.description,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '${_formatDate(expense.date)} • ${expense.category}',
-                    ),
+                    Text('${_formatDate(expense.date)} • ${expense.category}'),
+                    ?badge,
                   ],
                 ),
               ),
