@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/expense_tile.dart';
+import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatelessWidget {
   const ExpensesScreen({super.key, this.showAddButton = true});
@@ -65,15 +65,24 @@ class ExpensesScreen extends StatelessWidget {
               ),
             )
           : ListView.builder(
+              padding: EdgeInsets.only(bottom: showAddButton ? 88 : 0),
               itemCount: sortedExpenses.length,
               itemBuilder: (context, index) {
                 final expense = sortedExpenses[index];
 
                 return ExpenseTile(
                   expense: expense,
+                  onTap: () => _openEditForm(context, expense),
                 );
               },
             ),
+      floatingActionButton: showAddButton
+          ? FloatingActionButton(
+              tooltip: 'Ajouter une dépense',
+              onPressed: () => _openAddForm(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }
