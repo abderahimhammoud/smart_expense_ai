@@ -11,7 +11,17 @@ val walletCapture = providers.gradleProperty("dart-defines").orNull.orEmpty()
         String(Base64.getDecoder().decode(it)) == "WALLET_CAPTURE=true"
     }
 
+// Keep fictional examples out of profile and release bundles.
+val photoDemoAssets = tasks.register<Sync>("stagePhotoDemos") {
+    from("../../assets/demo_receipts")
+    into(layout.buildDirectory.dir("photoDemoAssets/flutter_assets/assets/demo_receipts"))
+}
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
+    dependsOn(photoDemoAssets)
+}
+
 android {
+    sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("photoDemoAssets"))
     buildFeatures { buildConfig = true }
     namespace = "com.example.smart_expense_ai"
     compileSdk = flutter.compileSdkVersion

@@ -1,3 +1,7 @@
+import 'package:smart_expense_ai/photo_expense/android_scan.dart';
+import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
+import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
+
 import 'providers/theme_provider.dart';
 import 'wallet_capture/ai_labs_provider.dart';
 import 'wallet_capture/capture_provider.dart';
@@ -68,6 +72,19 @@ Future<void> main() async {
               storage: storage,
             )..initialize(),
           ),
+        if (labs.photoExpense)
+          ChangeNotifierProvider(
+            create: (context) => PhotoExpenseProvider(
+              enabled: true,
+              expenses: context.read<ExpenseProvider>(),
+              rules: context.read<RulesProvider>(),
+              storage: storage,
+              wallet: context.read<CaptureProvider?>(),
+              picker: AndroidPicker(),
+              ocr: MlKitTextRecognizerService(),
+              files: LocalPhotos(),
+            ),
+          ),
       ],
       child: const MyApp(),
     ),
@@ -102,19 +119,38 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   bool _showSplash = true;
+  final _nav = GlobalKey<NavigatorState>();
+  Future<void> _start() async {
+    final p = context.read<PhotoExpenseProvider?>();
+    if (p != null) {
+      try {
+        await p.initialize();
+      } catch (_) {
+        p.error = ScanFailure.failed;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _showSplash = false);
+    final pending = p?.pending;
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _nav.currentState?.overlay?.context;
+        if (ctx != null) openScanner(ctx, recovery: pending);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _nav,
       title: 'FinFloussi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: context.watch<ThemeProvider?>()?.mode ?? ThemeMode.system,
       home: _showSplash
-          ? FinFloussiSplashScreen(
-              onFinished: () => setState(() => _showSplash = false),
-            )
+          ? FinFloussiSplashScreen(onFinished: _start)
           : const HomeShell(),
       onGenerateRoute: onGenerateRoute,
     );

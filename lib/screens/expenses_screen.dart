@@ -1,3 +1,6 @@
+import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
+import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -122,6 +125,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
     final capture = context.watch<CaptureProvider?>();
+    final photos = context.watch<PhotoExpenseProvider?>();
     final expenses = provider.all;
     final filteredExpenses = applyFilters(
       expenses,
@@ -138,6 +142,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       appBar: AppBar(
         title: const Text('Mes dépenses'),
         actions: [
+          if (photos != null) const ScanButton(),
           PopupMenuButton<SortOrder>(
             tooltip: 'Trier : ${_sort.label}',
             initialValue: _sort,
@@ -258,7 +263,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           onTap: () => _openEditForm(context, expense),
                           child: ExpenseTile(
                             expense: expense,
-                            badge: payment == null
+                            badge: photos?.meta(expense.id) != null
+                                ? ScanBadge(photos!.meta(expense.id)!)
+                                : payment == null
                                 ? null
                                 : Chip(
                                     visualDensity: VisualDensity.compact,

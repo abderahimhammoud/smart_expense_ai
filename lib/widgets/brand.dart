@@ -24,10 +24,11 @@ class BrandSurface extends StatelessWidget {
   );
 }
 
-AppBar brandBar(BuildContext context, String title) {
+AppBar brandBar(BuildContext context, String title, {List<Widget>? actions}) {
   final back = Navigator.canPop(context);
   return AppBar(
     toolbarHeight: 68,
+    actions: actions,
     flexibleSpace: const BrandSurface(child: SizedBox.expand()),
     leading: back
         ? null
