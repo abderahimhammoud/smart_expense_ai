@@ -21,6 +21,16 @@ class SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Les écrans existants peuvent encore fournir les accents de la palette claire.
+    final colors = theme.colorScheme;
+    final accent = switch (color) {
+      AppTheme.primaryColor => colors.budgetPrimary,
+      AppTheme.secondaryColor => colors.secondary,
+      AppTheme.successColor => colors.budgetSuccess,
+      AppTheme.errorColor => colors.error,
+      AppTheme.warningColor => colors.budgetWarning,
+      _ => color,
+    };
 
     return Card(
       elevation: 1,
@@ -35,10 +45,10 @@ class SummaryCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(kSpace16),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
+                color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: color, size: 28),
+              child: Icon(icon, color: accent, size: 28),
             ),
 
             Column(
@@ -52,7 +62,7 @@ class SummaryCard extends StatelessWidget {
                 Text(
                   value,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    color: color,
+                    color: accent,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
