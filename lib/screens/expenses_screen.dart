@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../services/stats_service.dart';
 import '../utils/expense_filters.dart';
 import '../widgets/expense_tile.dart';
+import '../widgets/filter_bar.dart';
 import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -25,6 +27,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
   String _query = '';
+  String? _category;
+  DateTimeRange? _range;
   SortOrder _sort = SortOrder.dateDesc;
 
   @override
@@ -46,6 +50,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     _debounce?.cancel();
     _searchController.clear();
     setState(() => _query = '');
+  }
+
+  void _resetFilters() {
+    _debounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _category = null;
+      _range = null;
+    });
   }
 
   // Ouvrir le formulaire pour ajouter une dépense.
@@ -74,8 +88,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final filteredExpenses = applyFilters(
       expenses,
       query: _query,
+      category: _category,
+      range: _range,
       sort: _sort,
     );
+    final filteredTotal = StatsService.total(filteredExpenses);
+    final hasActiveFilters =
+        _query.isNotEmpty || _category != null || _range != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -135,6 +154,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               ),
             ),
           ),
+          FilterBar(
+            selectedCategory: _category,
+            dateRange: _range,
+            resultCount: filteredExpenses.length,
+            total: filteredTotal,
+            onCategoryChanged: (category) =>
+                setState(() => _category = category),
+            onDateRangeChanged: (range) => setState(() => _range = range),
+            onReset: _resetFilters,
+          ),
           Expanded(
             child: filteredExpenses.isEmpty
                 ? Center(
@@ -148,9 +177,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          _query.isEmpty
-                              ? 'Aucune dépense pour le moment'
-                              : 'Aucune dépense ne correspond à « $_query »',
+                          _query.isNotEmpty
+                              ? 'Aucune dépense ne correspond à « $_query »'
+                              : hasActiveFilters
+                                  ? 'Aucune dépense ne correspond aux filtres'
+                                  : 'Aucune dépense pour le moment',
                           style: const TextStyle(
                             fontSize: 16,
                             color: Colors.grey,
