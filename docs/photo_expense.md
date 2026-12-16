@@ -50,3 +50,18 @@ Use airplane mode on the developer’s Android phone. Keep all real images, OCR,
 | P01–P03 | Single price, discount and shelf tag | pending | pending | pending |
 
 Report correct receipts divided by 10 and correct tags divided by 3. Also test payment screenshots, handwritten notes, 12 MP portrait and rotated gallery photos, cancellation, denied access, missing camera, and activity destruction while the external picker is open. Repeat a scan after restart and check for Doublon probable. Confirm undo, edit, verification, deletion and clearing with retention both off and on. Inspect the app documents folder after each deletion. Verify normal startup with flags off and absence of demos in release. Latin OCR can miss handwriting, Arabic script, poor contrast, folds and unusual layouts.
+
+## Engineering verification · 2026-12-16
+
+| Phase | Main changes | Measurement |
+| --- | --- | --- |
+| 0 | Repository inspection and integration plan | Analyzer clean. The initial suite ran 282 passing tests and failed a wallet edit test. |
+| 1 | ocr.dart, extraction.dart and synthetic boxes in test/fixtures | All 32 expected-total cases matched, including three deliberate no-amount cases. All 29 numeric cases matched the expected total. |
+| 2 | photo_provider.dart and provider tests | Boundary, currency, duplicate, restart, cancellation, retention, undo and failure paths covered. |
+| 3 | android_scan.dart, photo_screen.dart, app wiring, draft sheet, settings and demo generator | Four widget tests passed. |
+| 4 | Android debug assets, EXIF, backup exclusions, storage cleanup and phone plan | JPEG test verified upright dimensions, the 1024 px cap and removal of the copy while preserving the original. |
+| 6 | README, this record and integration checks | 68 photo tests and 411 repository tests passed in the final code run. Flutter analysis reported no issues. |
+
+The working tree also changed during development. Intermediate checks caught syntax and integration errors, two scan regressions and a coach widget failure. The full rerun passed. Gradle initially rejected the debug source directory provider. It now receives a concrete directory. A settings-only permission plugin required an extra SDK download, so the Android activity now opens app settings directly. The debug APK built with PHOTO_EXPENSE=true passed archive validation and contained the scanner, bundled Latin model and four demo images. The merged debug manifest did not declare CAMERA.
+
+The 32/32 result measures extraction from fictional OCR rows only. No Android device was attached. Camera accuracy, manual timing, process recovery on hardware and release packaging remain unmeasured. Multi-pick and optional online analysis are outside this implementation.
