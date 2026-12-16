@@ -67,13 +67,14 @@ class AmountNormalizer {
       }
       final decimal = RegExp(r'[.,]\d{1,2}$').firstMatch(s);
       final value = double.tryParse(s.replaceAll(RegExp(r'[ .,]'), ''));
-      if (value != null && value.isFinite)
+      if (value != null && value.isFinite) {
         yield value /
             (decimal == null
                 ? 1
                 : decimal[0]!.length == 2
                 ? 10
                 : 100);
+      }
     }
   }
 
@@ -110,13 +111,15 @@ final _payment = RegExp(
 class DocumentClassifier {
   static DocumentType classify(List<OcrLine> rows) {
     final s = fold(rows.map((r) => r.text).join(' '));
-    if (RegExp(r'\b(TOTAL|TTC|TVA|ESPECES|AMOUNT DUE|A PAYER)\b').hasMatch(s))
+    if (RegExp(r'\b(TOTAL|TTC|TVA|ESPECES|AMOUNT DUE|A PAYER)\b').hasMatch(s)) {
       return DocumentType.receipt;
+    }
     if (_payment.hasMatch(s)) return DocumentType.paymentScreenshot;
     if (rows.length <= 5 &&
         _money.hasMatch(s) &&
-        rows.any((r) => AmountNormalizer.parse(r.text) != null))
+        rows.any((r) => AmountNormalizer.parse(r.text) != null)) {
       return DocumentType.priceTag;
+    }
     return rows.length >= 3 ? DocumentType.receipt : DocumentType.unknown;
   }
 }
@@ -152,8 +155,9 @@ DateTime? _readDate(List<String> rows, DateTime today) {
     if (d.day == day &&
         d.month == month &&
         !d.isAfter(DateTime(today.year, today.month, today.day + 1)) &&
-        !d.isBefore(DateTime(today.year, today.month, today.day - 400)))
+        !d.isBefore(DateTime(today.year, today.month, today.day - 400))) {
       return d;
+    }
   }
   return null;
 }
@@ -168,8 +172,9 @@ String? _merchant(List<String> rows) {
         _date.hasMatch(s) ||
         _label(s) >= 0 ||
         AmountNormalizer.parse(s) != null ||
-        !RegExp('[A-Z].*[A-Z].*[A-Z]').hasMatch(s))
+        !RegExp('[A-Z].*[A-Z].*[A-Z]').hasMatch(s)) {
       continue;
+    }
     return _title(s.replaceAll(RegExp('[^A-Z0-9 &-]'), ' ').trim());
   }
   return null;
@@ -211,8 +216,9 @@ class ReceiptExtractor {
     final notes = <String>[], items = <String>[];
     final today = DateTime(now.year, now.month, now.day);
     final date = _readDate(labels, today);
-    if (date == null)
+    if (date == null) {
       notes.add('Date absente ou invalide, date du jour utilisée.');
+    }
     final currency = labels.any((s) => s.contains('EUR') || s.contains('€'))
         ? 'EUR'
         : labels.any((s) => s.contains('USD') || s.contains(r'$'))
@@ -235,8 +241,9 @@ class ReceiptExtractor {
       if (RegExp(r'\bTVA\b').hasMatch(s)) tax = amount;
       if (_skip.hasMatch(s) ||
           _date.hasMatch(s) ||
-          RegExp(r'\d:\d').hasMatch(s))
+          RegExp(r'\d:\d').hasMatch(s)) {
         continue;
+      }
       final priority = payment
           ? (RegExp(r'\b(MONTANT|AMOUNT)\b').hasMatch(s) ? 0 : -1)
           : _label(s);
@@ -269,8 +276,9 @@ class ReceiptExtractor {
       var sum = 0.0;
       for (final e in prices.entries) {
         if (keywords.containsKey(e.key) ||
-            keywords.containsKey(e.key - 1) && !prices.containsKey(e.key - 1))
+            keywords.containsKey(e.key - 1) && !prices.containsKey(e.key - 1)) {
           continue;
+        }
         if (RegExp(r'[0-9OISBL](?:\s*(?:MAD|DHS?|EUR|USD|€|\$))?$')
                 .hasMatch(labels[e.key]) &&
             RegExp('[A-Z]{2}').hasMatch(labels[e.key])) {
@@ -280,7 +288,7 @@ class ReceiptExtractor {
       }
       bool matches(double n) =>
           (items.isNotEmpty && (sum - n).abs() <= .050001) ||
-          (ht != null && tax != null && (ht! + tax! - n).abs() <= .050001);
+          (ht != null && tax != null && (ht + tax - n).abs() <= .050001);
       for (final e in keywords.entries) {
         final n =
             prices[e.key] ??
@@ -304,8 +312,9 @@ class ReceiptExtractor {
         }
       }
       candidates.sort((a, b) => b.score.compareTo(a.score));
-      if (candidates.isNotEmpty && keywords.isNotEmpty)
+      if (candidates.isNotEmpty && keywords.isNotEmpty) {
         consistent = matches(candidates.first.amount);
+      }
     }
     final best = candidates.firstOrNull;
     final ambiguous =
