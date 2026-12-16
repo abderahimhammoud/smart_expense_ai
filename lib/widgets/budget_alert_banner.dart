@@ -52,7 +52,7 @@ class BudgetAlertBanner extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: Container(
-        margin: const EdgeInsets.only(top: kSpace8, left: 4, right: 4),
+        margin: const EdgeInsets.only(top: kSpace8),
         padding: const EdgeInsets.all(kSpace16),
         decoration: BoxDecoration(
           color: Color.alphaBlend(
@@ -67,7 +67,11 @@ class BudgetAlertBanner extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: color),
+                Tooltip(
+                  message: title,
+                  excludeFromSemantics: true,
+                  child: Icon(icon, color: color),
+                ),
                 const SizedBox(width: kSpace8),
                 Expanded(
                   child: Text(title, style: theme.textTheme.titleMedium),

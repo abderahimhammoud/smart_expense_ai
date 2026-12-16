@@ -12,8 +12,6 @@ class ThemeModeTile extends StatelessWidget {
     final provider = context.watch<ThemeProvider>();
     final styles = Theme.of(context).textTheme;
     return Card(
-      // Dernière carte des paramètres : dégager le bouton flottant Ajouter.
-      margin: const EdgeInsets.fromLTRB(4, 4, 4, 80),
       child: Padding(
         padding: const EdgeInsets.all(kSpace16),
         child: Column(
@@ -43,16 +41,19 @@ class ThemeModeTile extends StatelessWidget {
                   segments: const [
                     ButtonSegment(
                       value: ThemeMode.light,
+                      tooltip: 'Utiliser le thème clair',
                       icon: Icon(Icons.light_mode_outlined),
                       label: Text('Clair'),
                     ),
                     ButtonSegment(
                       value: ThemeMode.dark,
+                      tooltip: 'Utiliser le thème sombre',
                       icon: Icon(Icons.dark_mode_outlined),
                       label: Text('Sombre'),
                     ),
                     ButtonSegment(
                       value: ThemeMode.system,
+                      tooltip: 'Suivre le thème de l’appareil',
                       icon: Icon(Icons.settings_brightness_outlined),
                       label: Text('Système'),
                     ),

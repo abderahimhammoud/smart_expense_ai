@@ -57,7 +57,9 @@ class _HomeShellState extends State<HomeShell>
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 620;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 620;
+    final compact = width < MediaQuery.textScalerOf(context).scale(380);
     final addButton = FloatingActionButton.extended(
       heroTag: 'home_shell_add_expense',
       tooltip: 'Ajouter une dépense',
@@ -71,29 +73,31 @@ class _HomeShellState extends State<HomeShell>
 
       onDestinationSelected: _selectTab,
 
-      destinations: const [
-        NavigationDestination(
+      destinations: [
+        const NavigationDestination(
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home),
           label: 'Accueil',
         ),
 
-        NavigationDestination(
+        const NavigationDestination(
           icon: Icon(Icons.receipt_long_outlined),
           selectedIcon: Icon(Icons.receipt_long),
           label: 'Dépenses',
         ),
 
         NavigationDestination(
-          icon: Icon(Icons.bar_chart_outlined),
-          selectedIcon: Icon(Icons.bar_chart),
-          label: 'Statistiques',
+          icon: const Icon(Icons.bar_chart_outlined),
+          selectedIcon: const Icon(Icons.bar_chart),
+          label: compact ? 'Stats' : 'Statistiques',
+          tooltip: 'Statistiques',
         ),
 
         NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          selectedIcon: Icon(Icons.settings),
-          label: 'Paramètres',
+          icon: const Icon(Icons.settings_outlined),
+          selectedIcon: const Icon(Icons.settings),
+          label: compact ? 'Réglages' : 'Paramètres',
+          tooltip: 'Paramètres',
         ),
       ],
     );
