@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/models/expense.dart';
 import 'package:smart_expense_ai/photo_expense/android_scan.dart';
@@ -220,7 +220,22 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                 ),
               if (p.error == ScanFailure.denied)
                 TextButton(
-                  onPressed: openAppSettings,
+                  onPressed: () async {
+                    try {
+                      await const MethodChannel('finfloussi/photo_expense')
+                          .invokeMethod<void>('settings');
+                    } on PlatformException {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Ouvrez les paramètres Android puis Applications et FinFloussi.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
                   child: const Text('Ouvrir les paramètres'),
                 ),
               if (kDebugMode)

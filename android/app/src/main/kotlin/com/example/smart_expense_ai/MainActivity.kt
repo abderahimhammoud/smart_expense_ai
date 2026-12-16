@@ -2,6 +2,7 @@ package com.example.smart_expense_ai
 
 import android.content.Intent
 import android.provider.Settings
+import android.net.Uri
 import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,6 +11,20 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finfloussi/photo_expense")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "settings") {
+                    result.notImplemented()
+                } else {
+                    try {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", packageName, null)))
+                        result.success(null)
+                    } catch (_: Exception) {
+                        result.error("settings_unavailable", null, null)
+                    }
+                }
+            }
         if (!BuildConfig.WALLET_CAPTURE) return
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finfloussi/wallet_capture")
         channel.setMethodCallHandler { call, result ->

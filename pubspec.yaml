@@ -42,7 +42,6 @@ dependencies:
   google_mlkit_text_recognition: ^1.0.3
   path_provider: ^2.1.6
   image: ^4.13.1
-  permission_handler: ^13.1.1
 
 dev_dependencies:
   flutter_test:
