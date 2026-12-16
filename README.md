@@ -484,6 +484,12 @@ Les utilisateurs doivent utiliser exclusivement des données fictives pour les e
 
 ---
 
+## Photo en dépense sur Android (AI-31)
+
+Lancez `flutter run --dart-define=PHOTO_EXPENSE=true` puis ouvrez **Dépenses → Scanner**. Photographiez un reçu, une étiquette ou choisissez une capture de paiement. La lecture ML Kit et les règles fonctionnent sur le téléphone. Vérifiez les champs proposés si le résultat est incertain, en devise étrangère ou susceptible de faire doublon. Pour un ajout automatique, **Annuler** et **Modifier** restent disponibles pendant dix secondes.
+
+Dans **Paramètres → AI Labs → Photo en dépense**, réglez l’enregistrement automatique, les taux indicatifs et la conservation des photos (désactivée par défaut). Les quatre images fictives sont réservées au mode debug. [Fonctionnement, confidentialité et tests sur téléphone](docs/photo_expense.md).
+
 ## Technologies utilisées
 
 - Flutter
