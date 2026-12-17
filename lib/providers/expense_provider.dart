@@ -1,47 +1,119 @@
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
 import '../models/expense.dart';
-import '../services/storage_service.dart';
+import '../repositories/expense_repository.dart';
 
 class ExpenseProvider extends ChangeNotifier {
-  final List<Expense> _items;
+  final List<Expense> _items = [];
 
-  final StorageService? _storage;
+  final ExpenseRepository _repository;
 
-  ExpenseProvider({List<Expense>? initial, this._storage})
-    : _items = initial ?? [];
+  String? _userId;
+
+  int _loadGeneration = 0;
+
+  Future<void> _writeQueue = Future<void>.value();
+
+  ExpenseProvider({
+    String? userId,
+    List<Expense>? initial,
+    ExpenseRepository? repository,
+    // ignore: prefer_initializing_formals
+  })  : _userId = userId,
+        _repository = repository ?? ExpenseRepository() {
+    if (initial != null) {
+      _items.addAll(initial);
+    }
+  }
+
   // Liste en lecture seule
   List<Expense> get all => List.unmodifiable(_items);
 
-  // Sauvegarde automatique
-  Future<void> _save() async {
-    if (_storage == null) return;
+  String? get userId => _userId;
+
+  // Charger les dépenses d'un utilisateur
+  Future<void> loadForUser(String userId) async {
+    final generation = ++_loadGeneration;
+
+    _userId = userId;
+
+    _items.clear();
+    notifyListeners();
 
     try {
-      await _storage.saveExpenses(_items);
+      final expenses = await _repository.getAll(userId);
+
+      // Ignorer un chargement devenu obsolète
+      if (generation != _loadGeneration || _userId != userId) {
+        return;
+      }
+
+      _items
+        ..clear()
+        ..addAll(expenses);
+
+      notifyListeners();
     } catch (e) {
-      debugPrint('Erreur sauvegarde dépenses : $e');
+      debugPrint('Erreur chargement dépenses : $e');
+      rethrow;
     }
+  }
+
+  // Déconnecter l'utilisateur courant
+  void clearUser() {
+    _loadGeneration++;
+    _userId = null;
+    _items.clear();
+    notifyListeners();
+  }
+
+  // Exécuter les écritures dans l'ordre
+  void _queueWrite(
+    Future<void> Function(String userId) operation,
+  ) {
+    final userId = _userId;
+
+    // Pas de sauvegarde SQLite sans utilisateur connecté
+    if (userId == null) return;
+
+    _writeQueue = _writeQueue.then((_) async {
+      // Ne pas exécuter une ancienne écriture après un changement
+      // d'utilisateur.
+      if (_userId != userId) return;
+
+      try {
+        await operation(userId);
+      } catch (e) {
+        debugPrint('Erreur sauvegarde dépenses : $e');
+      }
+    });
   }
 
   // Ajouter une dépense
   void add(Expense expense) {
     _items.add(expense);
     notifyListeners();
-    unawaited(_save());
+
+    _queueWrite(
+      (userId) => _repository.add(userId, expense),
+    );
   }
 
   // Modifier une dépense
   void update(Expense expense) {
     final index = _items.indexWhere((e) => e.id == expense.id);
 
-    if (index != -1) {
-      _items[index] = expense;
-      notifyListeners();
-      unawaited(_save());
-    }
+    if (index == -1) return;
+
+    _items[index] = expense;
+    notifyListeners();
+
+    _queueWrite(
+      (userId) => _repository.update(userId, expense),
+    );
   }
 
   // Supprimer une dépense
@@ -52,18 +124,30 @@ class ExpenseProvider extends ChangeNotifier {
 
     if (_items.length != initialLength) {
       notifyListeners();
-      unawaited(_save());
+
+      _queueWrite(
+        (userId) => _repository.delete(userId, id),
+      );
     }
   }
 
   // Remplacer toutes les dépenses
   void replaceAll(List<Expense> expenses) {
+    final expensesToSave = List<Expense>.from(expenses);
+
     _items
       ..clear()
-      ..addAll(expenses);
+      ..addAll(expensesToSave);
 
     notifyListeners();
-    unawaited(_save());
+
+    _queueWrite((userId) async {
+      await _repository.deleteAll(userId);
+
+      for (final expense in expensesToSave) {
+        await _repository.add(userId, expense);
+      }
+    });
   }
 
   // Dépenses d'un mois

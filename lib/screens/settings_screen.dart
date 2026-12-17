@@ -13,9 +13,14 @@ import '../widgets/section_header.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
+import '../providers/theme_provider.dart';
+import '../widgets/theme_mode_tile.dart';
+import '../widgets/brand.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
+import '../routes.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -29,12 +34,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _budgetController = TextEditingController();
 
   late String _currentMonth;
+  bool _isLoggingOut = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-
-    if (!mounted) return;
 
     _currentMonth = monthKey(DateTime.now());
 
@@ -70,6 +74,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Déconnexion'),
+        content: const Text(
+          'Voulez-vous vraiment vous déconnecter ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Déconnexion'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isLoggingOut = true);
+
+    try {
+      await context.read<AuthProvider>().logout();
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        Routes.login,
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _isLoggingOut = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur lors de la déconnexion : $e'),
+        ),
+      );
+    }
   }
 
   @override
@@ -122,9 +173,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
                     TextFormField(
                       controller: _budgetController,
                       keyboardType: const TextInputType.numberWithOptions(
@@ -138,9 +187,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       validator: Validators.validateAmount,
                     ),
-
                     const SizedBox(height: 16),
-
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
