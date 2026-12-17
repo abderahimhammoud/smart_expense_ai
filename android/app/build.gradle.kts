@@ -7,9 +7,9 @@ plugins {
 }
 
 val walletCapture = providers.gradleProperty("dart-defines").orNull.orEmpty()
-    .split(",").any {
-        String(Base64.getDecoder().decode(it)) == "WALLET_CAPTURE=true"
-    }
+    .split(",")
+    .map { String(Base64.getDecoder().decode(it)) }
+    .lastOrNull { it.startsWith("WALLET_CAPTURE=") } != "WALLET_CAPTURE=false"
 
 // Keep fictional examples out of profile and release bundles.
 val photoDemoAssets = tasks.register<Sync>("stagePhotoDemos") {

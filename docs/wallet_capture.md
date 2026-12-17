@@ -10,7 +10,7 @@
 5. Verify the build, document consent, device checks and limitations.
 
 The package is smart_expense_ai and the Android namespace is com.example.smart_expense_ai.
-There is no AiLabsProvider, AiBadge or parseExpenseText. Add a default-off
+There is no AiLabsProvider, AiBadge or parseExpenseText. Add a configurable
 WALLET_CAPTURE Dart build flag through a small provider, a local rules badge
 and ignore unknown formats. Keep Expense unchanged. ExpenseTile needs an optional
 badge. Routes.form currently updates an existing ID for any prefilled expense.
@@ -26,8 +26,8 @@ withdrawals require a decision because the MVP only represents positive expenses
 
 ## Setup
 
-Build Android with `flutter run --dart-define=WALLET_CAPTURE=true`. A full rebuild
-is required. The normal build has no tile, listener enabled state or channel.
+Build Android with `flutter run`. The settings entry is available by default. A full rebuild
+with `--dart-define=WALLET_CAPTURE=false` hides the tile and disables the listener and channel.
 Before switching back, pause capture, clear the data and revoke notification
 access if you no longer need it. Reinstalling over an existing app can retain preferences.
 

@@ -2,7 +2,7 @@
 
 ## Capture Wallet facultative sur Android
 
-Lancez `flutter run --dart-define=WALLET_CAPTURE=true`, puis ouvrez
+Sur Android, lancez `flutter run`, puis ouvrez
 **Paramètres → Capture des paiements Wallet**. La capture reste désactivée
 jusqu’à votre autorisation et votre activation. Les règles locales analysent
 les paiements et proposent une vérification pour les devises étrangères,
@@ -21,7 +21,7 @@ ENIAD Berkane · Année universitaire 2026–2027
 
 ### Coach budgétaire (AI-30)
 
-Lancez `flutter run --dart-define=COACH=true`, puis enregistrez le budget du mois dans **Paramètres**. Ajoutez vos charges fixes dans **Coach budgétaire**. Depuis le tableau de bord du mois en cours, ouvrez le coach pour simuler un achat, consulter vos conseils ou poser une question. Les calculs et la discussion restent sur l’appareil. Le coach est désactivé par défaut. [Calculs, règles et confidentialité](docs/coach.md).
+Sur Android, lancez `flutter run`, puis enregistrez le budget du mois dans **Paramètres**. Ajoutez vos charges fixes dans **Coach budgétaire**. Depuis le tableau de bord du mois en cours, ouvrez le coach pour simuler un achat, consulter vos conseils ou poser une question. Les calculs et la discussion restent sur l’appareil. Le coach est disponible par défaut sur Android. [Calculs, règles et confidentialité](docs/coach.md).
 
 ### 1.1 Description
 
@@ -500,7 +500,7 @@ Les utilisateurs doivent utiliser exclusivement des données fictives pour les e
 
 ## Photo en dépense sur Android (AI-31)
 
-Lancez `flutter run --dart-define=PHOTO_EXPENSE=true` puis ouvrez **Dépenses → Scanner**. Photographiez un reçu, une étiquette ou choisissez une capture de paiement. La lecture ML Kit et les règles fonctionnent sur le téléphone. Vérifiez les champs proposés si le résultat est incertain, en devise étrangère ou susceptible de faire doublon. Pour un ajout automatique, **Annuler** et **Modifier** restent disponibles pendant dix secondes.
+Sur Android, lancez `flutter run` puis ouvrez **Dépenses → Scanner**. Photographiez un reçu, une étiquette ou choisissez une capture de paiement. La lecture ML Kit et les règles fonctionnent sur le téléphone. Vérifiez les champs proposés si le résultat est incertain, en devise étrangère ou susceptible de faire doublon. Pour un ajout automatique, **Annuler** et **Modifier** restent disponibles pendant dix secondes.
 
 Dans **Paramètres → AI Labs → Photo en dépense**, réglez l’enregistrement automatique, les taux indicatifs et la conservation des photos (désactivée par défaut). Les quatre images fictives sont réservées au mode debug. [Fonctionnement, confidentialité et tests sur téléphone](docs/photo_expense.md).
 

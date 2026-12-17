@@ -13,7 +13,7 @@ The package is smart_expense_ai. No OCR parser, AI badge, LLM client or picker d
 
 ## Run on Android
 
-Run `flutter run --dart-define=PHOTO_EXPENSE=true`. Both PHOTO_EXPENSE and PHOTO_EXPENSE_ONLINE default to false. The second define reserves a flag only. There is no online client, upload, analytics or credential configuration. A build without the first define creates no scanner or scan controls. The native plugin dependencies are compiled into the app in either case.
+Android builds include the scanner by default. PHOTO_EXPENSE_ONLINE is reserved and defaults to false. There is no online client, upload, analytics or credential configuration. A build with `--dart-define=PHOTO_EXPENSE=false` creates no scanner or scan controls. The native plugin dependencies are compiled into the app in either case.
 
 In a debug build open Scanner and expand Utiliser un reçu de démo. Android Gradle stages assets/demo_receipts under the debug Flutter asset path only. Regenerate with `python tools/make_demo_receipts.py` after installing Pillow. Expected totals are 39.50 MAD (marche and incline), 120 MAD (restaurant) and 299 MAD (casque). The printed dates may eventually age out. Test without auto-save to see the recognized text.
 

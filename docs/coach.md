@@ -20,7 +20,7 @@ The specified 150 MAD purchase reduces 54.545 to 45, a 17.5% reduction. To honor
 
 ## Offline release (phases 0–4)
 
-Run `flutter run --dart-define=COACH=true`. Both flags default to false. Without COACH the app creates no coach state, timers, cards or settings entries. The wallet implementation introduced AiLabsProvider during development. The coach follows its compile-time flag convention. The current-month dashboard opens the coach. Set an explicit monthly budget in Paramètres, then add fixed costs in Coach budgétaire. A checkbox overrides matching for this month only. Names are matched by normalized substring, so use specific names and avoid duplicates.
+Android builds include the coach by default. Other platforms can opt in with `--dart-define=COACH=true`. COACH_ONLINE defaults to false. With `--dart-define=COACH=false` the app creates no coach state, timers, cards or settings entries. The wallet implementation introduced AiLabsProvider during development. The coach follows its compile-time flag convention. The current-month dashboard opens the coach. Set an explicit monthly budget in Paramètres, then add fixed costs in Coach budgétaire. A checkbox overrides matching for this month only. Names are matched by normalized substring, so use specific names and avoid duplicates.
 
 ### Calculations
 
@@ -49,4 +49,4 @@ StorageService stores fixed costs, override months, suppression dates and the la
 
 ### Device checks
 
-Use fictional data. Compare a default build with a coach-enabled build. Verify French labels, dark and light contrast, larger text, keyboard scrolling, edits and restart persistence. Try a manual purchase and an accepted wallet purchase crossing the daily limit on separate days. Verify no repeat after deletion and re-entry, resume across midnight, month rollover and clearing coach data without changing expenses or budgets.
+Use fictional data. Compare a standard Android build with a coach-disabled build. Verify French labels, dark and light contrast, larger text, keyboard scrolling, edits and restart persistence. Try a manual purchase and an accepted wallet purchase crossing the daily limit on separate days. Verify no repeat after deletion and re-entry, resume across midnight, month rollover and clearing coach data without changing expenses or budgets.

@@ -12,11 +12,28 @@ import 'package:smart_expense_ai/wallet_capture/ai_labs_provider.dart';
 import 'fixture.dart';
 
 void main() {
-  test('coach flags follow compile-time opt-in', () {
+  testWidgets('standard Android builds expose all three local features', (
+    tester,
+  ) async {
     final flags = AiLabsProvider();
-    expect(flags.coach, const bool.fromEnvironment('COACH'));
+    expect(
+      flags.coach,
+      const bool.fromEnvironment('COACH', defaultValue: true),
+    );
+    expect(
+      flags.photoExpense,
+      const bool.fromEnvironment('PHOTO_EXPENSE', defaultValue: true),
+    );
+    expect(
+      flags.walletCapture,
+      const bool.fromEnvironment('WALLET_CAPTURE', defaultValue: true),
+    );
+    expect(
+      flags.photoExpenseOnline,
+      flags.photoExpense && const bool.fromEnvironment('PHOTO_EXPENSE_ONLINE'),
+    );
     expect(flags.coachOnline, const bool.fromEnvironment('COACH_ONLINE'));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   const card = MaterialApp(
     home: Scaffold(body: CoachCard(month: '2026-04')),
   );
