@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/models/expense.dart';
+import 'package:smart_expense_ai/models/expense_draft.dart';
 import 'package:smart_expense_ai/routes.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
 import 'package:smart_expense_ai/widgets/brand.dart';

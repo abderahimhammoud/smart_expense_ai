@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
 import 'package:smart_expense_ai/models/expense.dart';
+import 'package:smart_expense_ai/models/expense_draft.dart';
 import 'package:smart_expense_ai/screens/expenses_form_screen.dart';
 import 'package:smart_expense_ai/screens/login_screen.dart';
 import 'package:smart_expense_ai/screens/register_screen.dart';

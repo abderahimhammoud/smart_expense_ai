@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/models/expense.dart';
+import 'package:smart_expense_ai/models/expense_draft.dart';
 import 'package:smart_expense_ai/photo_expense/android_scan.dart';
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/routes.dart';
