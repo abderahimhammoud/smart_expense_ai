@@ -1,3 +1,6 @@
+import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
+import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
+
 import '../widgets/brand.dart';
 
 import 'package:flutter/material.dart';
@@ -22,7 +25,14 @@ import '../widgets/remember_rule_option.dart';
 class ExpensesFormScreen extends StatefulWidget {
   final Expense? expense;
 
-  const ExpensesFormScreen({super.key, this.expense});
+  final bool returnDraft;
+  final ScanResult? scan;
+  const ExpensesFormScreen({
+    super.key,
+    this.expense,
+    this.returnDraft = false,
+    this.scan,
+  });
 
   @override
   State<ExpensesFormScreen> createState() => _ExpensesFormScreenState();
@@ -74,7 +84,11 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     // Préremplit les champs lorsque le formulaire reçoit une dépense existante.
     if (expense != null) {
       _descriptionController.text = expense.description;
-      _amountController.text = expense.amountMad.toString();
+      _amountController.text = widget.scan == null
+          ? expense.amountMad.toString()
+          : expense.amountMad == 0
+          ? ''
+          : expense.amountMad.toStringAsFixed(2).replaceAll('.', ',');
       _selectedDate = expense.date;
 
       _selectedCategory = AppCategory.names.contains(expense.category)
@@ -215,6 +229,10 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       category: _selectedCategory,
     );
 
+    if (widget.returnDraft) {
+      Navigator.pop(context, expense);
+      return;
+    }
     // Met à jour la dépense existante ou ajoute une nouvelle dépense.
     if (_isEditing) {
       provider.update(expense);
@@ -230,10 +248,20 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final photos = context.watch<PhotoExpenseProvider?>();
+    final scan = widget.scan;
+    final id = widget.expense?.id;
     return Scaffold(
       appBar: brandBar(
         context,
-        _isEditing ? 'Modifier une dépense' : 'Ajouter une dépense',
+        scan != null
+            ? 'Vérifier la dépense'
+            : _isEditing
+            ? 'Modifier une dépense'
+            : 'Ajouter une dépense',
+        actions: photos != null && !widget.returnDraft
+            ? [const ScanButton()]
+            : null,
       ),
       body: SingleChildScrollView(
         padding: pageInsets(context, bottom: 40),
@@ -246,6 +274,14 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (scan != null) ScanDetails(scan),
+                    if (id != null &&
+                        photos?.meta(id)?.status == ScanStatus.autoSaved)
+                      TextButton.icon(
+                        onPressed: () => photos!.confirm(id),
+                        icon: const Icon(Icons.verified_outlined),
+                        label: const Text('Marquer comme vérifié'),
+                      ),
                     TextFormField(
                       controller: _descriptionController,
                       onChanged: _onDescriptionChanged,
@@ -267,6 +303,9 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                     const SizedBox(height: kSpace16),
                     TextFormField(
                       controller: _amountController,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -278,6 +317,8 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       validator: Validators.validateAmount,
                     ),
                     const SizedBox(height: kSpace16),
+                    const Divider(height: 16),
+                    const SizedBox(height: 12),
                     // Inclut la date dans la validation du formulaire avant l'enregistrement.
                     FormField<DateTime>(
                       initialValue: _selectedDate,
@@ -295,53 +336,68 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       ),
                     ),
                     const SizedBox(height: kSpace16),
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _selectedCategory,
-                      decoration: const InputDecoration(
-                        labelText: 'Catégorie',
-                        prefixIcon: Icon(Icons.category),
-                      ),
-                      // Chaque catégorie reprend son icône et sa couleur du thème.
-                      items: AppCategory.names.map((category) {
-                        final color = categoryColor(category);
+                    if (scan != null)
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final category in AppCategory.names)
+                            ChoiceChip(
+                              label: Text(category),
+                              selected: _selectedCategory == category,
+                              onSelected: (_) => setState(() {
+                                _selectedCategory = category;
+                                _categoryManual = true;
+                                _rememberRule = false;
+                              }),
+                            ),
+                        ],
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _selectedCategory,
+                        decoration: const InputDecoration(
+                          labelText: 'Catégorie',
+                          prefixIcon: Icon(Icons.category),
+                        ),
+                        // Chaque catégorie reprend son icône et sa couleur du thème.
+                        items: AppCategory.names.map((category) {
+                          final color = categoryColor(category);
 
-                        return DropdownMenuItem<String>(
-                          value: category,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(categoryIcon(category), color: color),
-                              const SizedBox(width: kSpace8),
-                              Flexible(
-                                child: Text(
-                                  category,
-                                  overflow: TextOverflow.ellipsis,
+                          return DropdownMenuItem<String>(
+                            value: category,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(categoryIcon(category), color: color),
+                                const SizedBox(width: kSpace8),
+                                Flexible(
+                                  child: Text(
+                                    category,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          // Un choix manuel reste prioritaire sur la suggestion.
-                          setState(() {
-                            _selectedCategory = value;
-                            _categoryManual = true;
-                            _rememberRule = false;
-                            _ruleKeyword = '';
-                          });
-                        }
-                      },
-                    ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            // Un choix manuel reste prioritaire sur la suggestion.
+                            setState(() {
+                              _selectedCategory = value;
+                              _categoryManual = true;
+                              _rememberRule = false;
+                              _ruleKeyword = '';
+                            });
+                          }
+                        },
+                      ),
                     if (_showRememberRule) ...[
                       const SizedBox(height: kSpace8),
                       RememberRuleOption(
                         key: ValueKey(
-                          suggestedRuleKeyword(
-                            _descriptionController.text,
-                          ),
+                          suggestedRuleKeyword(_descriptionController.text),
                         ),
                         suggestedKeyword: suggestedRuleKeyword(
                           _descriptionController.text,
@@ -355,12 +411,19 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       ),
                     ],
                     const SizedBox(height: kSpace24),
+                    if (scan != null)
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Annuler'),
+                      ),
                     ElevatedButton.icon(
                       onPressed: _saving ? null : _saveExpense,
                       icon: Icon(_isEditing ? Icons.save : Icons.add),
                       label: Text(
                         _isEditing
-                            ? 'Enregistrer les modifications'
+                            ? scan != null
+                                  ? 'Enregistrer'
+                                  : 'Enregistrer les modifications'
                             : 'Ajouter la dépense',
                       ),
                     ),

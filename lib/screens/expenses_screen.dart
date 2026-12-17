@@ -1,21 +1,23 @@
+import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
+import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/expense.dart';
+import '../wallet_capture/capture_provider.dart';
 import '../providers/expense_provider.dart';
 import '../services/stats_service.dart';
 import '../utils/expense_filters.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/filter_bar.dart';
+import '../widgets/brand.dart';
 import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
-  const ExpensesScreen({
-    super.key,
-    this.showAddButton = true,
-  });
+  const ExpensesScreen({super.key, this.showAddButton = true});
 
   final bool showAddButton;
 
@@ -66,9 +68,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   void _openAddForm(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ExpensesFormScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ExpensesFormScreen()),
     );
   }
 
@@ -76,9 +76,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   void _openEditForm(BuildContext context, Expense expense) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => ExpensesFormScreen(expense: expense),
-      ),
+      MaterialPageRoute(builder: (_) => ExpensesFormScreen(expense: expense)),
     );
   }
 
@@ -127,6 +125,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
+    final capture = context.watch<CaptureProvider?>();
+    final photos = context.watch<PhotoExpenseProvider?>();
     final expenses = provider.all;
     final filteredExpenses = applyFilters(
       expenses,
@@ -140,9 +140,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         _query.isNotEmpty || _category != null || _range != null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mes dépenses'),
+      appBar: brandBar(
+        context,
+        'Mes dépenses',
         actions: [
+          if (photos != null) const ScanButton(),
           PopupMenuButton<SortOrder>(
             tooltip: 'Trier : ${_sort.label}',
             initialValue: _sort,
@@ -174,7 +176,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            padding: pageInsets(context, bottom: 10),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
@@ -192,7 +194,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           onPressed: _clearSearch,
                         ),
                 ),
-                border: const OutlineInputBorder(),
+
                 isDense: true,
               ),
             ),
@@ -213,36 +215,30 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.receipt_long,
-                          size: 70,
-                          color: Colors.grey,
-                        ),
+                        const Icon(Icons.receipt_long, size: 70),
                         const SizedBox(height: 16),
                         Text(
                           _query.isNotEmpty
                               ? 'Aucune dépense ne correspond à « $_query »'
                               : hasActiveFilters
-                                  ? 'Aucune dépense ne correspond aux filtres'
-                                  : 'Aucune dépense pour le moment',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey,
-                          ),
+                              ? 'Aucune dépense ne correspond aux filtres'
+                              : 'Aucune dépense pour le moment',
+                          style: const TextStyle(fontSize: 16),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Vos dépenses apparaîtront ici.',
-                          style: TextStyle(color: Colors.grey),
-                        ),
+                        const Text('Vos dépenses apparaîtront ici.'),
                       ],
                     ),
                   )
                 : ListView.builder(
-                    padding: EdgeInsets.only(bottom: widget.showAddButton ? 88 : 0),
+                    padding: pageInsets(
+                      context,
+                      bottom: widget.showAddButton ? 88 : 20,
+                    ),
                     itemCount: filteredExpenses.length,
                     itemBuilder: (context, index) {
                       final expense = filteredExpenses[index];
+                      final payment = capture?.forExpense(expense.id);
 
                       return Dismissible(
                         key: ValueKey(expense.id),
@@ -260,6 +256,21 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           onTap: () => _openEditForm(context, expense),
                           child: ExpenseTile(
                             expense: expense,
+                            badge: photos?.meta(expense.id) != null
+                                ? ScanBadge(photos!.meta(expense.id)!)
+                                : payment == null
+                                ? null
+                                : Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    label: const Text('Wallet'),
+                                    avatar: payment.reviewed
+                                        ? null
+                                        : const Icon(
+                                            Icons.circle,
+                                            size: 10,
+                                            semanticLabel: 'À vérifier',
+                                          ),
+                                  ),
                           ),
                         ),
                       );

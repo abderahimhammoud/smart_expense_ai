@@ -15,7 +15,7 @@ class BrandSurface extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF06143D), Color(0xFF073F8C), Color(0xFF071B49)],
+        colors: [Color(0xFF142450), Color(0xFF283E9F), Color(0xFF324DBE)],
       ),
     ),
     child: ClipRect(
@@ -24,11 +24,12 @@ class BrandSurface extends StatelessWidget {
   );
 }
 
-AppBar brandBar(BuildContext context, String title) {
+AppBar brandBar(BuildContext context, String title, {List<Widget>? actions}) {
   final back = Navigator.canPop(context);
   return AppBar(
-    toolbarHeight: 68,
-    flexibleSpace: const BrandSurface(child: SizedBox.expand()),
+    toolbarHeight: back ? 60 : 64,
+    actions: actions,
+
     leading: back
         ? null
         : Padding(
@@ -43,13 +44,13 @@ AppBar brandBar(BuildContext context, String title) {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!back && MediaQuery.textScalerOf(context).scale(14) < 20)
-          const Text(
+          Text(
             'FinFloussi',
             style: TextStyle(
-              color: cyan,
+              color: Theme.of(context).colorScheme.primary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1,
+              letterSpacing: .5,
             ),
           ),
         FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
@@ -60,7 +61,7 @@ AppBar brandBar(BuildContext context, String title) {
 
 EdgeInsets pageInsets(BuildContext context, {double bottom = 24}) {
   final side = math.max(16.0, (MediaQuery.sizeOf(context).width - 760) / 2);
-  return EdgeInsets.fromLTRB(side, 16, side, bottom);
+  return EdgeInsets.fromLTRB(side, 8, side, bottom);
 }
 
 class Reveal extends StatelessWidget {
@@ -94,7 +95,7 @@ class _FinFloussiBackdrop extends CustomPainter {
     final blobs = [
       (Offset(.12, .18), .35, const Color(0xFF08D9F5)),
       (Offset(.88, .78), .42, const Color(0xFF174DFF)),
-      (Offset(.82, .16), .22, const Color(0xFFFFA51F)),
+      (Offset(.82, .16), .22, const Color(0xFF757FFF)),
     ];
     for (var i = 0; i < blobs.length; i++) {
       final (origin, radius, color) = blobs[i];

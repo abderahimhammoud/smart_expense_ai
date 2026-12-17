@@ -1,3 +1,14 @@
+import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
+import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
+
+import 'package:smart_expense_ai/coach/settings_screen.dart';
+
+import '../providers/theme_provider.dart';
+import '../wallet_capture/ai_labs_provider.dart';
+import '../wallet_capture/wallet_capture_screen.dart';
+import '../widgets/theme_mode_tile.dart';
+import '../widgets/brand.dart';
+import '../widgets/section_header.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -114,9 +125,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final budget = context.watch<BudgetProvider>().limitFor(
-      _currentMonth,
-    );
+    final budget = context.watch<BudgetProvider>().limitFor(_currentMonth);
+    final labs = context.watch<AiLabsProvider?>();
+    final photos = context.watch<PhotoExpenseProvider?>() != null;
 
     return Scaffold(
       appBar: brandBar(context, 'Paramètres'),
@@ -146,7 +157,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+
+                    const SizedBox(height: 6),
+                    Text(
+                      monthLabel(_currentMonth),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     Reveal(
                       key: ValueKey(budget),
                       child: Text(
@@ -182,32 +201,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-
-          if (context.watch<ThemeProvider?>() != null)
-            const ThemeModeTile(),
-
-          const SizedBox(height: 16),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(
-                Icons.logout,
-                color: Colors.red,
+          if (photos || labs?.walletCapture == true || labs?.coach == true)
+            const SectionHeader('Outils de gestion'),
+          if (photos) const PhotoSettings(),
+          if (labs?.walletCapture == true)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.wallet_outlined),
+                title: const Text('Capture des paiements Wallet'),
+                subtitle: const Text('Accès, applications et synchronisation'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const WalletCaptureScreen(),
+                  ),
+                ),
               ),
-              title: const Text('Déconnexion'),
-              subtitle: const Text(
-                'Quitter votre compte sans supprimer vos données.',
-              ),
-              trailing: _isLoggingOut
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chevron_right),
-              onTap: _isLoggingOut ? null : _logout,
             ),
-          ),
+          if (labs?.coach == true)
+            Card(
+              child: ListTile(
+                trailing: const Icon(Icons.chevron_right),
+                subtitle: const Text('Charges fixes et préférences'),
+                leading: const Icon(Icons.insights),
+                title: const Text('Coach budgétaire'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CoachSettingsScreen(),
+                  ),
+                ),
+              ),
+            ),
+          if (context.watch<ThemeProvider?>() != null) ...[
+            const SizedBox(height: 16),
+            const ThemeModeTile(),
+          ],
         ],
       ),
     );

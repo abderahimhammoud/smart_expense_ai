@@ -34,7 +34,7 @@ class SpendingPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF062E70).withValues(alpha: .17),
+            color: const Color(0xFF132A71).withValues(alpha: .12),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -64,7 +64,7 @@ class SpendingPanel extends StatelessWidget {
                                     ? 'Total général'
                                     : 'Total dépensé',
                                 style: const TextStyle(
-                                  color: cyan,
+                                  color: Color(0xFFBFE8FF),
                                   fontWeight: FontWeight.w600,
                                   fontSize: 15,
                                 ),
@@ -72,14 +72,17 @@ class SpendingPanel extends StatelessWidget {
                               const SizedBox(height: 6),
                               Reveal(
                                 key: ValueKey(total),
-                                child: Text(
-                                  formatMad(total),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 30,
-                                    height: 1.12,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -.8,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    formatMad(total),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 34,
+                                      height: 1.12,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -.8,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -109,7 +112,7 @@ class SpendingPanel extends StatelessWidget {
                                 info == null
                                     ? Icons.pie_chart_outline_rounded
                                     : Icons.account_balance_wallet_outlined,
-                                color: gold,
+                                color: Colors.white,
                                 size: 28,
                               ),
                             ),
@@ -128,7 +131,9 @@ class SpendingPanel extends StatelessWidget {
                           _metric(
                             'Budget restant',
                             info.remaining,
-                            info.isExceeded ? const Color(0xFFFFB7A9) : gold,
+                            info.isExceeded
+                                ? const Color(0xFFFFB7A9)
+                                : const Color(0xFF88F4DB),
                           ),
                         ],
                       ),
