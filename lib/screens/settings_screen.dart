@@ -1,4 +1,11 @@
+import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
+import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
+
+import 'package:smart_expense_ai/coach/settings_screen.dart';
+
 import '../providers/theme_provider.dart';
+import '../wallet_capture/ai_labs_provider.dart';
+import '../wallet_capture/wallet_capture_screen.dart';
 import '../widgets/theme_mode_tile.dart';
 import '../widgets/brand.dart';
 
@@ -138,10 +145,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          if (context.watch<PhotoExpenseProvider?>() != null)
+            const PhotoSettings(),
+          if (context.watch<AiLabsProvider?>()?.walletCapture == true)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.wallet_outlined),
+                title: const Text('Capture des paiements Wallet'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const WalletCaptureScreen(),
+                  ),
+                ),
+              ),
+            ),
           if (context.watch<ThemeProvider?>() != null) const ThemeModeTile(),
+          if (context.watch<AiLabsProvider?>()?.coach == true)
+            ListTile(
+              leading: const Icon(Icons.insights),
+              title: const Text('Coach budgétaire'),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CoachSettingsScreen()),
+              ),
+            ),
         ],
       ),
     );
   }
 }
-

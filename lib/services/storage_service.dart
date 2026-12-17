@@ -7,6 +7,7 @@ import '../models/budget.dart';
 import '../models/category_rule.dart';
 
 class StorageService {
+  Future<void> Function()? onClearScans;
   static const String _expensesKey = 'expenses_v1';
   static const String _budgetsKey = 'budgets_v1';
   static const String _rulesKey = 'rules_v1';
@@ -120,5 +121,7 @@ class StorageService {
     await prefs.remove(_expensesKey);
     await prefs.remove(_budgetsKey);
     await prefs.remove(_rulesKey);
+    await onClearScans?.call();
+    await prefs.remove('photo_expense_v1');
   }
 }
