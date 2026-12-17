@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
+import '../theme/category_style.dart';
 
 class ExpenseTile extends StatelessWidget {
   final Expense expense;
@@ -8,66 +9,6 @@ class ExpenseTile extends StatelessWidget {
   final Widget? badge;
 
   const ExpenseTile({super.key, required this.expense, this.onTap, this.badge});
-
-  IconData _getCategoryIcon(String category) {
-    switch (category.toLowerCase()) {
-      case 'alimentation':
-        return Icons.restaurant;
-
-      case 'transport':
-        return Icons.directions_bus;
-
-      case 'logement':
-        return Icons.home;
-
-      case 'études':
-      case 'etudes':
-        return Icons.school;
-
-      case 'communication':
-        return Icons.phone_android;
-
-      case 'santé':
-      case 'sante':
-        return Icons.local_hospital;
-
-      case 'loisirs':
-        return Icons.sports_esports;
-
-      default:
-        return Icons.category;
-    }
-  }
-
-  Color _getCategoryColor(String category) {
-    switch (category.toLowerCase()) {
-      case 'alimentation':
-        return Colors.orange;
-
-      case 'transport':
-        return Colors.blue;
-
-      case 'logement':
-        return Colors.brown;
-
-      case 'études':
-      case 'etudes':
-        return Colors.purple;
-
-      case 'communication':
-        return Colors.teal;
-
-      case 'santé':
-      case 'sante':
-        return Colors.red;
-
-      case 'loisirs':
-        return Colors.pink;
-
-      default:
-        return Colors.grey;
-    }
-  }
 
   String _formatDate(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
@@ -82,22 +23,26 @@ class ExpenseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _getCategoryColor(expense.category);
+    final theme = Theme.of(context);
+    final base = categoryColor(expense.category);
+    final color = theme.brightness == Brightness.dark
+        ? Color.lerp(base, Colors.white, .4)!
+        : base;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               CircleAvatar(
                 backgroundColor: color.withValues(alpha: 0.15),
-                child: Icon(_getCategoryIcon(expense.category), color: color),
+                child: Icon(categoryIcon(expense.category), color: color),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 flex: 3,
                 child: Column(
@@ -105,10 +50,15 @@ class ExpenseTile extends StatelessWidget {
                   children: [
                     Text(
                       expense.description,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 2),
-                    Text('${_formatDate(expense.date)} • ${expense.category}'),
+                    Text(
+                      '${_formatDate(expense.date)} • ${expense.category}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                     ?badge,
                   ],
                 ),
@@ -116,6 +66,7 @@ class ExpenseTile extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 flex: 2,
+                fit: FlexFit.tight,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,

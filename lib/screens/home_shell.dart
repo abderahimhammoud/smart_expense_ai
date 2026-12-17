@@ -59,7 +59,7 @@ class _HomeShellState extends State<HomeShell>
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 620;
-    final compact = width < MediaQuery.textScalerOf(context).scale(380);
+    final compact = width < MediaQuery.textScalerOf(context).scale(470);
     final addButton = FloatingActionButton.extended(
       heroTag: 'home_shell_add_expense',
       tooltip: 'Ajouter une dépense',
@@ -116,18 +116,28 @@ class _HomeShellState extends State<HomeShell>
           ),
         ),
       ),
-      bottomNavigationBar: Material(
-        color: Theme.of(context).colorScheme.surface,
-        child: Row(
-          children: [
-            Expanded(child: navigation),
-            SafeArea(
-              top: false,
-              left: false,
-              minimum: const EdgeInsets.only(right: 10),
-              child: addButton,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
             ),
-          ],
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Row(
+            children: [
+              Expanded(child: navigation),
+              SafeArea(
+                top: false,
+                left: false,
+                minimum: const EdgeInsets.only(right: 10),
+                child: addButton,
+              ),
+            ],
+          ),
         ),
       ),
     );

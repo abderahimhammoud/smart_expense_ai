@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/app_category.dart';
+import 'brand.dart';
 import '../utils/expense_filters.dart';
 import '../utils/formatters.dart';
 
@@ -45,14 +46,22 @@ class FilterBar extends StatelessWidget {
       firstDate: DateTime(2000),
       lastDate: DateTime(now.year + 5, 12, 31),
       initialDateRange: DateTimeRange(
-        start: DateTime(initial.start.year, initial.start.month, initial.start.day),
+        start: DateTime(
+          initial.start.year,
+          initial.start.month,
+          initial.start.day,
+        ),
         end: DateTime(initial.end.year, initial.end.month, initial.end.day),
       ),
     );
     if (picked == null) return;
     onDateRangeChanged(
       DateTimeRange(
-        start: DateTime(picked.start.year, picked.start.month, picked.start.day),
+        start: DateTime(
+          picked.start.year,
+          picked.start.month,
+          picked.start.day,
+        ),
         end: DateTime(
           picked.end.year,
           picked.end.month,
@@ -78,7 +87,7 @@ class FilterBar extends StatelessWidget {
         // Filtres par catégorie.
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: pageInsets(context, bottom: 0).copyWith(top: 0),
           child: Row(
             children: [
               FilterChip(
@@ -107,7 +116,7 @@ class FilterBar extends StatelessWidget {
         // Filtres par période.
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: pageInsets(context, bottom: 0).copyWith(top: 0),
           child: Row(
             children: [
               FilterChip(
@@ -134,7 +143,8 @@ class FilterBar extends StatelessWidget {
               FilterChip(
                 avatar: const Icon(Icons.date_range, size: 16),
                 label: const Text('Personnalisé'),
-                selected: dateRange != null &&
+                selected:
+                    dateRange != null &&
                     !_sameRange(dateRange, currentMonth) &&
                     !_sameRange(dateRange, lastMonth),
                 onSelected: (_) => _pickCustomRange(context),
@@ -146,15 +156,14 @@ class FilterBar extends StatelessWidget {
         ),
         // Compteur, total filtré et réinitialisation.
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+          padding: pageInsets(context, bottom: 0),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   '${resultCount <= 1 ? '$resultCount résultat' : '$resultCount résultats'} • Total : ${formatMad(total)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               if (_hasActiveFilters)

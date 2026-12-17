@@ -169,22 +169,45 @@ class _PhotoState extends State<PhotoExpenseScreen> {
         body: ListView(
           padding: pageInsets(context),
           children: [
-            const SizedBox(height: 36),
-            Icon(
-              Icons.document_scanner_outlined,
-              size: 72,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Reçu, étiquette ou paiement',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Cadrez tout le document. La lecture reste sur cet appareil.',
-              textAlign: TextAlign.center,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: BrandSurface(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 32,
+                    horizontal: 20,
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: .12),
+                        ),
+                        child: const Icon(
+                          Icons.document_scanner_outlined,
+                          size: 54,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Reçu, étiquette ou paiement',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Cadrez tout le document. La lecture reste sur cet appareil.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFFE2EBFF), height: 1.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 32),
             if (p.busy) ...[
@@ -367,7 +390,8 @@ class PhotoSettings extends StatelessWidget {
     return Card(
       child: ExpansionTile(
         leading: const Icon(Icons.document_scanner_outlined),
-        title: const Text('AI Labs · Photo en dépense'),
+        title: const Text('Photo en dépense'),
+        subtitle: const Text('Scanner et gérer les reçus'),
         children: [
           ListTile(
             title: const Text('Scanner'),

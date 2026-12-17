@@ -13,6 +13,7 @@ import '../services/stats_service.dart';
 import '../utils/expense_filters.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/filter_bar.dart';
+import '../widgets/brand.dart';
 import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -139,8 +140,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         _query.isNotEmpty || _category != null || _range != null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mes dépenses'),
+      appBar: brandBar(
+        context,
+        'Mes dépenses',
         actions: [
           if (photos != null) const ScanButton(),
           PopupMenuButton<SortOrder>(
@@ -174,7 +176,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            padding: pageInsets(context, bottom: 10),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
@@ -192,7 +194,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           onPressed: _clearSearch,
                         ),
                 ),
-                border: const OutlineInputBorder(),
+
                 isDense: true,
               ),
             ),
@@ -213,11 +215,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.receipt_long,
-                          size: 70,
-                          color: Colors.grey,
-                        ),
+                        const Icon(Icons.receipt_long, size: 70),
                         const SizedBox(height: 16),
                         Text(
                           _query.isNotEmpty
@@ -225,22 +223,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                               : hasActiveFilters
                               ? 'Aucune dépense ne correspond aux filtres'
                               : 'Aucune dépense pour le moment',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey,
-                          ),
+                          style: const TextStyle(fontSize: 16),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Vos dépenses apparaîtront ici.',
-                          style: TextStyle(color: Colors.grey),
-                        ),
+                        const Text('Vos dépenses apparaîtront ici.'),
                       ],
                     ),
                   )
                 : ListView.builder(
-                    padding: EdgeInsets.only(
-                      bottom: widget.showAddButton ? 88 : 0,
+                    padding: pageInsets(
+                      context,
+                      bottom: widget.showAddButton ? 88 : 20,
                     ),
                     itemCount: filteredExpenses.length,
                     itemBuilder: (context, index) {

@@ -6,7 +6,8 @@ class AiLabsProvider extends ChangeNotifier {
   bool get coach => const bool.hasEnvironment('COACH')
       ? const bool.fromEnvironment('COACH')
       : _android;
-  bool get coachOnline => const bool.fromEnvironment('COACH_ONLINE');
+  bool get coachOnline =>
+      coach && const bool.fromEnvironment('COACH_ONLINE', defaultValue: true);
 
   bool get photoExpense =>
       _android &&

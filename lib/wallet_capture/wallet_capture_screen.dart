@@ -178,12 +178,15 @@ class _WalletCaptureScreenState extends State<WalletCaptureScreen> {
                             "Autoriser l'accès aux notifications",
                           ),
                         ),
+                        const SizedBox(height: 12),
                         const Text(
+                          style: TextStyle(fontSize: 13, height: 1.45),
                           'Android 13 et versions ultérieures : pour une installation hors magasin, « Autoriser les paramètres restreints » peut être nécessaire dans les informations de l’application. Vérifiez sa provenance.',
                         ),
                       ],
                     ),
                   ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('Activer la capture'),
                   value: p.enabled,
@@ -203,12 +206,16 @@ class _WalletCaptureScreenState extends State<WalletCaptureScreen> {
               ],
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.inbox_outlined),
-            title: const Text('Paiements capturés'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => open(const CaptureInboxScreen()),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.inbox_outlined),
+              title: const Text('Paiements capturés'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => open(const CaptureInboxScreen()),
+            ),
           ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () async {
               await p.sync();
@@ -226,6 +233,7 @@ class _WalletCaptureScreenState extends State<WalletCaptureScreen> {
             'Applications autorisées',
             style: Theme.of(context).textTheme.titleLarge,
           ),
+          const SizedBox(height: 8),
           for (final pkg in p.packages)
             CheckboxListTile(
               value: p.allowlist.contains(pkg),

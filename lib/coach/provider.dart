@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'online.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:smart_expense_ai/coach/models.dart';
 import 'package:smart_expense_ai/coach/advice.dart';
@@ -37,6 +39,21 @@ String purchaseText(AllowanceInfo a, double amount) {
 }
 
 class CoachProvider extends ChangeNotifier {
+  final OnlineCoach? remote;
+  String? _code;
+  int _generation = 0;
+  bool get online => _code != null;
+  bool sending = false;
+  String? networkNotice;
+
+  void setOnline(String? code) {
+    _generation++;
+    _code = remote == null ? null : code;
+    sending = false;
+    networkNotice = null;
+    notifyListeners();
+  }
+
   final ExpenseProvider expenses;
   final BudgetProvider budgets;
   final CoachSettingsProvider settings;
@@ -59,6 +76,7 @@ class CoachProvider extends ChangeNotifier {
     this.budgets,
     this.settings, {
     this.clock = DateTime.now,
+    this.remote,
   }) {
     _count = expenses.all.length;
     _compute();
@@ -155,14 +173,37 @@ class CoachProvider extends ChangeNotifier {
     );
   }
 
-  void ask(String text) {
-    if (text.trim().isEmpty) {
+  Future<void> ask(String text) async {
+    text = text.trim();
+    if (sending || text.isEmpty) {
       return;
     }
     if (loading) {
       refresh();
     }
-    final reply = answer(text);
+    networkNotice = null;
+    final code = _code;
+    var reply = answer(text);
+    if (code != null) {
+      final generation = _generation;
+      sending = true;
+      notifyListeners();
+      try {
+        final response = await remote!.ask(code, text, context);
+        if (generation != _generation) return;
+        reply = CoachAnswer(response, source: Source.online);
+      } catch (error) {
+        if (generation != _generation) return;
+        if (error is InvalidCoachCode) {
+          _code = null;
+          networkNotice = 'Code incorrect ou expiré. Réactivez le mode en ligne avec le code du serveur.';
+        } else {
+          networkNotice =
+              'Serveur indisponible. Réponse locale pour cette question.';
+        }
+      }
+      sending = false;
+    }
     _messages.addAll([
       ChatMessage('user', text),
       ChatMessage('assistant', reply.text, reply.source),
@@ -175,6 +216,7 @@ class CoachProvider extends ChangeNotifier {
 
   Future<void> clear() async {
     _messages.clear();
+    setOnline(null);
     _added = false;
     await settings.clear();
     refresh();
@@ -182,6 +224,8 @@ class CoachProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _generation++;
+    remote?.close();
     expenses.removeListener(_expensesChanged);
     budgets.removeListener(_schedule);
     settings.removeListener(_schedule);

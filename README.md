@@ -21,7 +21,7 @@ ENIAD Berkane · Année universitaire 2026–2027
 
 ### Coach budgétaire (AI-30)
 
-Sur Android, lancez `flutter run`, puis enregistrez le budget du mois dans **Paramètres**. Ajoutez vos charges fixes dans **Coach budgétaire**. Depuis le tableau de bord du mois en cours, ouvrez le coach pour simuler un achat, consulter vos conseils ou poser une question. Les calculs et la discussion restent sur l’appareil. Le coach est disponible par défaut sur Android. [Calculs, règles et confidentialité](docs/coach.md).
+Sur Android, lancez `flutter run`, puis enregistrez le budget du mois dans **Paramètres**. Ajoutez vos charges fixes dans **Coach budgétaire**. Depuis le tableau de bord du mois en cours, ouvrez le coach pour simuler un achat, consulter vos conseils ou poser une question. Les calculs restent locaux. Pour les questions libres via OpenAI, consultez la [configuration du coach en ligne](docs/coach.md#online-coach). Le coach est disponible par défaut sur Android. [Calculs, règles et confidentialité](docs/coach.md).
 
 ### 1.1 Description
 

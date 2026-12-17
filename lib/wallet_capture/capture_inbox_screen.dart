@@ -35,9 +35,23 @@ class CaptureInboxScreen extends StatelessWidget {
           if (i == 0) {
             return Column(
               children: [
-                const AiBadge.simulation(),
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: AiBadge.simulation(),
+                  ),
+                ),
                 const SizedBox(height: 16),
-                if (items.isEmpty) const Text('Aucun paiement capturé.'),
+                if (items.isEmpty) ...[
+                  const SizedBox(height: 32),
+                  Icon(
+                    Icons.inbox_outlined,
+                    size: 56,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Aucun paiement capturé.'),
+                ],
                 if (p.failed)
                   const Text(
                     'Opération impossible. Vérifiez le montant et réessayez.',

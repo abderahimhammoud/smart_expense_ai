@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/brand.dart';
+
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/coach/models.dart';
 import 'package:smart_expense_ai/coach/provider.dart';
@@ -83,14 +86,15 @@ class CoachSettingsScreen extends StatelessWidget {
     final coach = context.watch<CoachProvider>();
     final month = monthKey(coach.context.now);
     return Scaffold(
-      appBar: AppBar(title: const Text('Coach budgétaire')),
+      appBar: brandBar(context, 'Coach budgétaire'),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: pageInsets(context),
         children: [
           Text('Charges fixes', style: Theme.of(context).textTheme.titleLarge),
           const Text(
             'Une dépense contenant le nom de la charge suffit à la reconnaître. Cochez les autres charges déjà payées ce mois-ci.',
           ),
+          const SizedBox(height: 16),
           for (final c in settings.costs)
             Card(
               child: Column(
@@ -119,14 +123,17 @@ class CoachSettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             icon: const Icon(Icons.add),
             label: const Text('Ajouter une charge'),
             onPressed: () => _edit(context),
           ),
           const Divider(height: 32),
-          const Text(
-            'Mode hors ligne · Les conseils et les calculs restent sur cet appareil.',
+          Text(
+            coach.online
+                ? 'Questions en ligne via OpenAI. Désactivez le mode en ligne depuis le coach.'
+                : 'Mode hors ligne · Les conseils et les calculs restent sur cet appareil.',
           ),
           TextButton(
             onPressed: () async {

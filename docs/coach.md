@@ -1,5 +1,13 @@
 # Budget Coach (AI-30)
 
+## Online coach
+
+For the Android debug build, connect one phone over USB with debugging enabled. Run `.\server\start.cmd` from the project root on Windows with Node.js 22+ installed. Enter a fresh OpenAI API key at the hidden prompt. Keep the terminal open. On the phone open **Coach → Coach en ligne · OpenAI**, read the sharing notice and enter the eight-digit code printed by the server. Ask a question in the Questions section. Stop the service with Ctrl+C. Restart the launcher after disconnecting USB. Each server restart changes the pairing code.
+
+The service listens only on 127.0.0.1:8787 and uses ADB reverse. The phone stores the pairing code in memory. No API key belongs in the app, Git, or Dart defines. The service calls the OpenAI Responses API with GPT-5 mini and store=false. On a model_not_found 404, it tries GPT-5.4 nano and GPT-5 nano and remembers the first successful model until restart. Other HTTP errors do not trigger another request. Restart the launcher after server changes and pair again with the new code. API usage can incur charges. Each request is independent and contains only the typed question, monthly limit, spend totals, remaining fixed costs, balances, days left, projection and predefined category totals. Do not include sensitive details in questions. The service does not log request bodies. The coach cannot change expenses or budgets. Offline advice remains available when requests fail.
+
+For standalone use, host the service behind an authenticated HTTPS gateway with per-user access controls and quotas. Configure the full endpoint with `--dart-define=COACH_URL=https://your-host.example/coach`. The local pairing launcher is for personal testing only. Release builds have no default server. Disable the integration with `--dart-define=COACH_ONLINE=false`.
+
 ## Implementation plan
 
 0. Inspect the MVP and establish the analysis and test baseline.
@@ -20,7 +28,7 @@ The specified 150 MAD purchase reduces 54.545 to 45, a 17.5% reduction. To honor
 
 ## Offline release (phases 0–4)
 
-Android builds include the coach by default. Other platforms can opt in with `--dart-define=COACH=true`. COACH_ONLINE defaults to false. With `--dart-define=COACH=false` the app creates no coach state, timers, cards or settings entries. The wallet implementation introduced AiLabsProvider during development. The coach follows its compile-time flag convention. The current-month dashboard opens the coach. Set an explicit monthly budget in Paramètres, then add fixed costs in Coach budgétaire. A checkbox overrides matching for this month only. Names are matched by normalized substring, so use specific names and avoid duplicates.
+Android builds include the coach by default. Other platforms can opt in with `--dart-define=COACH=true`. COACH_ONLINE defaults to true for availability. The user must explicitly enable online questions each session. With `--dart-define=COACH=false` the app creates no coach state, timers, cards or settings entries. The wallet implementation introduced AiLabsProvider during development. The coach follows its compile-time flag convention. The current-month dashboard opens the coach. Set an explicit monthly budget in Paramètres, then add fixed costs in Coach budgétaire. A checkbox overrides matching for this month only. Names are matched by normalized substring, so use specific names and avoid duplicates.
 
 ### Calculations
 
@@ -45,7 +53,7 @@ Estimates are heuristics and can overlap. Never add them together. Implement Adv
 
 ### Privacy and limits
 
-StorageService stores fixed costs, override months, suppression dates and the last alert day under coach_v1 in local preferences. Clear these from coach settings. Chat keeps ten exchanges in RAM, latest first on screen. The app listens to ExpenseProvider, including accepted wallet entries. Only a new addition crossing below zero can trigger a SnackBar, once per day. There are no OS notifications, analytics, remote requests or credentials. COACH_ONLINE is reserved and has no effect in this release. There is no online setup, prompt or consent flow. The optional extension would require explicit consent, preview of aggregate facts, secure key storage and validated responses before enabling any network call.
+StorageService stores fixed costs, override months, suppression dates and the last alert day under coach_v1 in local preferences. Clear these from coach settings. Chat keeps ten exchanges in RAM, latest first on screen. The app listens to ExpenseProvider, including accepted wallet entries. Only a new addition crossing below zero can trigger a SnackBar, once per day. Online questions are optional. See the setup below.
 
 ### Device checks
 

@@ -3,6 +3,7 @@ import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
 import 'package:smart_expense_ai/coach/provider.dart';
+import 'package:smart_expense_ai/coach/online.dart';
 import 'package:smart_expense_ai/coach/settings.dart';
 
 import 'providers/theme_provider.dart';
@@ -74,6 +75,7 @@ Future<void> main() async {
               context.read<ExpenseProvider>(),
               context.read<BudgetProvider>(),
               coachSettings,
+              remote: labs.coachOnline ? OnlineCoach.configured() : null,
             ),
           ),
         ],

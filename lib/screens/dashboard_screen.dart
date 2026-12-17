@@ -1,6 +1,7 @@
 import 'package:smart_expense_ai/coach/coach_screen.dart';
 
 import '../widgets/brand.dart';
+import '../widgets/quick_actions.dart';
 
 import 'package:flutter/material.dart';
 
@@ -102,11 +103,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           const SizedBox(height: kSpace8),
 
-          // 1. Monthly summary.
-          const SectionHeader('Résumé mensuel'),
-
           SpendingPanel(total: monthSpent, budget: budgetInfo),
-          const SizedBox(height: 12),
+          const QuickActions(),
+          const SizedBox(height: 6),
           BudgetProgressCard(budgetInfo: budgetInfo, showAmounts: false),
           BudgetAlertBanner(budgetInfo: budgetInfo),
           CoachCard(month: _month),
@@ -231,41 +230,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // Builds the month navigation selector.
   Widget _buildMonthSelector(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace8),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: 'Mois précédent',
-              icon: const Icon(Icons.chevron_left),
-              onPressed: () {
-                _changeMonth(-1);
-              },
-            ),
-
-            Expanded(
-              child: Reveal(
-                key: ValueKey(_month),
-                child: Text(
-                  monthLabel(_month),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-
-            IconButton(
-              tooltip: 'Mois suivant',
-              icon: const Icon(Icons.chevron_right),
-              onPressed: () {
-                _changeMonth(1);
-              },
-            ),
-          ],
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Mois précédent',
+          icon: const Icon(Icons.chevron_left),
+          onPressed: () {
+            _changeMonth(-1);
+          },
         ),
-      ),
+
+        Expanded(
+          child: Reveal(
+            key: ValueKey(_month),
+            child: Text(
+              monthLabel(_month),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+
+        IconButton(
+          tooltip: 'Mois suivant',
+          icon: const Icon(Icons.chevron_right),
+          onPressed: () {
+            _changeMonth(1);
+          },
+        ),
+      ],
     );
   }
 
@@ -283,7 +277,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         : 0.0;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,

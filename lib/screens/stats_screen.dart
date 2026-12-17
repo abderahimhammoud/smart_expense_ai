@@ -1,4 +1,5 @@
 import '../widgets/brand.dart';
+import '../widgets/month_chart.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -79,7 +80,6 @@ class _StatsScreenState extends State<StatsScreen> {
         padding: pageInsets(context),
         children: [
           // 1. MONTH SELECTION
-          const SectionHeader('Vue générale'),
 
           _buildMonthSelector(
             label: 'Mois analysé',
@@ -105,7 +105,8 @@ class _StatsScreenState extends State<StatsScreen> {
 
           const SizedBox(height: kSpace16),
 
-          // 3. CATEGORY STATISTICS
+          if (expenses.isNotEmpty)
+            MonthChart(key: ValueKey(_monthB), expenses: expenses),
           const SectionHeader('Dépenses par catégorie'),
 
           if (expenses.isEmpty)
@@ -145,38 +146,25 @@ class _StatsScreenState extends State<StatsScreen> {
     required String selectedMonth,
     required ValueChanged<String> onChanged,
   }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.titleSmall),
-
-            const SizedBox(height: kSpace8),
-
-            DropdownButtonFormField<String>(
-              key: ValueKey(selectedMonth),
-              initialValue: selectedMonth,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.calendar_month),
-              ),
-              items: _availableMonths.map((month) {
-                return DropdownMenuItem<String>(
-                  value: month,
-                  child: Text(monthLabel(month)),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  onChanged(value);
-                }
-              },
-            ),
-          ],
-        ),
+    return DropdownButtonFormField<String>(
+      key: ValueKey(selectedMonth),
+      initialValue: selectedMonth,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(Icons.calendar_month),
       ),
+      items: _availableMonths.map((month) {
+        return DropdownMenuItem<String>(
+          value: month,
+          child: Text(monthLabel(month)),
+        );
+      }).toList(),
+      onChanged: (value) {
+        if (value != null) {
+          onChanged(value);
+        }
+      },
     );
   }
 
@@ -198,7 +186,7 @@ class _StatsScreenState extends State<StatsScreen> {
       child: Padding(
         padding: const EdgeInsets.all(kSpace16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -293,7 +281,7 @@ class _StatsScreenState extends State<StatsScreen> {
               },
             ),
 
-            const SizedBox(height: kSpace8),
+            const SizedBox(height: kSpace16),
 
             _buildMonthSelector(
               label: 'Période B',

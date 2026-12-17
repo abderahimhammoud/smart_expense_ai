@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../widgets/brand.dart';
+
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/coach/models.dart';
 import 'package:smart_expense_ai/coach/intent.dart';
@@ -15,7 +19,7 @@ class AiBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     kind == AiKind.cloud
-        ? 'Reformulé par un service en ligne'
+        ? 'OpenAI · Vérifiez les montants avant de décider.'
         : 'Conseils automatiques (règles locales)',
     style: Theme.of(context).textTheme.labelMedium,
   );
@@ -36,11 +40,27 @@ class CoachCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.insights_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Coach budgétaire',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             const _Allowance(),
             if (coach.tips.isNotEmpty)
               Text(
                 coach.tips.first.text,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             const AiBadge(AiKind.statistical),
@@ -118,6 +138,57 @@ class _CoachScreenState extends State<CoachScreen> {
     question.clear();
   }
 
+  Future<void> toggleOnline(bool enable) async {
+    final coach = context.read<CoachProvider>();
+    if (!enable) {
+      coach.setOnline(null);
+      return;
+    }
+    var code = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Activer OpenAI ?'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Chaque question et un résumé du mois (budget, dépenses par catégorie, charges, soldes et projection) seront transmis au serveur puis à OpenAI. Les reçus, libellés et conversations passées restent sur cet appareil. Évitez les données sensibles. Des frais API peuvent s’appliquer.',
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 8,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Code du serveur',
+                  helperText: '8 chiffres affichés sur le PC',
+                ),
+                onChanged: (value) => update(() => code = value),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: code.length == 8
+                  ? () => Navigator.pop(dialog, true)
+                  : null,
+              child: const Text('Activer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && confirmed == true) coach.setOnline(code);
+  }
+
   @override
   Widget build(BuildContext context) {
     final coach = context.watch<CoachProvider>();
@@ -126,8 +197,9 @@ class _CoachScreenState extends State<CoachScreen> {
     final theme = Theme.of(context).textTheme;
     final messages = coach.messages;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Coach budgétaire'),
+      appBar: brandBar(
+        context,
+        'Coach budgétaire',
         actions: [
           IconButton(
             tooltip: 'Charges et préférences',
@@ -141,27 +213,58 @@ class _CoachScreenState extends State<CoachScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: pageInsets(context),
           children: [
-            const _Allowance(),
-            if (a.limit == null)
-              TextButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            if (coach.remote != null)
+              Card(
+                child: SwitchListTile(
+                  title: const Text('Coach en ligne · OpenAI'),
+                  subtitle: Text(
+                    coach.online
+                        ? 'Questions en ligne · Calculs locaux'
+                        : 'Hors ligne · Activer pour cette session',
+                  ),
+                  value: coach.online,
+                  onChanged: toggleOnline,
                 ),
-                child: const Text('Définir le budget dans les paramètres'),
-              )
-            else
-              Text('Budget restant après charges : ${formatMad(a.remaining)}'),
-            Text('Jours restants : ${a.daysLeft}'),
-            Text('Charges fixes restantes : ${formatMad(a.fixedRemaining)}'),
-            Text(
-              a.projectedEndOfMonth == null
-                  ? 'Aucune dépense ce mois-ci.'
-                  : 'Projection de fin de mois : ${formatMad(a.projectedEndOfMonth!)}',
+              ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _Allowance(),
+                    if (a.limit == null)
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SettingsScreen(),
+                          ),
+                        ),
+                        child: const Text(
+                          'Définir le budget dans les paramètres',
+                        ),
+                      )
+                    else
+                      Text(
+                        'Budget restant après charges : ${formatMad(a.remaining)}',
+                      ),
+                    Text('Jours restants : ${a.daysLeft}'),
+                    Text(
+                      'Charges fixes restantes : ${formatMad(a.fixedRemaining)}',
+                    ),
+                    Text(
+                      a.projectedEndOfMonth == null
+                          ? 'Aucune dépense ce mois-ci.'
+                          : 'Projection de fin de mois : ${formatMad(a.projectedEndOfMonth!)}',
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const Divider(height: 32),
+            const SizedBox(height: 20),
             Text('Conseils', style: theme.titleLarge),
             const AiBadge(AiKind.statistical),
             if (coach.tips.isEmpty) const Text('Aucun conseil pour le moment.'),
@@ -230,17 +333,25 @@ class _CoachScreenState extends State<CoachScreen> {
                 ),
               ),
             const Divider(height: 32),
-            Text('Questions · hors ligne', style: theme.titleLarge),
+            Text(
+              coach.online ? 'Questions · OpenAI' : 'Questions · hors ligne',
+              style: theme.titleLarge,
+            ),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 6,
               children: [
                 for (final q in CoachIntentMatcher.examples)
-                  ActionChip(label: Text(q), onPressed: () => ask(q)),
+                  ActionChip(
+                    label: Text(q),
+                    onPressed: coach.sending ? null : () => ask(q),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
             TextField(
               controller: question,
+              enabled: !coach.sending,
               maxLength: 300,
               onSubmitted: ask,
               decoration: InputDecoration(
@@ -248,10 +359,19 @@ class _CoachScreenState extends State<CoachScreen> {
                 suffixIcon: IconButton(
                   tooltip: 'Envoyer',
                   icon: const Icon(Icons.send),
-                  onPressed: () => ask(question.text),
+                  onPressed: coach.sending ? null : () => ask(question.text),
                 ),
               ),
             ),
+            if (coach.sending)
+              const LinearProgressIndicator(
+                semanticsLabel: 'OpenAI prépare une réponse',
+              ),
+            if (coach.networkNotice != null)
+              Text(
+                coach.networkNotice!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             for (int i = messages.length - 2; i >= 0; i -= 2)
               Card(
                 child: Padding(
@@ -260,7 +380,9 @@ class _CoachScreenState extends State<CoachScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(messages[i].text, style: theme.titleMedium),
+                      const SizedBox(height: 8),
                       Text(messages[i + 1].text),
+                      const SizedBox(height: 8),
                       AiBadge(
                         messages[i + 1].source == Source.online
                             ? AiKind.cloud

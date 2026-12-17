@@ -32,7 +32,11 @@ void main() {
       flags.photoExpenseOnline,
       flags.photoExpense && const bool.fromEnvironment('PHOTO_EXPENSE_ONLINE'),
     );
-    expect(flags.coachOnline, const bool.fromEnvironment('COACH_ONLINE'));
+    expect(
+      flags.coachOnline,
+      flags.coach &&
+          const bool.fromEnvironment('COACH_ONLINE', defaultValue: true),
+    );
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   const card = MaterialApp(
     home: Scaffold(body: CoachCard(month: '2026-04')),

@@ -303,9 +303,9 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                     const SizedBox(height: kSpace16),
                     TextFormField(
                       controller: _amountController,
-                      style: scan != null
-                          ? Theme.of(context).textTheme.headlineSmall
-                          : null,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -317,6 +317,8 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       validator: Validators.validateAmount,
                     ),
                     const SizedBox(height: kSpace16),
+                    const Divider(height: 16),
+                    const SizedBox(height: 12),
                     // Inclut la date dans la validation du formulaire avant l'enregistrement.
                     FormField<DateTime>(
                       initialValue: _selectedDate,
