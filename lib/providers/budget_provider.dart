@@ -1,20 +1,38 @@
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
 import '../models/budget.dart';
+import '../repositories/budget_repository.dart';
 import '../services/budget_calc.dart';
-import '../services/storage_service.dart';
 
 class BudgetProvider extends ChangeNotifier {
-  final List<Budget> _items;
+  final List<Budget> _items = [];
 
-  final StorageService? _storage;
+  final BudgetRepository _repository;
 
-  BudgetProvider({List<Budget>? initial, this._storage})
-    : _items = initial ?? [];
+  String? _userId;
+
+  int _loadGeneration = 0;
+
+  Future<void> _writeQueue = Future<void>.value();
+
+  BudgetProvider({
+    String? userId,
+    List<Budget>? initial,
+    BudgetRepository? repository,
+    // ignore: prefer_initializing_formals
+  })  : _userId = userId,
+        _repository = repository ?? BudgetRepository() {
+    if (initial != null) {
+      _items.addAll(initial);
+    }
+  }
 
   List<Budget> get all => List.unmodifiable(_items);
+
+  String? get userId => _userId;
 
   Budget? _findBudget(String monthKey) {
     try {
@@ -24,14 +42,56 @@ class BudgetProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _save() async {
-    if (_storage == null) return;
+  // Charger les budgets d'un utilisateur
+  Future<void> loadForUser(String userId) async {
+    final generation = ++_loadGeneration;
+
+    _userId = userId;
+
+    _items.clear();
+    notifyListeners();
 
     try {
-      await _storage.saveBudgets(_items);
+      final budgets = await _repository.getAll(userId);
+
+      if (generation != _loadGeneration || _userId != userId) {
+        return;
+      }
+
+      _items
+        ..clear()
+        ..addAll(budgets);
+
+      notifyListeners();
     } catch (e) {
-      debugPrint('Erreur sauvegarde budgets : $e');
+      debugPrint('Erreur chargement budgets : $e');
+      rethrow;
     }
+  }
+
+  // Déconnecter l'utilisateur courant
+  void clearUser() {
+    _loadGeneration++;
+    _userId = null;
+    _items.clear();
+    notifyListeners();
+  }
+
+  // Exécuter les écritures dans l'ordre
+  void _queueWrite(Future<void> Function(String userId) operation) {
+    final currentUserId = _userId;
+
+    if (currentUserId == null) return;
+
+    _writeQueue = _writeQueue.then((_) async {
+      if (_userId != currentUserId) return;
+
+      try {
+        await operation(currentUserId);
+      } catch (e) {
+        debugPrint('Erreur sauvegarde budgets : $e');
+      }
+    });
   }
 
   double limitFor(String monthKey) {
@@ -45,9 +105,9 @@ class BudgetProvider extends ChangeNotifier {
       );
     }
 
-    final index = _items.indexWhere((budget) => budget.month == monthKey);
-
     final newBudget = Budget(month: monthKey, limitMad: value);
+
+    final index = _items.indexWhere((budget) => budget.month == monthKey);
 
     if (index == -1) {
       _items.add(newBudget);
@@ -56,7 +116,8 @@ class BudgetProvider extends ChangeNotifier {
     }
 
     notifyListeners();
-    unawaited(_save());
+
+    _queueWrite((userId) => _repository.setBudget(userId, newBudget));
   }
 
   BudgetInfo infoFor(String monthKey, double spent) {
@@ -80,7 +141,8 @@ class BudgetProvider extends ChangeNotifier {
 
     _items.add(budget);
     notifyListeners();
-    unawaited(_save());
+
+    _queueWrite((userId) => _repository.setBudget(userId, budget));
   }
 
   void update(Budget budget) {
@@ -96,7 +158,8 @@ class BudgetProvider extends ChangeNotifier {
 
     _items[index] = budget;
     notifyListeners();
-    unawaited(_save());
+
+    _queueWrite((userId) => _repository.setBudget(userId, budget));
   }
 
   void delete(String monthKey) {
@@ -106,7 +169,8 @@ class BudgetProvider extends ChangeNotifier {
 
     if (_items.length != oldLength) {
       notifyListeners();
-      unawaited(_save());
+
+      _queueWrite((userId) => _repository.delete(userId, monthKey));
     }
   }
 
@@ -117,11 +181,20 @@ class BudgetProvider extends ChangeNotifier {
       throw ArgumentError('Un ou plusieurs budgets sont invalides.');
     }
 
+    final budgetsToSave = List<Budget>.from(budgets);
+
     _items
       ..clear()
-      ..addAll(budgets);
+      ..addAll(budgetsToSave);
 
     notifyListeners();
-    unawaited(_save());
+
+    _queueWrite((userId) async {
+      await _repository.deleteAll(userId);
+
+      for (final budget in budgetsToSave) {
+        await _repository.setBudget(userId, budget);
+      }
+    });
   }
 }
