@@ -26,6 +26,8 @@ class ExpensesScreen extends StatefulWidget {
 }
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
+  // Garder le focus quand le clavier impose le défilement des filtres.
+  final _searchKey = GlobalKey();
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
   String _query = '';
@@ -173,11 +175,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         ],
       ),
 
-      body: Column(
-        children: [
+      body: _ExpenseBody(
+        header: [
           Padding(
             padding: pageInsets(context, bottom: 10),
             child: TextField(
+              key: _searchKey,
               controller: _searchController,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.search,
@@ -209,75 +212,73 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             onDateRangeChanged: (range) => setState(() => _range = range),
             onReset: _resetFilters,
           ),
-          Expanded(
-            child: filteredExpenses.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.receipt_long, size: 70),
-                        const SizedBox(height: 16),
-                        Text(
-                          _query.isNotEmpty
-                              ? 'Aucune dépense ne correspond à « $_query »'
-                              : hasActiveFilters
-                              ? 'Aucune dépense ne correspond aux filtres'
-                              : 'Aucune dépense pour le moment',
-                          style: const TextStyle(fontSize: 16),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('Vos dépenses apparaîtront ici.'),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: pageInsets(
-                      context,
-                      bottom: widget.showAddButton ? 88 : 20,
-                    ),
-                    itemCount: filteredExpenses.length,
-                    itemBuilder: (context, index) {
-                      final expense = filteredExpenses[index];
-                      final payment = capture?.forExpense(expense.id);
-
-                      return Dismissible(
-                        key: ValueKey(expense.id),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 24),
-                          color: Theme.of(context).colorScheme.error,
-                          child: const Icon(Icons.delete, color: Colors.white),
-                        ),
-                        confirmDismiss: (_) => _confirmDelete(context, expense),
-                        onDismissed: (_) =>
-                            _deleteWithUndo(context, provider, expense),
-                        child: GestureDetector(
-                          onTap: () => _openEditForm(context, expense),
-                          child: ExpenseTile(
-                            expense: expense,
-                            badge: photos?.meta(expense.id) != null
-                                ? ScanBadge(photos!.meta(expense.id)!)
-                                : payment == null
-                                ? null
-                                : Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: const Text('Wallet'),
-                                    avatar: payment.reviewed
-                                        ? null
-                                        : const Icon(
-                                            Icons.circle,
-                                            size: 10,
-                                            semanticLabel: 'À vérifier',
-                                          ),
-                                  ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
         ],
+        results: filteredExpenses.isEmpty
+            ? SingleChildScrollView(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.receipt_long, size: 70),
+                    const SizedBox(height: 16),
+                    Text(
+                      _query.isNotEmpty
+                          ? 'Aucune dépense ne correspond à « $_query »'
+                          : hasActiveFilters
+                          ? 'Aucune dépense ne correspond aux filtres'
+                          : 'Aucune dépense pour le moment',
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('Vos dépenses apparaîtront ici.'),
+                  ],
+                ),
+              )
+            : ListView.builder(
+                padding: pageInsets(
+                  context,
+                  bottom: widget.showAddButton ? 88 : 20,
+                ),
+                itemCount: filteredExpenses.length,
+                itemBuilder: (context, index) {
+                  final expense = filteredExpenses[index];
+                  final payment = capture?.forExpense(expense.id);
+
+                  return Dismissible(
+                    key: ValueKey(expense.id),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 24),
+                      color: Theme.of(context).colorScheme.error,
+                      child: const Icon(Icons.delete, color: Colors.white),
+                    ),
+                    confirmDismiss: (_) => _confirmDelete(context, expense),
+                    onDismissed: (_) =>
+                        _deleteWithUndo(context, provider, expense),
+                    child: GestureDetector(
+                      onTap: () => _openEditForm(context, expense),
+                      child: ExpenseTile(
+                        expense: expense,
+                        badge: photos?.meta(expense.id) != null
+                            ? ScanBadge(photos!.meta(expense.id)!)
+                            : payment == null
+                            ? null
+                            : Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: const Text('Wallet'),
+                                avatar: payment.reviewed
+                                    ? null
+                                    : const Icon(
+                                        Icons.circle,
+                                        size: 10,
+                                        semanticLabel: 'À vérifier',
+                                      ),
+                              ),
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
 
       // Bouton pour ajouter une nouvelle dépense.
@@ -287,6 +288,37 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               child: const Icon(Icons.add),
             )
           : null,
+    );
+  }
+}
+
+/// En paysage ou avec un clavier, les filtres peuvent occuper tout le corps.
+/// Les laisser défiler avec les résultats quand la hauteur est limitée.
+class _ExpenseBody extends StatelessWidget {
+  const _ExpenseBody({required this.header, required this.results});
+  final List<Widget> header;
+  final Widget results;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxHeight <
+            MediaQuery.textScalerOf(context).scale(320)) {
+          return NestedScrollView(
+            headerSliverBuilder: (_, _) => [
+              SliverToBoxAdapter(child: Column(children: header)),
+            ],
+            body: results,
+          );
+        }
+        return Column(
+          children: [
+            ...header,
+            Expanded(child: Center(child: results)),
+          ],
+        );
+      },
     );
   }
 }

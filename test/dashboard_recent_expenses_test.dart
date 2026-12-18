@@ -8,6 +8,7 @@ import 'package:smart_expense_ai/providers/expense_provider.dart';
 import 'package:smart_expense_ai/screens/dashboard_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_screen.dart';
 import 'package:smart_expense_ai/screens/home_shell.dart';
+import 'package:smart_expense_ai/widgets/modern_bottom_nav.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
 import 'package:smart_expense_ai/widgets/empty_state.dart';
@@ -119,7 +120,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ExpensesScreen), findsOneWidget);
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<ModernBottomNav>(find.byType(ModernBottomNav))
+          .selectedIndex,
       1,
     );
     expect(visible(tester), [item(1)]);
@@ -229,7 +232,9 @@ void main() {
     expect(find.byType(ExpensesScreen), findsOneWidget);
     expect(find.byType(HomeShell), findsOneWidget);
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<ModernBottomNav>(find.byType(ModernBottomNav))
+          .selectedIndex,
       1,
     );
     expect(find.byType(FloatingActionButton), findsOneWidget);
