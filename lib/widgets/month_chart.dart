@@ -1,113 +1,305 @@
+import 'dart:math' as math;
+
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
+import '../services/statistics_period.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 
-class MonthChart extends StatefulWidget {
+/// Garde le point d'entrée mensuel pour les vues qui fournissent une liste.
+class MonthChart extends StatelessWidget {
   const MonthChart({super.key, required this.expenses});
   final List<Expense> expenses;
-
   @override
-  State<MonthChart> createState() => _MonthChartState();
+  Widget build(BuildContext context) {
+    if (expenses.isEmpty) return const SizedBox.shrink();
+    final period = StatisticsPeriod.calendar(
+      PeriodKind.month,
+      expenses.first.date,
+    );
+    return ExpenseTrendChart(
+      stats: PeriodStats(period, expenses, DateTime.now()),
+    );
+  }
 }
 
-class _MonthChartState extends State<MonthChart> {
+class ExpenseTrendChart extends StatefulWidget {
+  const ExpenseTrendChart({super.key, required this.stats});
+  final PeriodStats stats;
+  @override
+  State<ExpenseTrendChart> createState() => _ExpenseTrendChartState();
+}
+
+class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
   int? selected;
+  bool bars = false;
+  @override
+  void didUpdateWidget(ExpenseTrendChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final a = oldWidget.stats.period, b = widget.stats.period;
+    if (a.start != b.start || a.end != b.end || a.kind != b.kind) {
+      selected = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final date = widget.expenses.first.date;
-    final days = DateUtils.getDaysInMonth(date.year, date.month);
-    final totals = List.filled((days / 7).ceil(), 0.0);
-    for (final expense in widget.expenses) {
-      totals[(expense.date.day - 1) ~/ 7] += expense.amountMad;
-    }
-    final peak = totals.reduce((a, b) => a > b ? a : b);
-    final active = selected ?? totals.indexOf(peak);
-    String range(int i) => i * 7 + 1 == days
-        ? '$days'
-        : '${i * 7 + 1}–${(i * 7 + 7).clamp(1, days)}';
-    String period(int i) =>
-        i * 7 + 1 == days ? 'Jour $days' : 'Jours ${range(i)}';
+    final points = widget.stats.points;
+    final peak = points.map((p) => p.amount).reduce(math.max);
+    final index = selected ?? points.indexWhere((p) => p.amount == peak);
+    final point = points[index];
+    final theme = Theme.of(context), colors = theme.colorScheme;
+    final duration = AppMotion.duration(context);
+    final top = peak == 0 ? 1.0 : (peak * 110).ceilToDouble() / 100;
+    final grid = FlGridData(
+      drawVerticalLine: false,
+      horizontalInterval: top / 4,
+      getDrawingHorizontalLine: (_) =>
+          FlLine(color: colors.outlineVariant, strokeWidth: 1),
+    );
+    const titles = FlTitlesData(show: false);
+    final border = FlBorderData(show: false);
+    final unit = switch (widget.stats.period.kind) {
+      PeriodKind.month => 'Jours du mois · tranches de 7 jours',
+      PeriodKind.year => 'Mois · de janvier à décembre',
+      PeriodKind.week => 'Jours de la semaine',
+      PeriodKind.custom => 'Intervalles de la période',
+    };
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(kSpace16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Dépenses par semaine', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 6),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
-              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  period(active),
-                  style: TextStyle(color: colors.onSurfaceVariant),
-                ),
-                Text(
-                  formatMad(totals[active]),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colors.primary,
-                  ),
+                Text('Évolution', style: theme.textTheme.titleLarge),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final mode in [false, true])
+                      IconButton.filledTonal(
+                        tooltip: mode ? 'Histogramme' : 'Courbe',
+                        isSelected: bars == mode,
+                        style: IconButton.styleFrom(
+                          backgroundColor: bars == mode
+                              ? colors.primary
+                              : colors.surfaceContainerHighest,
+                          foregroundColor: bars == mode
+                              ? colors.onPrimary
+                              : colors.onSurface,
+                        ),
+                        onPressed: () => setState(() => bars = mode),
+                        icon: Icon(
+                          mode
+                              ? Icons.bar_chart_rounded
+                              : Icons.show_chart_rounded,
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                for (int i = 0; i < totals.length; i++)
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: i == active,
-                      label: '${period(i)}, ${formatMad(totals[i])}',
-                      child: InkWell(
-                        onTap: () => setState(() => selected = i),
-                        child: Column(
-                          children: [
-                            Container(
-                              height: 88,
-                              width: 26,
-                              alignment: Alignment.bottomCenter,
-                              decoration: BoxDecoration(
-                                color: colors.primary.withValues(alpha: .06),
-                                borderRadius: BorderRadius.circular(7),
+            Text(unit, style: theme.textTheme.bodySmall),
+            const SizedBox(height: kSpace12),
+            Semantics(
+              liveRegion: true,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: kSpace8,
+                children: [
+                  Text(point.detail),
+                  Text(
+                    formatMad(point.amount),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: kSpace12),
+            Text(
+              'Échelle de 0 à ${formatMad(top)}',
+              style: theme.textTheme.bodySmall,
+            ),
+            LayoutBuilder(
+              builder: (context, box) {
+                final minCell = MediaQuery.textScalerOf(
+                  context,
+                ).scale(widget.stats.period.kind == PeriodKind.month ? 46 : 32);
+                final width = math.max(
+                  box.maxWidth,
+                  points.length.toDouble() * math.max(48.0, minCell),
+                );
+                final cell = width / points.length;
+                final chart = bars
+                    ? BarChart(
+                        BarChartData(
+                          minY: 0,
+                          maxY: top,
+                          gridData: grid,
+                          titlesData: titles,
+                          borderData: border,
+                          alignment: BarChartAlignment.spaceAround,
+                          barTouchData: BarTouchData(enabled: false),
+                          barGroups: [
+                            for (final (i, p) in points.indexed)
+                              BarChartGroupData(
+                                x: i,
+                                barRods: [
+                                  BarChartRodData(
+                                    toY: p.amount,
+                                    width: math.min(32, cell * .5),
+                                    color: i == index
+                                        ? colors.primary
+                                        : colors.onSurfaceVariant.withValues(
+                                            alpha: .65,
+                                          ),
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(6),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              child: AnimatedContainer(
-                                duration:
-                                    MediaQuery.disableAnimationsOf(context)
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 200),
-                                height: peak > 0 ? 88 * totals[i] / peak : 0,
-                                decoration: BoxDecoration(
-                                  color: i == active
-                                      ? colors.primary
-                                      : colors.primary.withValues(alpha: .4),
-                                  borderRadius: BorderRadius.circular(7),
+                          ],
+                        ),
+                        duration: duration,
+                      )
+                    : LineChart(
+                        LineChartData(
+                          minX: -.5,
+                          maxX: points.length - .5,
+                          minY: 0,
+                          maxY: top,
+                          gridData: grid,
+                          titlesData: titles,
+                          borderData: border,
+                          lineTouchData: LineTouchData(enabled: false),
+                          lineBarsData: [
+                            LineChartBarData(
+                              spots: [
+                                for (final (i, p) in points.indexed)
+                                  FlSpot(i.toDouble(), p.amount),
+                              ],
+                              isCurved: false,
+                              barWidth: 3,
+                              color: colors.primary,
+                              belowBarData: BarAreaData(
+                                show: true,
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    colors.secondary.withValues(alpha: .55),
+                                    colors.secondary.withValues(alpha: .04),
+                                  ],
+                                ),
+                              ),
+                              dotData: FlDotData(
+                                getDotPainter: (spot, percent, bar, i) =>
+                                    FlDotCirclePainter(
+                                      radius: i == index ? 6 : 3,
+                                      color: i == index
+                                          ? colors.secondary
+                                          : colors.surface,
+                                      strokeWidth: 2,
+                                      strokeColor: colors.primary,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        duration: duration,
+                      );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (width > box.maxWidth)
+                      Text(
+                        'Faire défiler horizontalement →',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: width,
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: 8,
+                              left: 0,
+                              right: 0,
+                              height: 146,
+                              child: ExcludeSemantics(
+                                child: AnimatedSwitcher(
+                                  duration: duration,
+                                  child: chart,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            ExcludeSemantics(
-                              child: Text(
-                                range(i),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: i == active
-                                      ? colors.primary
-                                      : colors.onSurfaceVariant,
-                                ),
-                              ),
+                            Row(
+                              children: [
+                                for (final (i, p) in points.indexed)
+                                  Expanded(
+                                    child: Semantics(
+                                      button: true,
+                                      selected: index == i,
+                                      label:
+                                          '${p.detail}, ${formatMad(p.amount)}',
+                                      child: Tooltip(
+                                        message:
+                                            '${p.detail} · ${formatMad(p.amount)}',
+                                        excludeFromSemantics: true,
+                                        child: InkWell(
+                                          onTap: () =>
+                                              setState(() => selected = i),
+                                          borderRadius: AppRadii.small,
+                                          child: Column(
+                                            children: [
+                                              const SizedBox(height: 164),
+                                              AnimatedContainer(
+                                                duration: duration,
+                                                alignment: Alignment.center,
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minHeight: 40,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: index == i
+                                                      ? colors.secondary
+                                                      : Colors.transparent,
+                                                  borderRadius: AppRadii.small,
+                                                ),
+                                                child: Text(
+                                                  p.label,
+                                                  style: theme
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: index == i
+                                                            ? colors.onSecondary
+                                                            : colors.onSurface,
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
           ],
         ),
