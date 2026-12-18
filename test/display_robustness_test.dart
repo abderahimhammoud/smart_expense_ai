@@ -11,6 +11,7 @@ import 'package:smart_expense_ai/screens/dashboard_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_form_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_screen.dart';
 import 'package:smart_expense_ai/screens/home_shell.dart';
+import 'package:smart_expense_ai/widgets/modern_bottom_nav.dart';
 import 'package:smart_expense_ai/screens/settings_screen.dart';
 import 'package:smart_expense_ai/screens/stats_screen.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
@@ -153,7 +154,7 @@ void main() {
         expect(find.byType(ExpensesScreen), findsOneWidget);
         expect(
           tester
-              .widget<NavigationBar>(find.byType(NavigationBar))
+              .widget<ModernBottomNav>(find.byType(ModernBottomNav))
               .selectedIndex,
           1,
         );

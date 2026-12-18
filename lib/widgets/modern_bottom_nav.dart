@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import 'package:smart_expense_ai/theme/app_theme.dart';
+
+class ModernBottomNav extends StatelessWidget {
+  const ModernBottomNav({
+    super.key,
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+    required this.onAdd,
+  }) : assert(selectedIndex >= 0 && selectedIndex < 4);
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+  final VoidCallback onAdd;
+
+  static const _tabs = [
+    (Icons.home_outlined, Icons.home, 'Accueil', 'Accueil'),
+    (Icons.receipt_long_outlined, Icons.receipt_long, 'Dépenses', 'Dépenses'),
+    (Icons.bar_chart_outlined, Icons.bar_chart, 'Statistiques', 'Stats'),
+    (Icons.settings_outlined, Icons.settings, 'Paramètres', 'Réglages'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final motion = !MediaQuery.disableAnimationsOf(context);
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.all(kSpace8),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Material(
+            color: colors.surface,
+            surfaceTintColor: AppColors.transparent,
+            elevation: 4,
+            shadowColor: AppColors.shadow,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadii.card,
+              side: BorderSide(color: colors.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const buttonSize = 56.0;
+                final tabWidth = (constraints.maxWidth - buttonSize) / 4;
+                final scaler = MediaQuery.textScalerOf(context);
+                // Keep full names available to assistive technology at every size.
+                final labels = tabWidth >= scaler.scale(58);
+                final compact = tabWidth < scaler.scale(80);
+                return SizedBox(
+                  height: labels
+                      ? 72 + (scaler.scale(12) - 12).clamp(0, 24)
+                      : 72,
+                  child: Row(
+                    children: [
+                      for (int i = 0; i < _tabs.length; i++) ...[
+                        if (i == 2)
+                          Semantics(
+                            label: 'Ajouter une dépense',
+                            button: true,
+                            child: Tooltip(
+                              message: 'Ajouter une dépense',
+                              excludeFromSemantics: true,
+                              child: FloatingActionButton(
+                                heroTag: 'home_shell_add_expense',
+                                shape: const CircleBorder(),
+                                backgroundColor: colors.primary,
+                                foregroundColor: colors.onPrimary,
+                                elevation: 0,
+                                highlightElevation: motion ? 3 : 0,
+                                splashColor: motion
+                                    ? null
+                                    : AppColors.transparent,
+                                onPressed: onAdd,
+                                child: const Icon(Icons.add, size: 28),
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: _destination(context, i, labels, compact),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _destination(
+    BuildContext context,
+    int index,
+    bool labels,
+    bool compact,
+  ) {
+    final (icon, activeIcon, name, shortName) = _tabs[index];
+    final active = selectedIndex == index;
+    final theme = NavigationBarTheme.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final states = <WidgetState>{if (active) WidgetState.selected};
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      label: name,
+      selected: active,
+      button: true,
+      child: Tooltip(
+        message: name,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: () => onDestinationSelected(index),
+          borderRadius: AppRadii.field,
+          splashFactory: reduce ? NoSplash.splashFactory : null,
+          child: ExcludeSemantics(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: AppMotion.duration(context),
+                  curve: Curves.easeOutCubic,
+                  width: active ? 48 : 32,
+                  height: kSpace32,
+                  decoration: ShapeDecoration(
+                    color: active
+                        ? theme.indicatorColor ?? colors.secondaryContainer
+                        : AppColors.transparent,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Icon(
+                    active ? activeIcon : icon,
+                    color: theme.iconTheme?.resolve(states)?.color,
+                  ),
+                ),
+                if (labels) ...[
+                  const SizedBox(height: kSpace4),
+                  Text(
+                    compact ? shortName : name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.labelTextStyle?.resolve(states),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
