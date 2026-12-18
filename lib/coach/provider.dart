@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'online.dart';
+import '../models/expense.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:smart_expense_ai/coach/models.dart';
@@ -69,6 +70,7 @@ class CoachProvider extends ChangeNotifier {
   late List<Tip> tips;
   Timer? _debounce, _midnight;
   late int _count;
+  String? _account;
   bool _added = false;
   int alerts = 0;
   CoachProvider(
@@ -78,6 +80,7 @@ class CoachProvider extends ChangeNotifier {
     this.clock = DateTime.now,
     this.remote,
   }) {
+    _account = expenses.userId;
     _count = expenses.all.length;
     _compute();
     expenses.addListener(_expensesChanged);
@@ -86,6 +89,21 @@ class CoachProvider extends ChangeNotifier {
   }
   void _expensesChanged() {
     final count = expenses.all.length;
+    // Le Coach survit au HomeShell. Ne jamais transférer la conversation
+    // ou le consentement réseau à une autre session.
+    if (_account != expenses.userId) {
+      _account = expenses.userId;
+      _count = count;
+      _messages.clear();
+      _added = false;
+      _debounce?.cancel();
+      // Les budgets peuvent encore appartenir au compte précédent.
+      // Publier un contexte neutre avant la première notification.
+      _compute(resetSession: true);
+      setOnline(null);
+      _schedule();
+      return;
+    }
     _added |= count > _count;
     _count = count;
     _schedule();
@@ -115,23 +133,22 @@ class CoachProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _compute() {
+  void _compute({bool resetSession = false}) {
     final now = clock();
     final month = monthKey(now);
-    final items = expenses.all;
-    final limit = budgets.all
-        .where((b) => b.month == month)
-        .firstOrNull
-        ?.limitMad;
+    final items = resetSession ? const <Expense>[] : expenses.all;
+    final limit = resetSession || expenses.userId != budgets.userId
+        ? null
+        : budgets.all.where((b) => b.month == month).firstOrNull?.limitMad;
     final a = AllowanceCalculator.calculate(
       now: now,
       expenses: items,
       limit: limit,
-      costs: settings.costs,
-      paid: settings.paidFor(month),
+      costs: resetSession ? const [] : settings.costs,
+      paid: resetSession ? const {} : settings.paidFor(month),
     );
     context = AdviceContext(now, a, items);
-    tips = _engine.suggest(context, settings.history);
+    tips = resetSession ? const [] : _engine.suggest(context, settings.history);
     _midnight?.cancel();
     final next = now.isUtc
         ? DateTime.utc(now.year, now.month, now.day + 1)

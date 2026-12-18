@@ -1,3 +1,5 @@
+import '../widgets/settings_action.dart';
+
 import 'package:flutter/material.dart';
 
 import '../widgets/brand.dart';
@@ -113,10 +115,14 @@ class CoachSettingsScreen extends StatelessWidget {
                         onPressed: () => _edit(context, c),
                         icon: const Icon(Icons.edit_outlined),
                       ),
-                      IconButton(
-                        tooltip: 'Supprimer ${c.name}',
-                        onPressed: () => settings.remove(c.id),
-                        icon: const Icon(Icons.delete_outline),
+                      ConfirmAction(
+                        compact: true,
+                        label: 'Supprimer ${c.name}',
+                        question: 'Supprimer la charge ?',
+                        detail:
+                            'La charge « ${c.name} » et son suivi seront retirés du Coach. Vos dépenses resteront intactes.',
+                        action: 'Supprimer',
+                        onConfirm: () => settings.remove(c.id),
                       ),
                     ],
                   ),
@@ -135,32 +141,12 @@ class CoachSettingsScreen extends StatelessWidget {
                 ? 'Questions en ligne via OpenAI. Désactivez le mode en ligne depuis le coach.'
                 : 'Mode hors ligne · Les conseils et les calculs restent sur cet appareil.',
           ),
-          TextButton(
-            onPressed: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (dialog) => AlertDialog(
-                  title: const Text('Effacer les données du coach ?'),
-                  content: const Text(
-                    'Les charges, les préférences et les messages seront supprimés. Vos dépenses et budgets seront conservés.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialog, false),
-                      child: const Text('Annuler'),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Effacer'),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed == true && context.mounted) {
-                await coach.clear();
-              }
-            },
-            child: const Text('Effacer les données du coach'),
+          ConfirmAction(
+            label: 'Effacer les données du coach',
+            question: 'Effacer les données du coach ?',
+            detail: 'Les charges, les préférences et les messages de cet appareil seront supprimés. Vos dépenses et budgets seront conservés.',
+            action: 'Effacer',
+            onConfirm: coach.clear,
           ),
         ],
       ),

@@ -1,3 +1,5 @@
+import '../widgets/settings_action.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -352,6 +354,7 @@ class PhotoSettings extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text('Taux indicatif · 1 $code en MAD'),
         content: Form(
           key: form,
@@ -418,30 +421,12 @@ class PhotoSettings extends StatelessWidget {
               trailing: const Icon(Icons.edit_outlined),
               onTap: () => edit(context, p, rate.key),
             ),
-          ListTile(
-            title: const Text('Effacer les données de scan'),
-            onTap: () async {
-              final yes = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text(
-                    'Supprimer les photos et les données de scan ?',
-                  ),
-                  content: const Text('Les dépenses seront conservées.'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Annuler'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Effacer'),
-                    ),
-                  ],
-                ),
-              );
-              if (yes == true) await p.clear();
-            },
+          ConfirmAction(
+            label: 'Effacer les données de scan',
+            question: 'Supprimer les photos et les données de scan ?',
+            detail: 'Les dépenses seront conservées.',
+            action: 'Effacer',
+            onConfirm: p.clear,
           ),
         ],
       ),

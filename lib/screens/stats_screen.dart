@@ -50,10 +50,9 @@ class _StatsScreenState extends State<StatsScreen> {
       );
     final monthly = period.kind == PeriodKind.month;
     final key = monthKey(period.start);
-    final budget = BudgetCalc.calculate(
-      limit: monthly ? budgets?.limitFor(key) : null,
-      spent: current.total,
-    );
+    final budget = monthly && budgets != null
+        ? budgets.infoFor(key, current.total)
+        : BudgetCalc.calculate(limit: null, spent: current.total);
     final projection = monthly && key == monthKey(today)
         ? projectedEndOfMonth(spent: current.total, today: today, monthKey: key)
         : null;

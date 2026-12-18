@@ -1,5 +1,5 @@
-
 import 'dart:async';
+
 import 'package:smart_expense_ai/photo_expense/android_scan.dart';
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
@@ -45,23 +45,12 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider.value(value: labs),
         ChangeNotifierProvider(
-          create: (_) => ThemeProvider(
-            storage: storage,
-            initial: mode,
-          ),
+          create: (_) => ThemeProvider(storage: storage, initial: mode),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ExpenseProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => BudgetProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => RulesProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider()..initialize(),
-        ),
+        ChangeNotifierProvider(create: (_) => ExpenseProvider()),
+        ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ChangeNotifierProvider(create: (_) => RulesProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider()..initialize()),
         if (coachSettings != null) ...[
           ChangeNotifierProvider.value(value: coachSettings),
           ChangeNotifierProvider(
@@ -99,9 +88,7 @@ Future<void> main() async {
             ),
           ),
       ],
-      child: const AuthDataSync(
-        child: MyApp(),
-      ),
+      child: const AuthDataSync(child: MyApp()),
     ),
   );
 }
@@ -110,10 +97,7 @@ Future<void> main() async {
 class AuthDataSync extends StatefulWidget {
   final Widget child;
 
-  const AuthDataSync({
-    super.key,
-    required this.child,
-  });
+  const AuthDataSync({super.key, required this.child});
 
   @override
   State<AuthDataSync> createState() => _AuthDataSyncState();
@@ -145,7 +129,11 @@ class _AuthDataSyncState extends State<AuthDataSync> {
 
       auth.addListener(_onAuthChanged);
 
-      _syncUser(auth.userId);
+      // Les Providers parents ne peuvent pas notifier pendant ce build.
+      // Relire la session si elle a changé avant la première image.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_authProvider, auth)) _syncUser(auth.userId);
+      });
     }
   }
 
@@ -204,11 +192,7 @@ class AuthGate extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
 
     if (!auth.isInitialized) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (auth.isAuthenticated) {
