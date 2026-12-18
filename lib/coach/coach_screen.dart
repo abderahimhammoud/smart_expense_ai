@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../widgets/brand.dart';
-
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/coach/models.dart';
 import 'package:smart_expense_ai/coach/intent.dart';
@@ -10,6 +8,12 @@ import 'package:smart_expense_ai/coach/provider.dart';
 import 'package:smart_expense_ai/coach/settings_screen.dart';
 import 'package:smart_expense_ai/screens/settings_screen.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
+
+import '../services/stats_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/expense_donut_chart.dart';
+import 'coach_chat.dart';
+part 'coach_insights.dart';
 
 enum AiKind { statistical, cloud }
 
@@ -118,24 +122,86 @@ class _Allowance extends StatelessWidget {
   }
 }
 
-class CoachScreen extends StatefulWidget {
+class CoachScreen extends StatelessWidget {
   const CoachScreen({super.key});
   @override
-  State<CoachScreen> createState() => _CoachScreenState();
+  Widget build(BuildContext context) {
+    final id = context.select<CoachProvider, Object>((c) => c.conversationId);
+    return _Conversation(key: ObjectKey(id));
+  }
 }
 
-class _CoachScreenState extends State<CoachScreen> {
+class _Conversation extends StatefulWidget {
+  const _Conversation({super.key});
+  @override
+  State<_Conversation> createState() => _ConversationState();
+}
+
+class _ConversationState extends State<_Conversation> {
   final question = TextEditingController();
-  String amount = '';
+  final scroll = ScrollController();
+  bool follow = true;
+  ChatMessage? last;
   @override
   void dispose() {
     question.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
-  void ask(String text) {
-    context.read<CoachProvider>().ask(text);
-    question.clear();
+  void bottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients || !follow) return;
+      final end = scroll.position.maxScrollExtent;
+      final duration = AppMotion.duration(context);
+      if (duration == Duration.zero) {
+        scroll.jumpTo(end);
+      } else {
+        scroll.animateTo(end, duration: duration, curve: Curves.easeOut);
+      }
+    });
+  }
+
+  void send([String? suggestion]) {
+    final coach = context.read<CoachProvider>();
+    final text = suggestion ?? question.text;
+    if (text.trim().isEmpty ||
+        coach.sending ||
+        question.value.composing.isValid &&
+            !question.value.composing.isCollapsed) {
+      return;
+    }
+    if (suggestion == null) question.clear();
+    if (coach.messages.isEmpty) follow = true;
+    coach.ask(text);
+  }
+
+  Future<void> reset() async {
+    final coach = context.read<CoachProvider>();
+    final id = coach.conversationId;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        scrollable: true,
+        title: const Text('Nouvelle conversation ?'),
+        content: const Text(
+          'Les messages temporaires et le brouillon seront effacés. Toute réponse en attente sera ignorée. Vos charges et préférences seront conservées.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Effacer les messages'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && ok == true && coach.conversationId == id) {
+      coach.resetConversation();
+    }
   }
 
   Future<void> toggleOnline(bool enable) async {
@@ -144,257 +210,334 @@ class _CoachScreenState extends State<CoachScreen> {
       coach.setOnline(null);
       return;
     }
+    final id = coach.conversationId;
     var code = '';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: const Text('Activer OpenAI ?'),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Chaque question et un résumé du mois (budget, dépenses par catégorie, charges, soldes et projection) seront transmis au serveur puis à OpenAI. Les reçus, libellés et conversations passées restent sur cet appareil. Évitez les données sensibles. Des frais API peuvent s’appliquer.',
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 8,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Code du serveur',
-                  helperText: '8 chiffres affichés sur le PC',
+      builder: (dialog) => ListenableBuilder(
+        listenable: coach,
+        builder: (context, child) {
+          if (coach.conversationId != id) {
+            return AlertDialog(
+              title: const Text('Session terminée'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialog),
+                  child: const Text('Fermer'),
                 ),
-                onChanged: (value) => update(() => code = value),
+              ],
+            );
+          }
+          return child!;
+        },
+        child: StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            title: const Text('Activer OpenAI ?'),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Pour vous répondre, le serveur transmet à OpenAI votre question et le résumé du compte actif (budget, dépenses du mois et du jour, catégories, jours restants, projection et disponible quotidien hors charges fixes). Les charges partagées, le solde net, les reçus et les messages précédents restent sur cet appareil. Évitez les données sensibles. Vous pouvez annuler ou désactiver ce mode à tout moment. Des frais API peuvent s’appliquer.',
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  maxLength: 8,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Code du serveur',
+                    helperMaxLines: 3,
+                    helperText: '8 chiffres affichés sur le PC',
+                  ),
+                  onChanged: (value) => update(() => code = value),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: code.length == 8
+                    ? () => Navigator.pop(dialog, true)
+                    : null,
+                child: const Text('Activer'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: code.length == 8
-                  ? () => Navigator.pop(dialog, true)
-                  : null,
-              child: const Text('Activer'),
-            ),
-          ],
         ),
       ),
     );
-    if (mounted && confirmed == true) coach.setOnline(code);
+    if (mounted && confirmed == true && coach.conversationId == id) {
+      coach.setOnline(code);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final coach = context.watch<CoachProvider>();
-    final a = coach.info;
-    final value = double.tryParse(amount.replaceAll(',', '.'));
-    final theme = Theme.of(context).textTheme;
     final messages = coach.messages;
+    final pending = coach.pendingQuestion;
+    final latest = pending ?? messages.lastOrNull;
+    if (last != latest) {
+      last = latest;
+      if (latest != null && follow) bottom();
+    }
+
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
-      appBar: brandBar(
-        context,
-        'Coach budgétaire',
-        actions: [
-          IconButton(
-            tooltip: 'Charges et préférences',
-            icon: const Icon(Icons.tune),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CoachSettingsScreen()),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: pageInsets(context),
-          children: [
-            if (coach.remote != null)
-              Card(
-                child: SwitchListTile(
-                  title: const Text('Coach en ligne · OpenAI'),
-                  subtitle: Text(
-                    coach.online
-                        ? 'Questions en ligne · Calculs locaux'
-                        : 'Hors ligne · Activer pour cette session',
-                  ),
-                  value: coach.online,
-                  onChanged: toggleOnline,
-                ),
-              ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: keyboard && MediaQuery.sizeOf(context).height < 500
+          ? null
+          : AppBar(
+              titleSpacing: 0,
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
                   children: [
-                    const _Allowance(),
-                    if (a.limit == null)
-                      TextButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const SettingsScreen(),
-                          ),
-                        ),
-                        child: const Text(
-                          'Définir le budget dans les paramètres',
-                        ),
-                      )
-                    else
-                      Text(
-                        'Budget restant après charges : ${formatMad(a.remaining)}',
-                      ),
-                    Text('Jours restants : ${a.daysLeft}'),
-                    Text(
-                      'Charges fixes restantes : ${formatMad(a.fixedRemaining)}',
+                    CircleAvatar(
+                      radius: 17,
+                      backgroundColor: AppColors.ai,
+                      foregroundColor: AppColors.ink,
+                      child: Icon(Icons.auto_awesome, size: 19),
                     ),
-                    Text(
-                      a.projectedEndOfMonth == null
-                          ? 'Aucune dépense ce mois-ci.'
-                          : 'Projection de fin de mois : ${formatMad(a.projectedEndOfMonth!)}',
-                    ),
+                    SizedBox(width: kSpace8),
+                    Text('Coach FinFloussi'),
                   ],
                 ),
               ),
+              actions: [
+                if (latest != null)
+                  IconButton(
+                    tooltip: 'Nouvelle conversation',
+                    onPressed: reset,
+                    icon: const Icon(Icons.edit_square),
+                  ),
+                IconButton(
+                  tooltip: 'Charges et préférences',
+                  icon: const Icon(Icons.tune),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CoachSettingsScreen(),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            Text('Conseils', style: theme.titleLarge),
-            const AiBadge(AiKind.statistical),
-            if (coach.tips.isEmpty) const Text('Aucun conseil pour le moment.'),
-            for (final tip in coach.tips)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tip.text, style: theme.titleMedium),
-                      const SizedBox(height: 6),
-                      Text(
-                        tip.evidence.entries
-                            .map(
-                              (e) =>
-                                  '${e.key} : ${e.value.toStringAsFixed(e.value is int ? 0 : 2).replaceAll('.', ',')}',
-                            )
-                            .join(' · '),
-                      ),
-                      if (tip.estimatedSavingMad > 0 && tip.ruleId != 'R7')
-                        Text(
-                          'Économie estimée : ${formatMad(tip.estimatedSavingMad)}',
-                        ),
-                      Wrap(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final compact = box.maxHeight < 340;
+                final composer = CoachComposer(
+                  controller: question,
+                  onSend: send,
+                  busy: coach.sending,
+                  compact: compact,
+                );
+                if (box.maxHeight < 115) {
+                  return SingleChildScrollView(child: composer);
+                }
+                return Column(
+                  children: [
+                    Expanded(
+                      child: Stack(
                         children: [
-                          for (final later in [false, true])
-                            TextButton(
-                              onPressed: () => coach.settings.hide(
-                                tip,
-                                coach.context.now,
-                                snooze: later,
-                              ),
-                              child: Text(
-                                later ? 'Plus tard (3 jours)' : 'Ignorer',
+                          NotificationListener<UserScrollNotification>(
+                            onNotification: (n) {
+                              if (n.depth == 0) {
+                                final near = n.metrics.extentAfter < 64;
+                                if (near != follow) {
+                                  setState(() => follow = near);
+                                }
+                              }
+                              return false;
+                            },
+                            child: SingleChildScrollView(
+                              controller: scroll,
+                              padding: const EdgeInsets.all(kSpace16),
+                              child: timeline(coach, messages, pending, latest),
+                            ),
+                          ),
+                          if (!follow && latest != null)
+                            Positioned(
+                              bottom: 8,
+                              right: 8,
+                              child: IconButton.filled(
+                                tooltip: 'Derniers messages',
+                                onPressed: () {
+                                  setState(() => follow = true);
+                                  bottom();
+                                },
+                                icon: const Icon(Icons.arrow_downward),
                               ),
                             ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            Text('Puis-je me permettre… ?', style: theme.titleLarge),
-            const SizedBox(height: 12),
-            TextField(
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Montant de l’achat',
-                suffixText: 'MAD',
-              ),
-              onChanged: (s) => setState(() => amount = s),
+                    ),
+                    composer,
+                  ],
+                );
+              },
             ),
-            if (amount.isNotEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    value != null && value.isFinite && value > 0
-                        ? purchaseText(a, value)
-                        : 'Saisissez un montant positif.',
-                  ),
-                ),
-              ),
-            const Divider(height: 32),
-            Text(
-              coach.online ? 'Questions · OpenAI' : 'Questions · hors ligne',
-              style: theme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final q in CoachIntentMatcher.examples)
-                  ActionChip(
-                    label: Text(q),
-                    onPressed: coach.sending ? null : () => ask(q),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: question,
-              enabled: !coach.sending,
-              maxLength: 300,
-              onSubmitted: ask,
-              decoration: InputDecoration(
-                labelText: 'Votre question',
-                suffixIcon: IconButton(
-                  tooltip: 'Envoyer',
-                  icon: const Icon(Icons.send),
-                  onPressed: coach.sending ? null : () => ask(question.text),
-                ),
-              ),
-            ),
-            if (coach.sending)
-              const LinearProgressIndicator(
-                semanticsLabel: 'OpenAI prépare une réponse',
-              ),
-            if (coach.networkNotice != null)
-              Text(
-                coach.networkNotice!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            for (int i = messages.length - 2; i >= 0; i -= 2)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(messages[i].text, style: theme.titleMedium),
-                      const SizedBox(height: 8),
-                      Text(messages[i + 1].text),
-                      const SizedBox(height: 8),
-                      AiBadge(
-                        messages[i + 1].source == Source.online
-                            ? AiKind.cloud
-                            : AiKind.statistical,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget timeline(
+    CoachProvider coach,
+    List<ChatMessage> messages,
+    ChatMessage? pending,
+    ChatMessage? latest,
+  ) {
+    final theme = Theme.of(context);
+    final mode = coach.online ? 'En ligne autorisé' : 'Hors ligne';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          animationDuration: AppMotion.duration(context),
+          borderRadius: AppRadii.field,
+          color: coach.online
+              ? AppColors.ai.withValues(alpha: .18)
+              : theme.colorScheme.surface,
+          child: coach.remote == null
+              ? const ListTile(
+                  leading: Icon(Icons.shield_outlined),
+                  title: Text('Hors ligne · Sur cet appareil'),
+                )
+              : SwitchListTile(
+                  title: const Text('Coach en ligne · OpenAI'),
+                  subtitle: Text(mode),
+                  value: coach.online,
+                  onChanged: toggleOnline,
+                ),
+        ),
+        const SizedBox(height: kSpace12),
+        if (latest == null) ...[
+          Container(
+            decoration: const BoxDecoration(
+              color: AppColors.ai,
+              borderRadius: AppRadii.card,
+            ),
+            padding: const EdgeInsets.all(kSpace20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.ink,
+                  size: 32,
+                ),
+                const SizedBox(height: kSpace12),
+                Text(
+                  'Bonjour !',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: AppColors.ink,
+                  ),
+                ),
+                Text(
+                  coach.context.current.isEmpty
+                      ? 'Aucune dépense ce mois-ci. Simulez un achat ou vérifiez votre budget.'
+                      : 'Explorez vos dépenses, testez un achat ou estimez votre fin de mois.',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: AppColors.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: kSpace12),
+        ],
+        const _Insights(),
+        const SizedBox(height: kSpace20),
+        Text('Questions suggérées', style: theme.textTheme.titleMedium),
+        const SizedBox(height: kSpace8),
+        LayoutBuilder(
+          builder: (context, c) => Wrap(
+            spacing: kSpace8,
+            runSpacing: kSpace8,
+            children: [
+              for (final (i, q) in CoachIntentMatcher.examples.indexed)
+                SizedBox(
+                  width: c.maxWidth >= 520
+                      ? (c.maxWidth - kSpace8) / 2
+                      : c.maxWidth,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: theme.colorScheme.surface,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.field,
+                      ),
+                      padding: const EdgeInsets.all(kSpace12),
+                    ),
+                    onPressed: coach.sending ? null : () => send(q),
+                    child: Row(
+                      children: [
+                        Icon(
+                          const [
+                            Icons.today,
+                            Icons.shopping_bag_outlined,
+                            Icons.donut_large,
+                            Icons.wallet_outlined,
+                            Icons.lightbulb_outline,
+                            Icons.trending_up,
+                          ][i],
+                        ),
+                        const SizedBox(width: kSpace12),
+                        Expanded(child: Text(q)),
+                        const Icon(Icons.north_east, size: 16),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: kSpace16),
+        Text(
+          coach.online
+              ? 'Chaque envoi partage la question et le résumé du mois avec OpenAI via le serveur.'
+              : 'Vos questions restent sur cet appareil.',
+          style: theme.textTheme.bodySmall,
+        ),
+        Text(
+          'Conversation temporaire · 20 derniers messages',
+          style: theme.textTheme.bodySmall,
+        ),
+        for (final m in [...messages, ?pending])
+          CoachBubble(m, key: ObjectKey(m), latest: m == latest),
+        if (coach.sending)
+          Semantics(
+            liveRegion: true,
+            child: Column(
+              children: [
+                const SizedBox(height: kSpace12),
+                if (!MediaQuery.disableAnimationsOf(context))
+                  const LinearProgressIndicator(),
+                const Text('En attente de la réponse d’OpenAI…'),
+              ],
+            ),
+          ),
+        if (coach.networkNotice != null)
+          Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.only(top: kSpace12),
+              child: Text(
+                coach.networkNotice!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

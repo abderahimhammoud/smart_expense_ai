@@ -1,3 +1,5 @@
+import '../widgets/settings_action.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -266,17 +268,12 @@ class _WalletCaptureScreenState extends State<WalletCaptureScreen> {
           const Text(
             'Si les notifications arrivent en retard, vérifiez l’optimisation de la batterie pour FinFloussi.',
           ),
-          TextButton(
-            onPressed: () async {
-              if (await confirm(
-                'Supprimer les données capturées ?',
-                'La file, l’apprentissage et l’historique seront effacés. Les dépenses déjà créées seront conservées.',
-                'Supprimer',
-              )) {
-                await p.clearAll();
-              }
-            },
-            child: const Text('Supprimer les données capturées'),
+          ConfirmAction(
+            label: 'Supprimer les données capturées',
+            question: 'Supprimer les données capturées ?',
+            detail: 'La file, l’apprentissage et l’historique seront effacés. Les dépenses déjà créées seront conservées.',
+            action: 'Supprimer',
+            onConfirm: p.clearAll,
           ),
         ],
       ),

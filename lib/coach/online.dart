@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/app_category.dart';
 import 'advice.dart';
+import 'allowance.dart';
 
 class OnlineCoach {
   OnlineCoach(this.endpoint, {http.Client? client})
@@ -34,7 +35,13 @@ class OnlineCoach {
     String question,
     AdviceContext context,
   ) async {
-    final a = context.info;
+    // Les charges et paiements sont communs à l’appareil. Recalculer
+    // les agrégats exportables uniquement avec les données du compte.
+    final a = AllowanceCalculator.calculate(
+      now: context.now,
+      expenses: context.current,
+      limit: context.info.limit,
+    );
     final request = http.Request('POST', endpoint)
       ..followRedirects = false
       ..headers.addAll({
@@ -48,8 +55,10 @@ class OnlineCoach {
             'monthLimit': a.limit,
             'spent': a.spentBeforeToday + a.spentToday,
             'spentToday': a.spentToday,
-            'fixedRemaining': a.fixedRemaining,
-            'remaining': a.limit == null ? null : a.remaining,
+            // Le serveur attend un solde net de charges. Ces deux valeurs
+            // sont inconnues pour ce compte, même si la liste locale est vide.
+            'fixedRemaining': null,
+            'remaining': null,
             'leftToday': a.limit == null ? null : a.leftToday,
             'daysLeft': a.daysLeft,
             'projection': a.projectedEndOfMonth,
@@ -66,7 +75,8 @@ class OnlineCoach {
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 30));
     if (result.statusCode == 401) throw const InvalidCoachCode();
-    if (result.statusCode != 200) throw const FormatException();
+    if (result.statusCode == 429) throw const CoachRateLimit();
+    if (result.statusCode != 200) throw const CoachUnavailable();
     final data = jsonDecode(utf8.decode(result.bodyBytes));
     if (data case {'answer': final String value}
         when value.trim().isNotEmpty && value.length <= 4000) {
@@ -80,4 +90,12 @@ class OnlineCoach {
 
 class InvalidCoachCode implements Exception {
   const InvalidCoachCode();
+}
+
+class CoachRateLimit implements Exception {
+  const CoachRateLimit();
+}
+
+class CoachUnavailable implements Exception {
+  const CoachUnavailable();
 }
