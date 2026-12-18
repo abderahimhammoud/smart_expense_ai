@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:smart_expense_ai/photo_expense/android_scan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +16,13 @@ import 'package:smart_expense_ai/screens/expenses_form_screen.dart';
 import 'fixtures/photo_expense_fixtures.dart';
 import 'photo_provider_test.dart' show Memory, FakeFiles;
 
+class PreviewFiles extends FakeFiles implements ReceiptReader {
+  @override
+  Future<Uint8List> read(String path) async => base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  );
+}
+
 void main() {
   late ExpenseProvider expenses;
   Future<void> start(
@@ -20,7 +31,7 @@ void main() {
     bool fromForm = false,
   }) async {
     expenses = ExpenseProvider();
-    final files = FakeFiles();
+    final files = PreviewFiles();
     final p = PhotoExpenseProvider(
       enabled: true,
       expenses: expenses,
@@ -52,6 +63,17 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Prendre une photo'));
     await t.pumpAndSettle();
+    expect(expenses.all, isEmpty);
+    await t.tap(find.text('Analyser le ticket'));
+    await t.pumpAndSettle();
+    expect(expenses.all, isEmpty);
+    final action = find.text(
+      auto ? 'Confirmer l’ajout' : 'Vérifier la dépense',
+    );
+    await t.ensureVisible(action);
+    await t.tap(action);
+    await t.pumpAndSettle();
+    if (auto) expect(expenses.all, hasLength(1));
   }
 
   testWidgets('no feature provider leaves form unchanged', (t) async {

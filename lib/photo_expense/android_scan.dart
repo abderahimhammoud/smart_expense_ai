@@ -46,6 +46,22 @@ class MlKitTextRecognizerService implements TextRecognizerService {
   return (info.width, info.height);
 }
 
+abstract interface class ReceiptReader {
+  Future<Uint8List> read(String path);
+}
+
+Future<Uint8List> readReceipt(ImageSourceService picker, String path) async {
+  if (picker is ReceiptReader) return (picker as ReceiptReader).read(path);
+  final file = File(path);
+  if (await file.length() > 24 * 1024 * 1024) throw ScanFailure.failed;
+  final bytes = await file.readAsBytes();
+  final info = img.findDecoderForData(bytes)?.startDecode(bytes);
+  if (info == null || info.width * info.height > 24000000) {
+    throw ScanFailure.failed;
+  }
+  return bytes;
+}
+
 class AndroidPicker implements ImageSourceService {
   final picker = ImagePicker();
   @override
@@ -89,11 +105,21 @@ void _compress((String, String) paths) {
   File(paths.$2).writeAsBytesSync(img.encodeJpg(image, quality: 80));
 }
 
-class LocalPhotos implements PhotoFiles {
+class LocalPhotos implements PhotoFiles, ScopedPhotos {
   LocalPhotos({this.documents = getApplicationDocumentsDirectory});
   final Future<Directory> Function() documents;
+  @override
+  LocalPhotos forAccount(String scope) => LocalPhotos(
+    documents: () async => Directory('${(await _directory()).path}/$scope'),
+  );
   Future<Directory> _directory() async =>
       Directory('${(await documents()).path}/photo_expense');
+  Future<Uint8List?> thumbnail(String id) async {
+    if (!RegExp(r'^scan-[0-9]+$').hasMatch(id)) return null;
+    final f = File('${(await _directory()).path}/$id.jpg');
+    return await f.exists() ? await f.readAsBytes() : null;
+  }
+
   @override
   Future<void> keep(String path, String id) async {
     final dir = await (await _directory()).create(recursive: true);

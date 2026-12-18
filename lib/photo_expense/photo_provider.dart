@@ -54,6 +54,10 @@ class ScanMeta {
   );
 }
 
+abstract interface class ScopedPhotos {
+  PhotoFiles forAccount(String scope);
+}
+
 abstract interface class PhotoFiles {
   Future<void> keep(String path, String id);
   Future<void> prune(Set<String> ids);
@@ -135,7 +139,10 @@ class PhotoExpenseProvider extends ChangeNotifier {
     required this.files,
     this.wallet,
     this.clock = DateTime.now,
-  });
+  }) {
+    _account = expenses.userId;
+    expenses.addListener(_changed);
+  }
   final bool enabled;
   final ExpenseProvider expenses;
   final RulesProvider rules;
@@ -155,9 +162,35 @@ class PhotoExpenseProvider extends ChangeNotifier {
   ScanSource? pending;
   Future<void> _writes = Future.value();
 
-  Future<void> initialize() async {
+  String? _account;
+  Object _session = Object();
+  ScanSource? _restored;
+  bool _ready = false;
+  Object? _operation;
+  bool _disposed = false;
+  Future<void>? _initializing;
+  final _quick = Expando<bool>();
+  final _owners = Expando<Object>();
+  String get _scope => base64Url.encode(utf8.encode(_account!));
+  String get _key => _account == null ? storageKey : '$storageKey.$_scope';
+  PhotoFiles get _photos {
+    final store = files;
+    if (_account != null && store is ScopedPhotos) {
+      return (store as ScopedPhotos).forAccount(_scope);
+    }
+    return store;
+  }
+
+  bool _valid(Object id) =>
+      !_disposed && identical(id, _session) && _account == expenses.userId;
+
+  Future<void> initialize() => _initializing ??= _load(_session);
+  Future<void> _load(Object id) async {
     if (!enabled) return;
-    final raw = await storage.loadString(storageKey);
+    await _writes.catchError((Object _) {});
+    if (!_valid(id)) return;
+    final raw = await storage.loadString(_key);
+    if (!_valid(id)) return;
     if (raw != null) {
       try {
         final data = jsonDecode(raw);
@@ -179,18 +212,29 @@ class PhotoExpenseProvider extends ChangeNotifier {
       }
     }
     storage.onClearScans = clear;
-    expenses.addListener(_changed);
+    if (_account != null && pending != null) {
+      final owner = await storage.loadString(_pendingOwner);
+      if (!_valid(id)) return;
+      if (owner != _key) pending = null;
+    }
     await _prune(force: true);
+    if (!_valid(id)) return;
+    _restored = pending;
+    _ready = true;
+    notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     if (storage.onClearScans == clear) storage.onClearScans = null;
     expenses.removeListener(_changed);
     super.dispose();
   }
 
   Future<void> _persist() {
+    if (_disposed) return Future.value();
+    final key = _key;
     final data = jsonEncode({
       'auto': autoSave,
       'keep': keepPhoto,
@@ -200,7 +244,7 @@ class PhotoExpenseProvider extends ChangeNotifier {
     });
     return _writes = _writes
         .catchError((Object _) {})
-        .then((_) => storage.saveString(storageKey, data));
+        .then((_) => storage.saveString(key, data));
   }
 
   Future<void> configure({
@@ -219,7 +263,28 @@ class PhotoExpenseProvider extends ChangeNotifier {
     await _persist();
   }
 
-  void _changed() => unawaited(_prune());
+  static const _pendingOwner = 'photo_pending_owner';
+  void _changed() {
+    if (_account != expenses.userId) {
+      _account = expenses.userId;
+      _session = Object();
+      _initializing = null;
+      _ready = false;
+      _restored = null;
+      _history.clear();
+      _rates.addAll({'EUR': 11, 'USD': 10});
+      autoSave = true;
+      keepPhoto = false;
+      pending = null;
+      error = null;
+      busy = false;
+      _operation = null;
+      notifyListeners();
+      return;
+    }
+    if (_initializing != null) unawaited(_prune());
+  }
+
   Future<void> _prune({bool force = false}) async {
     final ids = expenses.all.map((e) => e.id).toSet();
     final before = _history.length;
@@ -233,12 +298,19 @@ class PhotoExpenseProvider extends ChangeNotifier {
     }
     if (force || before != _history.length) {
       notifyListeners();
+      final store = _photos;
+      final ids = _history.keys.toSet();
       await _persist();
-      await files.prune(_history.keys.toSet());
+      await store.prune(ids);
     }
   }
 
   Future<void> clear() async {
+    _restored = null;
+    _session = Object();
+    _operation = null;
+    busy = false;
+    error = null;
     _history.clear();
     pending = null;
     await _prune(force: true);
@@ -255,36 +327,56 @@ class PhotoExpenseProvider extends ChangeNotifier {
   Future<ScanResult?> scan(
     ScanSource source, {
     Future<String?> Function()? obtain,
+  }) => _scan(source, obtain: obtain);
+
+  Future<ScanResult?> _scan(
+    ScanSource source, {
+    Future<String?> Function()? obtain,
+    Future<bool> Function(String)? preview,
   }) async {
-    if (!enabled || busy) return null;
+    if (!enabled || busy || _disposed || !_ready) return null;
+    final session = _session;
+    final operation = _operation = Object();
+    bool active() => _valid(session) && _operation == operation;
     busy = true;
     error = null;
     notifyListeners();
     String? path;
     var reviewing = false;
     try {
+      if (_account != null) {
+        final key = _key;
+        _writes = _writes
+            .catchError((Object _) {})
+            .then((_) => storage.saveString(_pendingOwner, key));
+        await _writes;
+        if (!active()) return null;
+      }
       pending = source;
       await _persist();
+      if (!active()) return null;
       path =
           await (obtain ??
               (source == ScanSource.camera
                   ? picker.pickFromCamera
                   : picker.pickFromGallery))();
-      if (path == null) return null;
+      if (!active() || path == null) return null;
+      pending = null;
+      await _persist();
+      if (!active()) return null;
+      if (preview != null && !await preview(path)) return null;
+      if (!active()) return null;
       final input = await ocr.recognize(path);
+      if (!active()) return null;
       if (input.rows.isEmpty) throw ScanFailure.empty;
       final now = clock();
       final r = ReceiptExtractor().extract(input, now);
-      final amount = double.parse(
-        ((r.amount ?? 0) * (rates[r.currency] ?? 1)).toStringAsFixed(2),
-      );
+      final rate = r.currency == 'MAD' ? 1.0 : rates[r.currency];
+      final amount = rate == null || r.ambiguous
+          ? 0.0
+          : double.parse(((r.amount ?? 0) * rate).toStringAsFixed(2));
       final name = r.merchant ?? r.description ?? '';
-      final items = r.items.toList()
-        ..sort((a, b) => b.length.compareTo(a.length));
-      final category = classify(
-        [name, ...items.take(3)].join(' '),
-        rules.rules,
-      ).category;
+      final category = classify(r.classificationText, rules.rules).category;
       final e = Expense(
         id: 'scan-${DateTime.now().microsecondsSinceEpoch}',
         description: name,
@@ -314,7 +406,7 @@ class PhotoExpenseProvider extends ChangeNotifier {
       );
       final meta = ScanMeta(
         e.id,
-        save ? ScanStatus.autoSaved : ScanStatus.needsReview,
+        save && preview == null ? ScanStatus.autoSaved : ScanStatus.needsReview,
         r.confidence,
         r.documentType,
         source,
@@ -329,24 +421,33 @@ class PhotoExpenseProvider extends ChangeNotifier {
         duplicate,
         path,
       );
-      if (save) {
+      _owners[result] = session;
+      if (save) _quick[result] = true;
+      if (save && preview == null) {
         await _add(result, e);
       } else {
         reviewing = true;
       }
       return result;
     } on ScanFailure catch (f) {
-      error = f;
+      if (active()) error = f;
     } catch (_) {
-      error = ScanFailure.failed;
+      if (active()) error = ScanFailure.failed;
     } finally {
-      pending = null;
       try {
-        await _persist();
-        if (!reviewing && path != null) await files.release(path);
+        if (active()) {
+          pending = null;
+          await _persist();
+        }
       } finally {
-        busy = false;
-        notifyListeners();
+        try {
+          if (!reviewing && path != null) await files.release(path);
+        } finally {
+          if (active()) {
+            busy = false;
+            notifyListeners();
+          }
+        }
       }
     }
     return null;
@@ -354,7 +455,10 @@ class PhotoExpenseProvider extends ChangeNotifier {
 
   Future<void> finish(ScanResult r, Expense? edited) async {
     try {
-      if (edited != null && r.meta.status == ScanStatus.needsReview) {
+      if (edited != null &&
+          edited.id == r.expense.id &&
+          _owners[r] == _session &&
+          r.meta.status == ScanStatus.needsReview) {
         r.meta.status = ScanStatus.confirmed;
         await _add(r, edited);
       }
@@ -364,10 +468,43 @@ class PhotoExpenseProvider extends ChangeNotifier {
   }
 
   Future<void> _add(ScanResult r, Expense e) async {
-    if (keepPhoto) await files.keep(r.path, e.id);
+    final session = _session;
+    final store = _photos;
+    if (keepPhoto) await store.keep(r.path, e.id);
+    if (!_valid(session)) return;
+    // Garder l’empreinte du document même après une correction dans UI-05.
     _history[e.id] = r.meta;
     expenses.add(e);
     await _persist();
+    if (_valid(session)) notifyListeners();
+  }
+
+  void _discardAnalysis() {
+    _operation = null;
+    busy = false;
+    pending = null;
+    error = null;
+    unawaited(_persist());
     notifyListeners();
   }
+}
+
+extension ReceiptFlow on PhotoExpenseProvider {
+  PhotoFiles get accountPhotos => _photos;
+  bool get scannerReady => _ready;
+  ScanSource? get recoverySource => _restored;
+  void consumeRecovery() {
+    _restored = null;
+  }
+
+  Object get scanSession => _session;
+  bool quickSave(ScanResult r) => _quick[r] == true;
+  bool owns(ScanResult result) =>
+      _valid(_session) && _owners[result] == _session;
+  Future<ScanResult?> review(
+    ScanSource source,
+    Future<bool> Function(String) preview, {
+    Future<String?> Function()? obtain,
+  }) => _scan(source, preview: preview, obtain: obtain);
+  void discardAnalysis() => _discardAnalysis();
 }
