@@ -193,9 +193,9 @@ void main() {
     );
     tester.view.viewInsets = const FakeViewPadding(bottom: 144);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Ajouter la dépense'));
+    await tester.ensureVisible(find.text('Enregistrer la dépense'));
     await tester.pumpAndSettle();
-    expect(find.text('Ajouter la dépense').hitTestable(), findsOneWidget);
+    expect(find.text('Enregistrer la dépense').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

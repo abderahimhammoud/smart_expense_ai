@@ -21,9 +21,8 @@ void main() {
             body: Column(
               children: [
                 Consumer<ExpenseProvider>(
-                  builder: (context, p, _) => Text(
-                    'Total : ${formatMad(StatsService.total(p.all))}',
-                  ),
+                  builder: (context, p, _) =>
+                      Text('Total : ${formatMad(StatsService.total(p.all))}'),
                 ),
                 Builder(
                   builder: (context) => TextButton(
@@ -61,59 +60,82 @@ void main() {
     return provider;
   }
 
-  testWidgets('Ajout : la dépense apparaît, les totaux changent, pas de doublon', (
-    tester,
-  ) async {
-    final provider = await pumpHost(tester);
+  testWidgets(
+    'Ajout : la dépense apparaît, les totaux changent, pas de doublon',
+    (tester) async {
+      final provider = await pumpHost(tester);
 
-    await tester.tap(find.text('Ouvrir ajout'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Ouvrir ajout'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Courses');
-    await tester.enterText(find.byType(TextFormField).at(1), '25,50');
+      await tester.enterText(
+        find.byKey(const ValueKey('expense-description')),
+        'Courses',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('expense-amount')),
+        '25,50',
+      );
 
-    // Deux clics rapides ne doivent créer qu'une seule dépense.
-    await tester.tap(find.text('Ajouter la dépense'));
-    await tester.tap(find.text('Ajouter la dépense'), warnIfMissed: false);
-    await tester.pumpAndSettle();
+      // Deux clics rapides ne doivent créer qu'une seule dépense.
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Enregistrer la dépense'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enregistrer la dépense'));
+      await tester.tap(
+        find.text('Enregistrer la dépense'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
 
-    expect(provider.all.length, 1);
-    expect(provider.all.first.description, 'Courses');
-    expect(provider.all.first.amountMad, 25.5);
-    expect(find.text('Total : 25,50 MAD'), findsOneWidget);
-    expect(find.text('Dépense enregistrée'), findsOneWidget);
-    expect(find.byType(ExpensesFormScreen), findsNothing);
-  });
+      expect(provider.all.length, 1);
+      expect(provider.all.first.description, 'Courses');
+      expect(provider.all.first.amountMad, 25.5);
+      expect(find.text('Total : 25,50 MAD'), findsOneWidget);
+      expect(find.text('Dépense enregistrée'), findsOneWidget);
+      expect(find.byType(ExpensesFormScreen), findsNothing);
+    },
+  );
 
-  testWidgets('Modification : la dépense est mise à jour et les totaux changent', (
-    tester,
-  ) async {
-    final existing = Expense(
-      id: '1',
-      description: 'Taxi',
-      amountMad: 40,
-      date: DateTime(2026, 12, 10),
-      category: 'Transport',
-    );
-    final provider = await pumpHost(tester, initial: [existing]);
+  testWidgets(
+    'Modification : la dépense est mise à jour et les totaux changent',
+    (tester) async {
+      final existing = Expense(
+        id: '1',
+        description: 'Taxi',
+        amountMad: 40,
+        date: DateTime(2026, 12, 10),
+        category: 'Transport',
+      );
+      final provider = await pumpHost(tester, initial: [existing]);
 
-    expect(find.text('Total : 40,00 MAD'), findsOneWidget);
+      expect(find.text('Total : 40,00 MAD'), findsOneWidget);
 
-    await tester.tap(find.text('Ouvrir modification'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Ouvrir modification'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Taxi modifié');
-    await tester.enterText(find.byType(TextFormField).at(1), '50');
-    await tester.ensureVisible(find.text('Enregistrer les modifications'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Enregistrer les modifications'));
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('expense-description')),
+        'Taxi modifié',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('expense-amount')),
+        '50',
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Enregistrer les modifications'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enregistrer les modifications'));
+      await tester.pumpAndSettle();
 
-    expect(provider.all.length, 1);
-    expect(provider.all.first.id, '1');
-    expect(provider.all.first.description, 'Taxi modifié');
-    expect(provider.all.first.amountMad, 50);
-    expect(find.text('Total : 50,00 MAD'), findsOneWidget);
-    expect(find.text('Dépense enregistrée'), findsOneWidget);
-  });
+      expect(provider.all.length, 1);
+      expect(provider.all.first.id, '1');
+      expect(provider.all.first.description, 'Taxi modifié');
+      expect(provider.all.first.amountMad, 50);
+      expect(find.text('Total : 50,00 MAD'), findsOneWidget);
+      expect(find.text('Dépense enregistrée'), findsOneWidget);
+    },
+  );
 }

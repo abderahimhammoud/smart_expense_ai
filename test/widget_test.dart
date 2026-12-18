@@ -15,25 +15,27 @@ void main() {
         await tester.pumpWidget(
           ChangeNotifierProvider<ExpenseProvider>.value(
             value: provider,
-            child: const MaterialApp(
-              home: ExpensesFormScreen(),
-            ),
+            child: const MaterialApp(home: ExpensesFormScreen()),
           ),
         );
 
         // Remplir la description.
         await tester.enterText(
-          find.byType(TextFormField).at(0),
+          find.byKey(const ValueKey('expense-description')),
           'Courses alimentaires',
         );
 
         // Saisir un montant égal à zéro.
         await tester.enterText(
-          find.byType(TextFormField).at(1),
+          find.byKey(const ValueKey('expense-amount')),
           '0',
         );
 
         // Appuyer sur le bouton d'enregistrement.
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byType(ElevatedButton));
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(ElevatedButton));
         await tester.pumpAndSettle();
 

@@ -16,7 +16,8 @@ import '../providers/expense_provider.dart';
 import '../providers/rules_provider.dart';
 import '../services/classifier_service.dart';
 import '../theme/app_theme.dart';
-import '../theme/category_style.dart';
+import '../widgets/category_picker_grid.dart';
+import '../widgets/expense_amount_input.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
 import '../widgets/ai_suggestion_banner.dart';
@@ -39,6 +40,7 @@ class ExpensesFormScreen extends StatefulWidget {
 }
 
 class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
+  final _gridKey = GlobalKey();
   final _formKey = GlobalKey<FormState>();
 
   // Contrôlent le texte saisi dans les champs du formulaire.
@@ -54,6 +56,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
 
   // Empêche un second enregistrement pendant que le premier s'exécute.
   bool _saving = false;
+  bool _submitted = false;
 
   // Suggestion IA et délai de 300 ms sur la description.
   Timer? _descriptionDebounce;
@@ -116,15 +119,12 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     _descriptionDebounce?.cancel();
     final text = value.trim();
 
-    if (text.isEmpty) {
-      setState(() {
-        _result = null;
-        _rememberRule = false;
-        _ruleKeyword = '';
-        _categoryManual = _isEditing;
-      });
-      return;
-    }
+    setState(() {
+      _result = null;
+      _rememberRule = false;
+      _ruleKeyword = '';
+    });
+    if (text.isEmpty) return;
 
     _descriptionDebounce = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
@@ -158,6 +158,10 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   }
 
   void _markCategoryManual() {
+    Scrollable.ensureVisible(
+      _gridKey.currentContext!,
+      duration: AppMotion.duration(context),
+    );
     if (!_categoryManual) {
       setState(() => _categoryManual = true);
     }
@@ -178,10 +182,13 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       context: context,
       initialDate: _selectedDate.isAfter(lastDate) ? lastDate : _selectedDate,
       firstDate: DateTime(2020),
+      helpText: 'Choisir la date',
+      cancelText: 'Annuler',
+      confirmText: 'Valider',
       lastDate: lastDate,
     );
 
-    if (pickedDate != null) {
+    if (mounted && pickedDate != null) {
       setState(() {
         _selectedDate = pickedDate;
       });
@@ -194,7 +201,17 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     if (_saving) return;
 
     // N'enregistre rien tant que les champs du formulaire ne sont pas valides.
-    if (!_formKey.currentState!.validate()) return;
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      setState(() => _submitted = true);
+      Scrollable.ensureVisible(
+        invalid.first.context,
+        duration: AppMotion.duration(context),
+        alignment: .15,
+      );
+      return;
+    }
+    _descriptionDebounce?.cancel();
 
     setState(() => _saving = true);
 
@@ -207,42 +224,72 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     final provider = context.read<ExpenseProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
-    // Mémorise la correction manuelle si l'option est cochée.
-    if (_showRememberRule && _rememberRule && _ruleKeyword.trim().isNotEmpty) {
-      _rulesProvider(context)?.addUserRule(
-        CategoryRule(
-          keyword: _ruleKeyword.trim(),
-          category: _selectedCategory,
-          isUser: true,
-        ),
+    if (_isEditing &&
+        !widget.returnDraft &&
+        !provider.all.any((item) => item.id == widget.expense!.id)) {
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Cette dépense n’existe plus.')),
       );
-    }
-
-    final expense = Expense(
-      // Garde l'identifiant en modification, sinon en crée un nouveau.
-      id:
-          widget.expense?.id ??
-          DateTime.now().microsecondsSinceEpoch.toString(),
-      description: _descriptionController.text.trim(),
-      amountMad: amount,
-      date: _selectedDate,
-      category: _selectedCategory,
-    );
-
-    if (widget.returnDraft) {
-      Navigator.pop(context, expense);
       return;
     }
-    // Met à jour la dépense existante ou ajoute une nouvelle dépense.
-    if (_isEditing) {
-      provider.update(expense);
-    } else {
-      provider.add(expense);
-    }
+    try {
+      // Mémorise la correction manuelle si l'option est cochée.
+      if (_showRememberRule &&
+          _rememberRule &&
+          _ruleKeyword.trim().isNotEmpty) {
+        _rulesProvider(context)?.addUserRule(
+          CategoryRule(
+            keyword: _ruleKeyword.trim(),
+            category: _selectedCategory,
+            isUser: true,
+          ),
+        );
+      }
 
+      final expense = Expense(
+        // Garde l'identifiant en modification, sinon en crée un nouveau.
+        id:
+            widget.expense?.id ??
+            DateTime.now().microsecondsSinceEpoch.toString(),
+        description: _descriptionController.text.trim(),
+        amountMad: amount,
+        date: _selectedDate,
+        category: _selectedCategory,
+      );
+
+      if (widget.returnDraft) {
+        Navigator.pop(context, expense);
+        return;
+      }
+      // Met à jour la dépense existante ou ajoute une nouvelle dépense.
+      if (_isEditing) {
+        provider.update(expense);
+      } else {
+        provider.add(expense);
+      }
+
+      if (!provider.all.contains(expense)) {
+        throw StateError('Dépense introuvable');
+      }
+    } catch (e) {
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Enregistrement impossible. Vérifiez la dépense et réessayez.',
+          ),
+        ),
+      );
+      return;
+    }
     Navigator.pop(context);
     messenger.showSnackBar(
       const SnackBar(content: Text('Dépense enregistrée')),
+      snackBarAnimationStyle: AnimationStyle(
+        duration: AppMotion.duration(context),
+        reverseDuration: AppMotion.duration(context),
+      ),
     );
   }
 
@@ -251,185 +298,143 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     final photos = context.watch<PhotoExpenseProvider?>();
     final scan = widget.scan;
     final id = widget.expense?.id;
+
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: brandBar(
         context,
         scan != null
             ? 'Vérifier la dépense'
             : _isEditing
-            ? 'Modifier une dépense'
-            : 'Ajouter une dépense',
-        actions: photos != null && !widget.returnDraft
-            ? [const ScanButton()]
-            : null,
+            ? 'Modifier la dépense'
+            : 'Nouvelle dépense',
       ),
-      body: SingleChildScrollView(
-        padding: pageInsets(context, bottom: 40),
-        child: Reveal(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (scan != null) ScanDetails(scan),
-                    if (id != null &&
-                        photos?.meta(id)?.status == ScanStatus.autoSaved)
-                      TextButton.icon(
-                        onPressed: () => photos!.confirm(id),
-                        icon: const Icon(Icons.verified_outlined),
-                        label: const Text('Marquer comme vérifié'),
-                      ),
-                    TextFormField(
-                      controller: _descriptionController,
-                      onChanged: _onDescriptionChanged,
-                      decoration: const InputDecoration(
-                        labelText: 'Description',
-                        hintText: 'Exemple : Courses alimentaires',
-                        prefixIcon: Icon(Icons.edit_note_rounded),
-                      ),
-                      validator: Validators.validateDescription,
-                    ),
-                    if (_result != null) ...[
-                      const SizedBox(height: kSpace8),
-                      AiSuggestionBanner(
-                        result: _result!,
-                        onAccept: _acceptSuggestion,
-                        onChange: _markCategoryManual,
-                      ),
-                    ],
-                    const SizedBox(height: kSpace16),
-                    TextFormField(
-                      controller: _amountController,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Montant (MAD)',
-                        hintText: 'Exemple : 25.50',
-                        prefixIcon: Icon(Icons.payments_outlined),
-                      ),
-                      validator: Validators.validateAmount,
-                    ),
-                    const SizedBox(height: kSpace16),
-                    const Divider(height: 16),
-                    const SizedBox(height: 12),
-                    // Inclut la date dans la validation du formulaire avant l'enregistrement.
-                    FormField<DateTime>(
-                      initialValue: _selectedDate,
-                      validator: Validators.validateDate,
-                      builder: (field) => InkWell(
-                        onTap: () => _selectDate(field),
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: 'Date',
-                            prefixIcon: const Icon(Icons.calendar_today),
-                            errorText: field.errorText,
-                          ),
-                          child: Text(formatDate(_selectedDate)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: kSpace16),
-                    if (scan != null)
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final category in AppCategory.names)
-                            ChoiceChip(
-                              label: Text(category),
-                              selected: _selectedCategory == category,
-                              onSelected: (_) => setState(() {
-                                _selectedCategory = category;
-                                _categoryManual = true;
-                                _rememberRule = false;
-                              }),
-                            ),
-                        ],
-                      )
-                    else
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: _selectedCategory,
-                        decoration: const InputDecoration(
-                          labelText: 'Catégorie',
-                          prefixIcon: Icon(Icons.category),
-                        ),
-                        // Chaque catégorie reprend son icône et sa couleur du thème.
-                        items: AppCategory.names.map((category) {
-                          final color = categoryColor(category);
-
-                          return DropdownMenuItem<String>(
-                            value: category,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(categoryIcon(category), color: color),
-                                const SizedBox(width: kSpace8),
-                                Flexible(
-                                  child: Text(
-                                    category,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            // Un choix manuel reste prioritaire sur la suggestion.
-                            setState(() {
-                              _selectedCategory = value;
-                              _categoryManual = true;
-                              _rememberRule = false;
-                              _ruleKeyword = '';
-                            });
-                          }
-                        },
-                      ),
-                    if (_showRememberRule) ...[
-                      const SizedBox(height: kSpace8),
-                      RememberRuleOption(
-                        key: ValueKey(
-                          suggestedRuleKeyword(_descriptionController.text),
-                        ),
-                        suggestedKeyword: suggestedRuleKeyword(
-                          _descriptionController.text,
-                        ),
-                        onChanged: (keyword) {
-                          setState(() {
-                            _ruleKeyword = keyword?.trim() ?? '';
-                            _rememberRule = _ruleKeyword.isNotEmpty;
-                          });
-                        },
-                      ),
-                    ],
-                    const SizedBox(height: kSpace24),
-                    if (scan != null)
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Annuler'),
-                      ),
-                    ElevatedButton.icon(
-                      onPressed: _saving ? null : _saveExpense,
-                      icon: Icon(_isEditing ? Icons.save : Icons.add),
-                      label: Text(
-                        _isEditing
-                            ? scan != null
-                                  ? 'Enregistrer'
-                                  : 'Enregistrer les modifications'
-                            : 'Ajouter la dépense',
-                      ),
-                    ),
-                  ],
+      body: SafeArea(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: pageInsets(context, bottom: kSpace32),
+          child: Form(
+            key: _formKey,
+            autovalidateMode: _submitted
+                ? AutovalidateMode.onUserInteraction
+                : AutovalidateMode.disabled,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExpenseAmountInput(controller: _amountController),
+                const SizedBox(height: kSpace16),
+                TextFormField(
+                  key: const ValueKey('expense-description'),
+                  controller: _descriptionController,
+                  onChanged: _onDescriptionChanged,
+                  decoration: const InputDecoration(
+                    labelText: 'Description',
+                    hintText: 'Ex. Courses du marché',
+                    prefixIcon: Icon(Icons.edit_note_rounded),
+                    errorMaxLines: 8,
+                  ),
+                  validator: Validators.validateDescription,
                 ),
-              ),
+                AnimatedSize(
+                  duration: AppMotion.duration(context),
+                  alignment: Alignment.topCenter,
+                  child: _result == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: kSpace12),
+                          child: AiSuggestionBanner(
+                            result: _result!,
+                            onAccept: _acceptSuggestion,
+                            onChange: _markCategoryManual,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: kSpace20),
+                Text(
+                  'Catégorie',
+                  key: _gridKey,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: kSpace12),
+                CategoryPickerGrid(
+                  selected: _selectedCategory,
+                  onChanged: (name) {
+                    setState(() {
+                      _selectedCategory = name;
+                      _categoryManual = true;
+                      _rememberRule = false;
+                      _ruleKeyword = '';
+                    });
+                  },
+                ),
+                const SizedBox(height: kSpace20),
+                FormField<DateTime>(
+                  initialValue: _selectedDate,
+                  validator: Validators.validateDate,
+                  builder: (field) => InkWell(
+                    onTap: () => _selectDate(field),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Date',
+                        errorMaxLines: 6,
+                        prefixIcon: const Icon(Icons.calendar_today),
+                        errorText: field.errorText,
+                      ),
+                      child: Text(formatDate(_selectedDate)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: kSpace16),
+                if (_showRememberRule) ...[
+                  const SizedBox(height: kSpace8),
+                  RememberRuleOption(
+                    key: ValueKey(
+                      suggestedRuleKeyword(_descriptionController.text),
+                    ),
+                    suggestedKeyword: suggestedRuleKeyword(
+                      _descriptionController.text,
+                    ),
+                    onChanged: (keyword) {
+                      setState(() {
+                        _ruleKeyword = keyword?.trim() ?? '';
+                        _rememberRule = _ruleKeyword.isNotEmpty;
+                      });
+                    },
+                  ),
+                ],
+                if (scan != null) ScanDetails(scan),
+                if (id != null &&
+                    photos?.meta(id)?.status == ScanStatus.autoSaved)
+                  TextButton.icon(
+                    onPressed: () => photos!.confirm(id),
+                    icon: const Icon(Icons.verified_outlined),
+                    label: const Text('Marquer comme vérifié'),
+                  ),
+
+                if (photos?.enabled == true && !widget.returnDraft)
+                  OutlinedButton.icon(
+                    onPressed: () => openScanner(context),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: const Text('Scanner un ticket'),
+                  ),
+                if (scan != null)
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Annuler'),
+                  ),
+                const SizedBox(height: kSpace12),
+                ElevatedButton(
+                  onPressed: _saving ? null : _saveExpense,
+                  child: Text(
+                    scan != null
+                        ? 'Enregistrer'
+                        : _isEditing
+                        ? 'Enregistrer les modifications'
+                        : 'Enregistrer la dépense',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
