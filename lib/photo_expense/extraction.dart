@@ -17,6 +17,14 @@ class ExtractionResult {
     this.candidates,
     this.items,
   );
+  String get classificationText {
+    final longest = items.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    return [merchant ?? description ?? '', ...longest.take(3)].join(' ');
+  }
+
+  bool get ambiguous => notes.contains('Plusieurs montants possibles.');
+  bool get dateDetected => !notes.any((n) => n.startsWith('Date absente'));
   final DocumentType documentType;
   final double? amount;
   final String currency;
@@ -222,19 +230,30 @@ class ReceiptExtractor {
     if (date == null) {
       notes.add('Date absente ou invalide, date du jour utilisée.');
     }
-    final currency =
-        labels.any(
-          (s) =>
-              RegExp(r'(?<![A-Z])EUR(?![A-Z])').hasMatch(s) || s.contains('€'),
+    final other = RegExp(
+      r'\b(GBP|CHF|CAD|AUD|JPY|CNY|AED|SAR|TND|DZD|EGP|INR|TRY|QAR|KWD|XOF|XAF)\b|£|¥|₹',
+    ).firstMatch(labels.join(' '))?[0];
+    final marks = _money
+        .allMatches(labels.join(' '))
+        .map(
+          (match) => switch (match[0]) {
+            'EUR' || '€' => 'EUR',
+            'USD' || r'$' => 'USD',
+            _ => 'MAD',
+          },
         )
-        ? 'EUR'
-        : labels.any(
-            (s) =>
-                RegExp(r'(?<![A-Z])USD(?![A-Z])').hasMatch(s) ||
-                s.contains(r'$'),
-          )
-        ? 'USD'
-        : 'MAD';
+        .toSet();
+    final mixed = marks.length > 1;
+    final currency = other ?? (mixed ? '?' : marks.firstOrNull ?? 'MAD');
+    if (mixed || other != null) {
+      notes.add(
+        mixed
+            ? 'Plusieurs devises. Saisissez le montant en MAD.'
+            : 'Devise non convertie. Saisissez le montant en MAD.',
+      );
+    } else if (marks.isEmpty) {
+      notes.add('Devise non détectée. Vérifiez le montant en MAD.');
+    }
     final tag = type == DocumentType.priceTag;
     final payment = type == DocumentType.paymentScreenshot;
     final merchant = payment
@@ -335,7 +354,10 @@ class ReceiptExtractor {
         candidates.any(
           (c) => c.amount != best.amount && best.score - c.score <= .050001,
         );
-    if (ambiguous) notes.add('Plusieurs montants possibles.');
+    if (ambiguous ||
+        (keywords.isEmpty && !tag && prices.values.toSet().length > 1)) {
+      notes.add('Plusieurs montants possibles.');
+    }
     if (best == null) notes.add('Montant introuvable.');
     var confidence = best == null
         ? 0.0

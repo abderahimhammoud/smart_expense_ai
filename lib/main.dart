@@ -22,7 +22,6 @@ import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/finfloussi_splash_screen.dart';
 
-import 'providers/theme_provider.dart';
 import 'providers/expense_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/rules_provider.dart';
@@ -112,6 +111,7 @@ class _AuthDataSyncState extends State<AuthDataSync> {
 
   String? _lastUserId;
   bool _hasSynced = false;
+  int _generation = 0;
 
   @override
   void didChangeDependencies() {
@@ -160,12 +160,21 @@ class _AuthDataSyncState extends State<AuthDataSync> {
   }
 
   Future<void> _loadUserData(String userId) async {
+    final scanner = context.read<PhotoExpenseProvider?>();
+    final generation = ++_generation;
     try {
       await Future.wait([
         _expenseProvider!.loadForUser(userId),
         _budgetProvider!.loadForUser(userId),
         _rulesProvider!.loadForUser(userId),
       ]);
+      // La purge du scanner nécessite la liste complète du compte actif.
+      if (mounted &&
+          scanner != null &&
+          generation == _generation &&
+          _lastUserId == userId) {
+        await scanner.initialize();
+      }
     } catch (e) {
       debugPrint('Erreur synchronisation utilisateur : $e');
     }
@@ -196,6 +205,23 @@ class AuthGate extends StatelessWidget {
     }
 
     if (auth.isAuthenticated) {
+      final scanner = context.watch<PhotoExpenseProvider?>();
+      final source = scanner?.recoverySource;
+      if (scanner != null &&
+          source != null &&
+          scanner.expenses.userId == auth.userId) {
+        final session = scanner.scanSession;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted ||
+              scanner.scanSession != session ||
+              scanner.recoverySource != source ||
+              !auth.isAuthenticated) {
+            return;
+          }
+          scanner.consumeRecovery();
+          openScanner(context, recovery: source);
+        });
+      }
       return const HomeShell();
     }
 
@@ -250,26 +276,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   bool _showSplash = true;
   final _nav = GlobalKey<NavigatorState>();
-  Future<void> _start() async {
-    final p = context.read<PhotoExpenseProvider?>();
-    if (p != null) {
-      try {
-        await p.initialize();
-      } catch (_) {
-        p.error = ScanFailure.failed;
-      }
-    }
-    if (!mounted) return;
-    setState(() => _showSplash = false);
-    final pending = p?.pending;
-    if (pending != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _nav.currentState?.overlay?.context;
-        if (ctx != null) openScanner(ctx, recovery: pending);
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(

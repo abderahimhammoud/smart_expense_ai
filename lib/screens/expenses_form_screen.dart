@@ -55,6 +55,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   bool get _isEditing => widget.expense != null;
 
   // Empêche un second enregistrement pendant que le premier s'exécute.
+  Object? _scanSession;
   bool _saving = false;
   bool _submitted = false;
 
@@ -82,6 +83,9 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     super.initState();
 
     final expense = widget.expense;
+    if (widget.scan != null || expense?.id.startsWith('scan-') == true) {
+      _scanSession = context.read<PhotoExpenseProvider?>()?.scanSession;
+    }
     _categoryManual = _isEditing;
 
     // Préremplit les champs lorsque le formulaire reçoit une dépense existante.
@@ -99,8 +103,12 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
           : AppCategory.names.first;
 
       _result = classify(
-        expense.description,
-        _rulesProvider(context)?.rules ?? const <CategoryRule>[],
+        widget.scan?.extraction.classificationText ?? expense.description,
+        (widget.scan == null
+                ? null
+                : context.read<PhotoExpenseProvider?>()?.rules.rules) ??
+            _rulesProvider(context)?.rules ??
+            const <CategoryRule>[],
       );
     }
   }
@@ -199,6 +207,15 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   void _saveExpense() {
     // Ignore les clics suivants tant que l'enregistrement est en cours.
     if (_saving) return;
+    if (_scanSession != null &&
+        context.read<PhotoExpenseProvider?>()?.scanSession != _scanSession) {
+      return;
+    }
+    final scan = widget.scan;
+    if (scan != null &&
+        context.read<PhotoExpenseProvider?>()?.owns(scan) == false) {
+      return;
+    }
 
     // N'enregistre rien tant que les champs du formulaire ne sont pas valides.
     final invalid = _formKey.currentState!.validateGranularly();
@@ -297,6 +314,13 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   Widget build(BuildContext context) {
     final photos = context.watch<PhotoExpenseProvider?>();
     final scan = widget.scan;
+    if ((_scanSession != null && photos?.scanSession != _scanSession) ||
+        (scan != null && photos != null && !photos.owns(scan))) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('Session terminée')),
+      );
+    }
     final id = widget.expense?.id;
 
     final theme = Theme.of(context);

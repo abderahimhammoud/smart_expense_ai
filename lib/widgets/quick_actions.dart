@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -46,7 +47,7 @@ class QuickActions extends StatelessWidget {
           categoryBackgroundColor('Alimentation'),
           onBudget!,
         ),
-      if (context.read<PhotoExpenseProvider?>() != null)
+      if (kIsWeb || context.read<PhotoExpenseProvider?>() != null)
         (
           'Scanner',
           Icons.document_scanner_outlined,

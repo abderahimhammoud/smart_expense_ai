@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import '../providers/expense_provider.dart';
+import '../theme/app_theme.dart';
+import '../theme/category_style.dart';
 import '../widgets/settings_action.dart';
 
 import 'package:flutter/foundation.dart';
@@ -11,8 +16,7 @@ import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/routes.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
 import 'package:smart_expense_ai/widgets/brand.dart';
-import 'package:smart_expense_ai/wallet_capture/capture_inbox_screen.dart'
-    show AiBadge;
+part 'receipt_cards.dart';
 
 class PhotoDraft extends ExpenseDraft {
   PhotoDraft(this.result) : super(result.expense);
@@ -38,49 +42,6 @@ void openScanner(BuildContext context, {ScanSource? recovery}) {
   );
 }
 
-void showAdded(BuildContext context, Expense e, PhotoExpenseProvider p) {
-  final messenger = ScaffoldMessenger.of(context);
-  final nav = Navigator.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
-    SnackBar(
-      duration: const Duration(seconds: 10),
-      persist: false,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Ajouté : ${e.description} — ${formatMad(e.amountMad)}'),
-          Wrap(
-            children: [
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.inversePrimary,
-                ),
-                onPressed: () {
-                  messenger.hideCurrentSnackBar();
-                  p.undo(e.id);
-                },
-                child: const Text('Annuler'),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.inversePrimary,
-                ),
-                onPressed: () {
-                  messenger.hideCurrentSnackBar();
-                  nav.pushNamed(Routes.form, arguments: e);
-                },
-                child: const Text('Modifier'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 class PhotoExpenseScreen extends StatefulWidget {
   const PhotoExpenseScreen({super.key, this.recovery});
   final ScanSource? recovery;
@@ -89,205 +50,439 @@ class PhotoExpenseScreen extends StatefulWidget {
 }
 
 class _PhotoState extends State<PhotoExpenseScreen> {
+  late final scanner = context.read<PhotoExpenseProvider?>();
+  late final Object? session;
+  final scroll = ScrollController();
+  Completer<bool>? decision;
+  Uint8List? image;
+  ScanResult? result;
+  Expense? added;
+  String? error;
+  bool saving = false, zoom = false;
+  int request = 0;
+  bool get active => mounted && scanner?.scanSession == session;
   @override
   void initState() {
     super.initState();
-    if (widget.recovery != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          run(
-            widget.recovery!,
-            obtain:
-                (context.read<PhotoExpenseProvider>().picker as AndroidPicker)
-                    .recover,
-          );
-        }
-      });
+    final p = scanner;
+    session = p?.scanSession;
+    if (p != null) {
+      p.addListener(sessionChanged);
+      if (widget.recovery != null && p.picker is AndroidPicker) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (active) {
+            run(widget.recovery!, obtain: (p.picker as AndroidPicker).recover);
+          }
+        });
+      }
     }
+  }
+
+  void sessionChanged() {
+    if (!active && mounted) {
+      request++;
+      decline();
+    }
+  }
+
+  void decline() {
+    final c = decision;
+    if (c != null && !c.isCompleted) c.complete(false);
+    decision = null;
+  }
+
+  @override
+  void dispose() {
+    scanner?.removeListener(sessionChanged);
+    decline();
+    final r = result;
+    if (r != null && !saving) unawaited(scanner!.finish(r, null));
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void top() {
+    if (scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  void reset() {
+    final p = scanner!;
+    request++;
+    decline();
+    if (p.busy) p.discardAnalysis();
+    final r = result;
+    if (r != null) unawaited(p.finish(r, null));
+    setState(() {
+      image = null;
+      result = null;
+      added = null;
+      error = null;
+      zoom = false;
+    });
+    top();
   }
 
   Future<void> run(
     ScanSource source, {
     Future<String?> Function()? obtain,
   }) async {
-    final p = context.read<PhotoExpenseProvider>();
-    if (p.busy) return;
+    final p = scanner!;
+    if (!active || p.busy || saving) return;
+    reset();
+    final token = request;
+    bool valid() => active && token == request;
     try {
-      final r = await p.scan(source, obtain: obtain);
-      if (!mounted) {
-        if (r != null && r.meta.status == ScanStatus.needsReview) {
-          await p.finish(r, null);
-        }
+      final r = await p.review(source, (path) async {
+        if (!valid()) return false;
+        final bytes = await readReceipt(p.picker, path);
+        if (!valid()) return false;
+        final c = Completer<bool>();
+        setState(() {
+          image = bytes;
+          decision = c;
+        });
+        top();
+        return c.future;
+      }, obtain: obtain);
+      if (!valid()) {
+        if (r != null) await p.finish(r, null);
         return;
       }
-      if (r == null) {
-        if (widget.recovery != null && p.error == null) Navigator.pop(context);
-        return;
-      }
-      if (r.meta.status == ScanStatus.autoSaved) {
-        showAdded(context, r.expense, p);
-        Navigator.pop(context);
-        return;
-      }
-      final edited = await Navigator.pushNamed<Expense>(
-        context,
-        Routes.form,
-        arguments: PhotoDraft(r),
-      );
-      await p.finish(r, edited);
-      if (mounted && edited != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Dépense enregistrée')));
-        Navigator.pop(context);
-      }
+      setState(() {
+        result = r;
+        if (r == null) image = null;
+      });
+      top();
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Impossible de terminer le scan. Vérifiez vos dépenses.',
-            ),
-          ),
-        );
+      if (valid()) {
+        setState(() {
+          image = null;
+          error = 'Lecture impossible. Choisissez une autre image.';
+        });
       }
+    }
+  }
+
+  Future<void> submit({required bool edit}) async {
+    final r = result;
+    final p = scanner!;
+    if (!active || r == null || saving || !p.owns(r)) return;
+    setState(() => saving = true);
+    try {
+      final expense = edit
+          ? await Navigator.pushNamed<Expense>(
+              context,
+              Routes.form,
+              arguments: PhotoDraft(r),
+            )
+          : r.expense;
+      if (!active || expense == null) {
+        if (!active) await p.finish(r, null);
+        return;
+      }
+      await p.finish(r, expense);
+      if (!active) return;
+      if (!p.expenses.all.contains(expense)) {
+        throw StateError('Ajout non observable');
+      }
+      setState(() {
+        added = expense;
+        result = null;
+        image = null;
+      });
+      top();
+    } catch (_) {
+      if (active) {
+        setState(() {
+          error = 'Enregistrement incomplet. Vérifiez vos dépenses avant de réessayer.';
+          result = null;
+          image = null;
+        });
+      }
+    } finally {
+      if (active) setState(() => saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.watch<PhotoExpenseProvider>();
-    final message = switch (p.error) {
-      ScanFailure.denied =>
-        'Accès refusé. Autorisez l’accès dans les paramètres de l’application.',
-      ScanFailure.unavailable => 'Appareil photo ou galerie indisponible.',
-      ScanFailure.empty =>
-        "Aucun texte détecté. Rapprochez-vous et améliorez l'éclairage.",
-      ScanFailure.failed => 'Lecture impossible. Essayez une autre image.',
-      null => null,
-    };
-    return PopScope(
-      canPop: !p.busy,
-      child: Scaffold(
-        appBar: brandBar(context, 'Scanner une dépense'),
-        body: ListView(
-          padding: pageInsets(context),
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: BrandSurface(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 32,
-                    horizontal: 20,
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: .12),
-                        ),
-                        child: const Icon(
-                          Icons.document_scanner_outlined,
-                          size: 54,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Reçu, étiquette ou paiement',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(color: Colors.white),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Cadrez tout le document. La lecture reste sur cet appareil.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFFE2EBFF), height: 1.5),
-                      ),
-                    ],
-                  ),
-                ),
+    final p = context.watch<PhotoExpenseProvider?>();
+    final available = p != null && p.enabled && !kIsWeb;
+    final current = added;
+    final r = result;
+    final busy = p?.busy ?? false;
+    final preview = decision != null;
+    final message =
+        error ??
+        switch (p?.error) {
+          ScanFailure.denied => 'Accès refusé. Vérifiez les autorisations dans les paramètres Android.',
+          ScanFailure.unavailable => 'Appareil photo ou galerie indisponible.',
+          ScanFailure.empty => 'Aucun texte détecté. Améliorez l’éclairage ou rapprochez le ticket.',
+          ScanFailure.failed =>
+            'Image illisible ou analyse impossible. Essayez une autre image.',
+          null => null,
+        };
+    return Scaffold(
+      appBar: brandBar(
+        context,
+        'Scanner un ticket',
+        actions: [
+          if (available && active && p.scannerReady && !busy && !saving)
+            IconButton(
+              tooltip: 'Historique des scans',
+              icon: const Icon(Icons.history_rounded),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => _History(session!)),
               ),
             ),
-            const SizedBox(height: 32),
-            if (p.busy) ...[
-              const LinearProgressIndicator(),
-              const Text('Lecture du document…'),
-            ] else ...[
-              SizedBox(
-                height: 60,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  onPressed: () => run(ScanSource.camera),
-                  label: const Text('Prendre une photo'),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          controller: scroll,
+          padding: pageInsets(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!active)
+                const Text('Session terminée')
+              else if (!available) ...[
+                const _Intro(),
+                const Text(
+                  'Le scanner de tickets est disponible sur Android. Vous pouvez saisir votre dépense manuellement.',
                 ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                height: 60,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.photo_library_outlined),
-                  onPressed: () => run(ScanSource.gallery),
-                  label: const Text('Choisir une image'),
+                _manual(context),
+              ] else if (!p.scannerReady) ...[
+                const Text(
+                  'Scanner indisponible. Vérifiez le chargement du compte.',
                 ),
-              ),
-              if (message != null)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    message,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                _manual(context),
+              ] else if (current != null) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(kSpace20),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 44,
+                          ),
+                          Text(
+                            'Dépense ajoutée',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          Text(current.description),
+                          Text(
+                            formatMad(current.amountMad),
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              if (p.error == ScanFailure.denied)
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      await const MethodChannel('finfloussi/photo_expense')
-                          .invokeMethod<void>('settings');
-                    } on PlatformException {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Ouvrez les paramètres Android puis Applications et FinFloussi.',
-                            ),
-                          ),
-                        );
-                      }
-                    }
-                  },
-                  child: const Text('Ouvrir les paramètres'),
+                FilledButton(
+                  onPressed: reset,
+                  child: const Text('Scanner un autre ticket'),
                 ),
-              if (kDebugMode)
-                ExpansionTile(
-                  title: const Text('Utiliser un reçu de démo'),
+                Wrap(
+                  alignment: WrapAlignment.center,
                   children: [
-                    for (final name in [
-                      'marche',
-                      'restaurant',
-                      'incline',
-                      'casque',
-                    ])
-                      ListTile(
-                        title: Text(name),
-                        onTap: () => run(
-                          ScanSource.gallery,
-                          obtain: () => demoPath(name),
-                        ),
-                      ),
+                    TextButton(
+                      onPressed: () {
+                        if (active) {
+                          p.undo(current.id);
+                          reset();
+                        }
+                      },
+                      child: const Text('Annuler'),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        if (active) {
+                          reset();
+                          Navigator.pushNamed(
+                            context,
+                            Routes.form,
+                            arguments: current,
+                          );
+                        }
+                      },
+                      child: const Text('Modifier'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Terminer'),
+                    ),
                   ],
                 ),
+              ] else ...[
+                if (!busy && r == null) const _Intro(),
+                if (message != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(kSpace16),
+                        child: Text(
+                          message,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (p.error == ScanFailure.denied)
+                  TextButton(
+                    onPressed: settings,
+                    child: const Text('Ouvrir les paramètres'),
+                  ),
+                if (image != null && r == null) ...[
+                  _Preview(
+                    image!,
+                    zoom: zoom,
+                    onZoom: () => setState(() => zoom = !zoom),
+                  ),
+                  const SizedBox(height: kSpace12),
+                ],
+                if (preview) ...[
+                  FilledButton.icon(
+                    onPressed: () {
+                      final c = decision;
+                      if (c == null) return;
+                      setState(() => decision = null);
+                      c.complete(true);
+                      top();
+                    },
+                    icon: const Icon(Icons.auto_awesome),
+                    label: const Text('Analyser le ticket'),
+                  ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          reset();
+                          run(ScanSource.camera);
+                        },
+                        child: const Text('Reprendre la photo'),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          reset();
+                          run(ScanSource.gallery);
+                        },
+                        child: const Text('Changer d’image'),
+                      ),
+                      TextButton(
+                        onPressed: reset,
+                        child: const Text('Annuler'),
+                      ),
+                    ],
+                  ),
+                ] else if (busy || saving) ...[
+                  if (busy && !MediaQuery.disableAnimationsOf(context))
+                    const LinearProgressIndicator(),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      saving
+                          ? 'Validation en cours…'
+                          : image == null
+                          ? 'Préparation de l’image…'
+                          : 'Analyse du ticket…',
+                    ),
+                  ),
+                  if (!saving && image != null)
+                    TextButton(
+                      onPressed: reset,
+                      child: const Text('Ignorer cette analyse'),
+                    ),
+                ] else if (r != null) ...[
+                  _ResultCard(r),
+                  const SizedBox(height: kSpace12),
+                  if (p.quickSave(r))
+                    FilledButton(
+                      onPressed: () => submit(edit: false),
+                      child: const Text('Confirmer l’ajout'),
+                    ),
+                  FilledButton.tonal(
+                    onPressed: () => submit(edit: true),
+                    child: const Text('Vérifier la dépense'),
+                  ),
+                  TextButton(
+                    onPressed: reset,
+                    child: const Text('Changer de ticket'),
+                  ),
+                  ScanDetails(r),
+                  if (image != null)
+                    _Preview(
+                      image!,
+                      zoom: zoom,
+                      onZoom: () => setState(() => zoom = !zoom),
+                    ),
+                ] else ...[
+                  FilledButton.icon(
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Prendre une photo'),
+                    onPressed: () => run(ScanSource.camera),
+                  ),
+                  const SizedBox(height: kSpace12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Importer une image'),
+                    onPressed: () => run(ScanSource.gallery),
+                  ),
+                  _manual(context),
+                  const _Tips(),
+                  if (kDebugMode)
+                    ExpansionTile(
+                      title: const Text('Utiliser un reçu de démo'),
+                      children: [
+                        for (final name in [
+                          'marche',
+                          'restaurant',
+                          'incline',
+                          'casque',
+                        ])
+                          ListTile(
+                            title: Text(name),
+                            onTap: () => run(
+                              ScanSource.gallery,
+                              obtain: () => demoPath(name),
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _manual(BuildContext context) => TextButton(
+    onPressed: () => Navigator.pushNamed(context, Routes.form),
+    child: const Text('Ajouter une dépense manuellement'),
+  );
+  Future<void> settings() async {
+    try {
+      await const MethodChannel('finfloussi/photo_expense')
+          .invokeMethod<void>('settings');
+    } catch (_) {
+      if (active) {
+        setState(
+          () => error =
+              'Ouvrez les paramètres Android puis Applications et FinFloussi.',
+        );
+      }
+    }
   }
 }
 
@@ -309,11 +504,11 @@ class ScanDetails extends StatelessWidget {
             ),
           ),
         const Text('Lecture : modèle local ML Kit'),
-        const AiBadge.simulation(),
+
         const SizedBox(height: 12),
-        Text('Confiance : ${(r.confidence * 100).round()} %'),
+        Text('Indice de lecture : ${(r.confidence * 100).round()} %'),
         LinearProgressIndicator(value: r.confidence),
-        if (r.currency != 'MAD')
+        if (r.currency != 'MAD' && result.expense.amountMad > 0)
           Text('${r.amount ?? "?"} ${r.currency} · taux indicatif'),
         for (final note in r.notes) Text(note),
         ExpansionTile(
@@ -337,7 +532,7 @@ class ScanBadge extends StatelessWidget {
         ? null
         : const Tooltip(
             message: 'À vérifier',
-            child: Icon(Icons.circle, size: 10, color: Colors.orange),
+            child: Icon(Icons.circle, size: 10, color: AppColors.warning),
           ),
   );
 }
@@ -349,6 +544,7 @@ class PhotoSettings extends StatelessWidget {
     PhotoExpenseProvider p,
     String code,
   ) async {
+    final session = p.scanSession;
     final form = GlobalKey<FormState>();
     double? rate;
     await showDialog<void>(
@@ -376,7 +572,7 @@ class PhotoSettings extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () {
-              if (form.currentState!.validate()) {
+              if (p.scanSession == session && form.currentState!.validate()) {
                 p.configure(currency: code, rate: rate);
                 Navigator.pop(ctx);
               }
@@ -391,6 +587,7 @@ class PhotoSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<PhotoExpenseProvider>();
+    if (!p.scannerReady) return const SizedBox.shrink();
     return Card(
       child: ExpansionTile(
         leading: const Icon(Icons.document_scanner_outlined),
@@ -402,9 +599,7 @@ class PhotoSettings extends StatelessWidget {
             onTap: () => openScanner(context),
           ),
           SwitchListTile(
-            title: const Text(
-              'Enregistrer automatiquement si la détection est sûre',
-            ),
+            title: const Text('Proposer l’ajout rapide après vérification'),
             value: p.autoSave,
             onChanged: (v) => p.configure(auto: v),
           ),
