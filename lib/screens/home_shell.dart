@@ -46,7 +46,11 @@ class _HomeShellState extends State<HomeShell>
   int _index = 0;
 
   late final List<Widget> _screens = [
-    DashboardScreen(onSeeAll: () => _selectTab(1)),
+    DashboardScreen(
+      onSeeAll: () => _selectTab(1),
+      onStats: () => _selectTab(2),
+      onBudget: () => _selectTab(3),
+    ),
     const ExpensesScreen(showAddButton: false),
     const StatsScreen(),
     const SettingsScreen(),
