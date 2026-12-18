@@ -1,0 +1,109 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../services/statistics_period.dart';
+import '../services/stats_service.dart';
+import '../theme/app_theme.dart';
+import '../utils/formatters.dart';
+import 'statistics_period_selector.dart';
+
+String signedMad(double amount) =>
+    '${amount > 0 ? "+" : ""}${formatMad(amount)}';
+
+class PeriodComparisonCard extends StatelessWidget {
+  const PeriodComparisonCard({
+    super.key,
+    required this.a,
+    required this.b,
+    required this.rows,
+    required this.changeA,
+    required this.changeB,
+  });
+  final PeriodStats a, b;
+  final List<ComparisonRow> rows;
+  final ValueChanged<StatisticsPeriod> changeA, changeB;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget pair(String title, double first, double second, String variation) {
+      final peak = math.max(first, second);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium),
+          for (final (name, amount, color) in [
+            ('A', first, AppColors.ai),
+            ('B', second, AppColors.lime),
+          ]) ...[
+            const SizedBox(height: kSpace8),
+            Text('$name · ${formatMad(amount)}'),
+            const SizedBox(height: kSpace4),
+            LinearProgressIndicator(
+              value: peak == 0 ? 0 : amount / peak,
+              color: color,
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              minHeight: 7,
+              borderRadius: AppRadii.small,
+            ),
+          ],
+          const SizedBox(height: kSpace8),
+          Text(
+            'Écart B − A · ${signedMad(second - first)} · $variation',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Comparaison des périodes',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: kSpace16),
+            if (b.period.kind == PeriodKind.month) ...[
+              MonthSelector(
+                label: 'Période A',
+                period: a.period,
+                onChanged: changeA,
+              ),
+              const SizedBox(height: kSpace12),
+              MonthSelector(
+                label: 'Période B',
+                period: b.period,
+                onChanged: changeB,
+              ),
+            ] else ...[
+              Text('A · ${a.period.label}'),
+              Text('B · ${b.period.label}'),
+            ],
+            const SizedBox(height: kSpace16),
+            if (rows.isEmpty)
+              const Text('Aucune dépense à comparer pour ces périodes.')
+            else ...[
+              pair('Total', a.total, b.total, changeLabel(b.total, a.total)),
+              for (final row in rows) ...[
+                const Divider(height: kSpace32),
+                pair(
+                  row.category,
+                  row.amountA,
+                  row.amountB,
+                  row.deltaPct == null
+                      ? 'Sans référence'
+                      : '${row.deltaPct! > 0 ? "+" : ""}${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')} %',
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

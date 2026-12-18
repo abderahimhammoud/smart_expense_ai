@@ -14,9 +14,11 @@ class ExpenseDonutChart extends StatefulWidget {
     super.key,
     required this.categories,
     required this.total,
+    this.showProgress = false,
   });
   final List<MapEntry<String, double>> categories;
   final double total;
+  final bool showProgress;
 
   @override
   State<ExpenseDonutChart> createState() => _ExpenseDonutChartState();
@@ -163,16 +165,38 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                     ),
                     const SizedBox(width: kSpace8),
                     Expanded(
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: kSpace8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(entry.key, style: text.titleSmall),
-                          Text(
-                            '${formatMad(entry.value)} · ${share(entry.value)}',
-                            style: text.bodySmall,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: kSpace8,
+                            children: [
+                              Text(entry.key, style: text.titleSmall),
+                              Text(
+                                '${formatMad(entry.value)} · ${share(entry.value)}',
+                                style: text.bodySmall,
+                              ),
+                            ],
                           ),
+                          if (widget.showProgress) ...[
+                            const SizedBox(height: kSpace8),
+                            TweenAnimationBuilder<double>(
+                              duration: AppMotion.duration(context),
+                              tween: Tween(
+                                begin: 0,
+                                end: (entry.value / total).clamp(0.0, 1.0),
+                              ),
+                              builder: (_, value, _) => LinearProgressIndicator(
+                                value: value,
+                                minHeight: 7,
+                                borderRadius: AppRadii.small,
+                                color: categoryBackgroundColor(entry.key),
+                                backgroundColor: colors.surfaceContainerHighest,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
