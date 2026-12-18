@@ -1,184 +1,166 @@
 import 'package:flutter/material.dart';
 
 import '../models/app_category.dart';
-import 'brand.dart';
+import '../models/expense.dart';
+import '../theme/app_theme.dart';
 import '../utils/expense_filters.dart';
 import '../utils/formatters.dart';
+import 'category_chip.dart';
 
-/// Barre de filtres de la liste des dépenses : catégorie, période,
-/// compteur et total filtré.
+/// Sélection locale de la liste. La feuille travaille sur une copie.
+class ExpenseFilters {
+  ExpenseFilters();
+  ExpenseFilters.copy(ExpenseFilters other)
+    : query = other.query,
+      category = other.category,
+      range = other.range,
+      minimum = other.minimum,
+      maximum = other.maximum,
+      sort = other.sort;
+
+  String query = '';
+  String? category;
+  DateTimeRange? range;
+  double? minimum;
+  double? maximum;
+  SortOrder sort = SortOrder.dateDesc;
+
+  bool get active =>
+      query.trim().isNotEmpty ||
+      category != null ||
+      range != null ||
+      minimum != null ||
+      maximum != null ||
+      sort != SortOrder.dateDesc;
+
+  List<Expense> results(List<Expense> source) {
+    final items = applyFilters(
+      source,
+      query: query,
+      category: category,
+      range: range,
+      sort: sort,
+    );
+    if (minimum != null || maximum != null) {
+      items.removeWhere(
+        (e) =>
+            (minimum != null && e.amountMad < minimum!) ||
+            (maximum != null && e.amountMad > maximum!),
+      );
+    }
+    return items;
+  }
+}
+
 class FilterBar extends StatelessWidget {
   const FilterBar({
     super.key,
-    required this.selectedCategory,
-    required this.dateRange,
-    required this.resultCount,
-    required this.total,
-    required this.onCategoryChanged,
-    required this.onDateRangeChanged,
-    required this.onReset,
+    required this.selection,
+    required this.onChanged,
+    this.expanded = false,
   });
-
-  final String? selectedCategory;
-  final DateTimeRange? dateRange;
-  final int resultCount;
-  final double total;
-  final ValueChanged<String?> onCategoryChanged;
-  final ValueChanged<DateTimeRange?> onDateRangeChanged;
-  final VoidCallback onReset;
-
-  bool get _hasActiveFilters => selectedCategory != null || dateRange != null;
-
-  bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
-  bool _sameRange(DateTimeRange? a, DateTimeRange? b) {
-    if (a == null || b == null) return a == b;
-    return _sameDay(a.start, b.start) && _sameDay(a.end, b.end);
-  }
+  final ExpenseFilters selection;
+  final ValueChanged<ExpenseFilters> onChanged;
+  final bool expanded;
 
   Future<void> _pickCustomRange(BuildContext context) async {
     final now = DateTime.now();
-    final current = monthRange(now);
-    final initial = dateRange ?? current;
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2000),
       lastDate: DateTime(now.year + 5, 12, 31),
-      initialDateRange: DateTimeRange(
-        start: DateTime(
-          initial.start.year,
-          initial.start.month,
-          initial.start.day,
-        ),
-        end: DateTime(initial.end.year, initial.end.month, initial.end.day),
-      ),
+      initialDateRange: selection.range ?? monthRange(now),
+      helpText: 'Période personnalisée',
+      saveText: 'Valider',
+      cancelText: 'Annuler',
+      confirmText: 'Valider',
+      fieldStartLabelText: 'Début',
+      fieldEndLabelText: 'Fin',
+      errorInvalidRangeText: 'La fin doit suivre le début.',
+      errorFormatText: 'Date invalide',
+      errorInvalidText: 'Date hors limites',
     );
-    if (picked == null) return;
-    onDateRangeChanged(
-      DateTimeRange(
-        start: DateTime(
-          picked.start.year,
-          picked.start.month,
-          picked.start.day,
-        ),
-        end: DateTime(
-          picked.end.year,
-          picked.end.month,
-          picked.end.day,
-          23,
-          59,
-          59,
-          999,
-        ),
-      ),
-    );
+    if (!context.mounted ||
+        picked == null ||
+        picked.end.isBefore(picked.start)) {
+      return;
+    }
+    onChanged(ExpenseFilters.copy(selection)..range = picked);
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final now = DateTime.now();
-    final currentMonth = monthRange(now);
-    final lastMonth = previousMonthRange(now);
+    final current = monthRange(now);
+    final previous = previousMonthRange(now);
+    final range = selection.range;
+    bool matches(DateTimeRange r) =>
+        range != null &&
+        DateUtils.isSameDay(range.start, r.start) &&
+        DateUtils.isSameDay(range.end, r.end);
+    final custom = range != null && !matches(current) && !matches(previous);
+    Widget period(String label, bool selected, VoidCallback tap) =>
+        ExpenseFilterChip(label: label, selected: selected, onTap: tap);
+    Widget options(List<Widget> chips) {
+      if (expanded) return Wrap(spacing: kSpace8, children: chips);
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(spacing: kSpace8, children: chips),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Filtres par catégorie.
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: pageInsets(context, bottom: 0).copyWith(top: 0),
-          child: Row(
-            children: [
-              FilterChip(
-                label: const Text('Toutes'),
-                selected: selectedCategory == null,
-                onSelected: (_) => onCategoryChanged(null),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              for (final category in AppCategory.names) ...[
-                const SizedBox(width: 8),
-                FilterChip(
-                  label: Text(category),
-                  selected: selectedCategory == category,
-                  onSelected: (_) => onCategoryChanged(
-                    selectedCategory == category ? null : category,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ],
-            ],
+        if (expanded) Text('Période', style: theme.textTheme.titleMedium),
+        options([
+          period(
+            'Toutes les dates',
+            range == null,
+            () => onChanged(ExpenseFilters.copy(selection)..range = null),
           ),
-        ),
-        const SizedBox(height: 4),
-        // Filtres par période.
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: pageInsets(context, bottom: 0).copyWith(top: 0),
-          child: Row(
-            children: [
-              FilterChip(
-                avatar: const Icon(Icons.calendar_today, size: 16),
-                label: const Text('Mois courant'),
-                selected: _sameRange(dateRange, currentMonth),
-                onSelected: (_) => onDateRangeChanged(
-                  _sameRange(dateRange, currentMonth) ? null : currentMonth,
-                ),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          for (final (label, dates) in [
+            ('Mois courant', current),
+            ('Mois précédent', previous),
+          ])
+            period(
+              label,
+              matches(dates),
+              () => onChanged(
+                ExpenseFilters.copy(selection)
+                  ..range = matches(dates) ? null : dates,
               ),
-              const SizedBox(width: 8),
-              FilterChip(
-                label: const Text('Mois précédent'),
-                selected: _sameRange(dateRange, lastMonth),
-                onSelected: (_) => onDateRangeChanged(
-                  _sameRange(dateRange, lastMonth) ? null : lastMonth,
-                ),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              const SizedBox(width: 8),
-              FilterChip(
-                avatar: const Icon(Icons.date_range, size: 16),
-                label: const Text('Personnalisé'),
-                selected:
-                    dateRange != null &&
-                    !_sameRange(dateRange, currentMonth) &&
-                    !_sameRange(dateRange, lastMonth),
-                onSelected: (_) => _pickCustomRange(context),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ],
+            ),
+          period(
+            custom
+                ? '${formatDate(range.start)} – ${formatDate(range.end)}'
+                : 'Personnalisé',
+            custom,
+            () => _pickCustomRange(context),
           ),
-        ),
-        // Compteur, total filtré et réinitialisation.
-        Padding(
-          padding: pageInsets(context, bottom: 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${resultCount <= 1 ? '$resultCount résultat' : '$resultCount résultats'} • Total : ${formatMad(total)}',
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (_hasActiveFilters)
-                TextButton.icon(
-                  onPressed: onReset,
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Réinitialiser'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-            ],
+        ]),
+        if (expanded) ...[
+          const SizedBox(height: kSpace12),
+          Text('Catégorie', style: theme.textTheme.titleMedium),
+        ],
+        options([
+          CategoryChip(
+            name: 'Toutes',
+            selected: selection.category == null,
+            onTap: () =>
+                onChanged(ExpenseFilters.copy(selection)..category = null),
           ),
-        ),
+          for (final name in AppCategory.names)
+            CategoryChip(
+              name: name,
+              selected: selection.category == name,
+              onTap: () => onChanged(
+                ExpenseFilters.copy(selection)
+                  ..category = selection.category == name ? null : name,
+              ),
+            ),
+        ]),
       ],
     );
   }

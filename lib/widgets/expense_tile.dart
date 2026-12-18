@@ -8,6 +8,7 @@ class ExpenseTile extends StatelessWidget {
   final Expense expense;
   final VoidCallback? onTap;
   final Widget? badge;
+  final VoidCallback? onDetails;
   final bool pastel;
 
   const ExpenseTile({
@@ -15,6 +16,7 @@ class ExpenseTile extends StatelessWidget {
     required this.expense,
     this.onTap,
     this.badge,
+    this.onDetails,
     this.pastel = false,
   });
 
@@ -40,7 +42,8 @@ class ExpenseTile extends StatelessWidget {
     final stacked =
         pastel &&
         MediaQuery.sizeOf(context).width <
-            MediaQuery.textScalerOf(context).scale(340);
+            MediaQuery.textScalerOf(context)
+                .scale(onDetails == null ? 340 : 400);
     final amount = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: stacked ? Alignment.centerLeft : Alignment.centerRight,
@@ -55,7 +58,12 @@ class ExpenseTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.fromLTRB(
+            kSpace16,
+            kSpace12,
+            onDetails == null ? kSpace16 : kSpace4,
+            kSpace12,
+          ),
           child: Row(
             children: [
               CircleAvatar(
@@ -79,7 +87,7 @@ class ExpenseTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${_formatDate(expense.date)} • ${expense.category}',
+                      '${_formatDate(onDetails == null ? expense.date : expense.date.toLocal())} • ${expense.category}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -93,6 +101,12 @@ class ExpenseTile extends StatelessWidget {
                 const SizedBox(width: kSpace8),
                 Expanded(flex: 2, child: amount),
               ],
+              if (onDetails != null)
+                IconButton(
+                  tooltip: 'Détails de ${expense.description}',
+                  icon: const Icon(Icons.more_horiz_rounded),
+                  onPressed: onDetails,
+                ),
             ],
           ),
         ),
