@@ -2,13 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
 import '../theme/category_style.dart';
+import '../theme/app_theme.dart';
 
 class ExpenseTile extends StatelessWidget {
   final Expense expense;
   final VoidCallback? onTap;
   final Widget? badge;
+  final bool pastel;
 
-  const ExpenseTile({super.key, required this.expense, this.onTap, this.badge});
+  const ExpenseTile({
+    super.key,
+    required this.expense,
+    this.onTap,
+    this.badge,
+    this.pastel = false,
+  });
 
   String _formatDate(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
@@ -29,6 +37,18 @@ class ExpenseTile extends StatelessWidget {
         ? Color.lerp(base, Colors.white, .4)!
         : base;
 
+    final stacked =
+        pastel &&
+        MediaQuery.sizeOf(context).width <
+            MediaQuery.textScalerOf(context).scale(340);
+    final amount = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: stacked ? Alignment.centerLeft : Alignment.centerRight,
+      child: Text(
+        _formatAmount(expense.amountMad),
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+      ),
+    );
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: InkWell(
@@ -39,8 +59,13 @@ class ExpenseTile extends StatelessWidget {
           child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: color.withValues(alpha: 0.15),
-                child: Icon(categoryIcon(expense.category), color: color),
+                backgroundColor: pastel
+                    ? categoryBackgroundColor(expense.category)
+                    : color.withValues(alpha: 0.15),
+                child: Icon(
+                  categoryIcon(expense.category),
+                  color: pastel ? categoryForegroundColor : color,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -59,26 +84,15 @@ class ExpenseTile extends StatelessWidget {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (stacked) ...[const SizedBox(height: kSpace4), amount],
                     ?badge,
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                flex: 2,
-                fit: FlexFit.tight,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    _formatAmount(expense.amountMad),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              ),
+              if (!stacked) ...[
+                const SizedBox(width: kSpace8),
+                Expanded(flex: 2, child: amount),
+              ],
             ],
           ),
         ),
