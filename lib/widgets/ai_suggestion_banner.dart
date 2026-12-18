@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
 import '../models/classification_result.dart';
 
 class AiSuggestionBanner extends StatelessWidget {
@@ -16,54 +17,48 @@ class AiSuggestionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.ai,
+        borderRadius: AppRadii.field,
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(kSpace16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Suggestion : ${result.category}',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: AppColors.ink),
+              ),
+            ),
+            const SizedBox(height: kSpace4),
             Text(
-              'Suggestion : ${result.category}',
-              style: Theme.of(context).textTheme.titleMedium,
+              result.matchedKeyword == null
+                  ? 'Classification locale · aucune règle correspondante'
+                  : '${result.isUserRule ? "Règle personnelle" : "Règle locale"} · « ${result.matchedKeyword} »',
+              style: const TextStyle(color: AppColors.ink),
             ),
-            const SizedBox(height: 8),
-
-            if (result.matchedKeyword != null)
-              Text(
-                'Règle : « ${result.matchedKeyword} » '
-                '→ ${result.category}',
-              )
-            else
-              const Text('Aucune règle ne correspond'),
-
-            const SizedBox(height: 12),
-
-            const Row(
+            const SizedBox(height: kSpace8),
+            Wrap(
+              spacing: kSpace8,
+              runSpacing: kSpace4,
               children: [
-                Icon(Icons.info_outline, size: 18),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text('Simulation locale — résultat illustratif'),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: onAccept,
-                    child: const Text('Accepter'),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.ink,
+                    foregroundColor: Colors.white,
                   ),
+                  onPressed: onAccept,
+                  child: const Text('Appliquer'),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onChange,
-                    child: const Text('Changer'),
-                  ),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+                  onPressed: onChange,
+                  child: const Text('Changer'),
                 ),
               ],
             ),

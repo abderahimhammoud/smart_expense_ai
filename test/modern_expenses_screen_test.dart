@@ -97,7 +97,7 @@ void main() {
         t.widget<ExpensesFormScreen>(find.byType(ExpensesFormScreen)).expense,
         taxi,
       );
-      await t.enterText(find.byType(TextFormField).last, '62');
+      await t.enterText(find.byKey(const ValueKey('expense-amount')), '62');
       await tap(t, find.textContaining('Enregistrer').last);
       expect(provider.all.single.amountMad, 62);
       expect(find.text('62,00 MAD'), findsWidgets);

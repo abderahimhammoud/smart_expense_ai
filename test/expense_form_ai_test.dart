@@ -1,3 +1,4 @@
+import 'package:smart_expense_ai/widgets/category_picker_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -8,10 +9,9 @@ import 'package:smart_expense_ai/screens/expenses_form_screen.dart';
 
 void main() {
   String selectedCategory(WidgetTester tester) {
-    final dropdown = tester.widget<DropdownButton<String>>(
-      find.byType(DropdownButton<String>),
-    );
-    return dropdown.value!;
+    return tester
+        .widget<CategoryPickerGrid>(find.byType(CategoryPickerGrid))
+        .selected;
   }
 
   Future<(ExpenseProvider, RulesProvider)> pumpForm(
@@ -26,22 +26,23 @@ void main() {
           ChangeNotifierProvider.value(value: expenses),
           ChangeNotifierProvider.value(value: rules),
         ],
-        child: MaterialApp(
-          home: ExpensesFormScreen(expense: expense),
-        ),
+        child: MaterialApp(home: ExpensesFormScreen(expense: expense)),
       ),
     );
     return (expenses, rules);
   }
 
   Future<void> typeDescription(WidgetTester tester, String text) async {
-    await tester.enterText(find.byType(TextFormField).at(0), text);
+    await tester.enterText(
+      find.byKey(const ValueKey('expense-description')),
+      text,
+    );
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
   }
 
   Future<void> pickCategory(WidgetTester tester, String category) async {
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.ensureVisible(find.text(category).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text(category).last);
     await tester.pumpAndSettle();
@@ -83,7 +84,7 @@ void main() {
     expect(find.text('Mémoriser cette règle'), findsOneWidget);
   });
 
-  testWidgets('Accepter la suggestion remplace la catégorie', (tester) async {
+  testWidgets('Appliquer la suggestion remplace la catégorie', (tester) async {
     await pumpForm(tester);
 
     await typeDescription(tester, 'xyz');
@@ -91,8 +92,8 @@ void main() {
     await typeDescription(tester, 'Bus vers ENIAD');
     expect(selectedCategory(tester), 'Alimentation');
 
-    await tester.ensureVisible(find.text('Accepter'));
-    await tester.tap(find.text('Accepter'));
+    await tester.ensureVisible(find.text('Appliquer'));
+    await tester.tap(find.text('Appliquer'));
     await tester.pumpAndSettle();
 
     expect(selectedCategory(tester), 'Transport');
@@ -110,10 +111,10 @@ void main() {
     await tester.ensureVisible(find.text('Mémoriser cette règle'));
     await tester.tap(find.text('Mémoriser cette règle'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(1), '20');
+    await tester.enterText(find.byKey(const ValueKey('expense-amount')), '20');
 
-    await tester.ensureVisible(find.text('Ajouter la dépense'));
-    await tester.tap(find.text('Ajouter la dépense'));
+    await tester.ensureVisible(find.text('Enregistrer la dépense'));
+    await tester.tap(find.text('Enregistrer la dépense'));
     await tester.pumpAndSettle();
 
     expect(expenses.all.length, 1);

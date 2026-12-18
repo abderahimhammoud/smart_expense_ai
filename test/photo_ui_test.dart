@@ -14,7 +14,11 @@ import 'photo_provider_test.dart' show Memory, FakeFiles;
 
 void main() {
   late ExpenseProvider expenses;
-  Future<void> start(WidgetTester t, {bool auto = true}) async {
+  Future<void> start(
+    WidgetTester t, {
+    bool auto = true,
+    bool fromForm = false,
+  }) async {
     expenses = ExpenseProvider();
     final files = FakeFiles();
     final p = PhotoExpenseProvider(
@@ -36,11 +40,14 @@ void main() {
           ChangeNotifierProvider.value(value: expenses),
         ],
         child: MaterialApp(
-          home: const Scaffold(body: ScanButton()),
+          home: fromForm
+              ? const ExpensesFormScreen()
+              : const Scaffold(body: ScanButton()),
           onGenerateRoute: onGenerateRoute,
         ),
       ),
     );
+    if (fromForm) return;
     await t.tap(find.byTooltip('Scanner'));
     await t.pumpAndSettle();
     await t.tap(find.text('Prendre une photo'));
@@ -52,13 +59,37 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byTooltip('Scanner'), findsNothing);
   });
+  testWidgets('Annuler le scanner conserve la saisie du formulaire', (t) async {
+    await start(t, fromForm: true);
+    await t.enterText(find.byKey(const ValueKey('expense-amount')), '32,50');
+    await t.enterText(
+      find.byKey(const ValueKey('expense-description')),
+      'Trajet',
+    );
+    await t.pump(const Duration(milliseconds: 350));
+    await t.pumpAndSettle();
+    final scan = find.text('Scanner un ticket');
+    await t.ensureVisible(scan);
+    await t.pumpAndSettle();
+    await t.tap(scan);
+    await t.pumpAndSettle();
+    expect(find.text('Prendre une photo'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('32,50'), findsOneWidget);
+    expect(find.text('Trajet'), findsOneWidget);
+    expect(expenses.all, isEmpty);
+  });
   testWidgets('review and save one edited draft', (t) async {
     await start(t, auto: false);
     expect(find.text('Texte lu'), findsOneWidget);
-    await t.enterText(find.byType(TextFormField).first, 'Luna test');
-    await t.enterText(find.byType(TextFormField).at(1), '41,50');
+    await t.enterText(
+      find.byKey(const ValueKey('expense-description')),
+      'Luna test',
+    );
+    await t.enterText(find.byKey(const ValueKey('expense-amount')), '41,50');
     await t.pumpAndSettle();
-    final category = find.widgetWithText(ChoiceChip, 'Loisirs');
+    final category = find.text('Loisirs').last;
     await t.ensureVisible(category);
     await t.pumpAndSettle();
     await t.tap(category);
@@ -83,7 +114,7 @@ void main() {
     await start(t);
     await t.tap(find.text('Modifier'));
     await t.pumpAndSettle();
-    expect(find.text('Modifier une dépense'), findsOneWidget);
+    expect(find.text('Modifier la dépense'), findsOneWidget);
     expect(expenses.all.length, 1);
   });
 }

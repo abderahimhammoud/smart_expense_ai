@@ -101,9 +101,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ExpensesFormScreen), findsOneWidget);
       if (save) {
-        await tester.enterText(find.byType(TextFormField).first, 'Transport');
-        await tester.enterText(find.byType(TextFormField).last, '10');
-        final submit = find.text('Ajouter la dépense');
+        await tester.enterText(
+          find.byKey(const ValueKey('expense-description')),
+          'Transport',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('expense-amount')),
+          '10',
+        );
+        final submit = find.text('Enregistrer la dépense');
         await tester.ensureVisible(submit);
         await tester.tap(submit);
       } else {
