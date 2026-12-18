@@ -43,12 +43,22 @@ class CoachProvider extends ChangeNotifier {
   final OnlineCoach? remote;
   String? _code;
   int _generation = 0;
+  Object _conversation = Object();
+  ChatMessage? _pending;
+
+  void _forgetChat() {
+    _conversation = Object();
+    _messages.clear();
+    setOnline(_code);
+  }
+
   bool get online => _code != null;
   bool sending = false;
   String? networkNotice;
 
   void setOnline(String? code) {
     _generation++;
+    _pending = null;
     _code = remote == null ? null : code;
     sending = false;
     networkNotice = null;
@@ -94,6 +104,7 @@ class CoachProvider extends ChangeNotifier {
     if (_account != expenses.userId) {
       _account = expenses.userId;
       _count = count;
+      _conversation = Object();
       _messages.clear();
       _added = false;
       _debounce?.cancel();
@@ -203,8 +214,10 @@ class CoachProvider extends ChangeNotifier {
     var reply = answer(text);
     if (code != null) {
       final generation = _generation;
+      _pending = ChatMessage('user', text);
       sending = true;
       notifyListeners();
+      if (generation != _generation) return;
       try {
         final response = await remote!.ask(code, text, context);
         if (generation != _generation) return;
@@ -215,10 +228,17 @@ class CoachProvider extends ChangeNotifier {
           _code = null;
           networkNotice = 'Code incorrect ou expiré. Réactivez le mode en ligne avec le code du serveur.';
         } else {
-          networkNotice =
-              'Serveur indisponible. Réponse locale pour cette question.';
+          final reason = switch (error) {
+            CoachRateLimit() => 'Limite de requêtes atteinte.',
+            TimeoutException() => 'Délai de réponse dépassé.',
+            FormatException() => 'Réponse distante illisible.',
+            CoachUnavailable() => 'Serveur indisponible.',
+            _ => 'Impossible d’obtenir une réponse distante.',
+          };
+          networkNotice = '$reason Réponse locale pour cette question.';
         }
       }
+      _pending = null;
       sending = false;
     }
     _messages.addAll([
@@ -232,6 +252,7 @@ class CoachProvider extends ChangeNotifier {
   }
 
   Future<void> clear() async {
+    _conversation = Object();
     _messages.clear();
     setOnline(null);
     _added = false;
@@ -250,4 +271,11 @@ class CoachProvider extends ChangeNotifier {
     _debounce?.cancel();
     super.dispose();
   }
+}
+
+// Commandes de présentation sans ajouter de membre au contrat du Provider.
+extension CoachConversation on CoachProvider {
+  Object get conversationId => _conversation;
+  ChatMessage? get pendingQuestion => _pending;
+  void resetConversation() => _forgetChat();
 }

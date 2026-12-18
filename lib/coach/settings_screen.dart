@@ -88,10 +88,30 @@ class CoachSettingsScreen extends StatelessWidget {
     final coach = context.watch<CoachProvider>();
     final month = monthKey(coach.context.now);
     return Scaffold(
-      appBar: brandBar(context, 'Coach budgétaire'),
+      appBar: brandBar(context, 'Réglages du Coach'),
       body: ListView(
         padding: pageInsets(context),
         children: [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.devices_rounded),
+                  SizedBox(height: 8),
+                  Text(
+                    'Sur cet appareil',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'Les charges, leur suivi, les préférences de conseils et le suivi des alertes quotidiennes sont partagés entre les comptes.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
           Text('Charges fixes', style: Theme.of(context).textTheme.titleLarge),
           const Text(
             'Une dépense contenant le nom de la charge suffit à la reconnaître. Cochez les autres charges déjà payées ce mois-ci.',
@@ -136,6 +156,11 @@ class CoachSettingsScreen extends StatelessWidget {
             onPressed: () => _edit(context),
           ),
           const Divider(height: 32),
+          Text(
+            'Confidentialité',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
           Text(
             coach.online
                 ? 'Questions en ligne via OpenAI. Désactivez le mode en ligne depuis le coach.'
