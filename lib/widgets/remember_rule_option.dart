@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../services/classifier_service.dart';
@@ -5,8 +7,23 @@ import '../services/classifier_service.dart';
 /// Returns the first meaningful, normalized word from an expense description.
 String suggestedRuleKeyword(String description) {
   const ignoredWords = {
-    'a', 'au', 'aux', 'de', 'des', 'du', 'en', 'et', 'la', 'le', 'les',
-    'un', 'une', 'pour', 'chez', 'dans', 'avec',
+    'a',
+    'au',
+    'aux',
+    'de',
+    'des',
+    'du',
+    'en',
+    'et',
+    'la',
+    'le',
+    'les',
+    'un',
+    'une',
+    'pour',
+    'chez',
+    'dans',
+    'avec',
   };
   for (final word in normalize(description).split(' ')) {
     if (word.isNotEmpty && !ignoredWords.contains(word)) return word;
@@ -51,21 +68,19 @@ class _RememberRuleOptionState extends State<RememberRuleOption> {
     children: [
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Mémoriser cette règle'),
+        title: Text(context.tr('Mémoriser cette règle')),
         value: _enabled,
         onChanged: (value) {
           setState(() => _enabled = value ?? false);
-          widget.onChanged(
-            _enabled ? _keywordController.text.trim() : null,
-          );
+          widget.onChanged(_enabled ? _keywordController.text.trim() : null);
         },
       ),
       if (_enabled)
         TextField(
           controller: _keywordController,
           onChanged: (value) => widget.onChanged(value.trim()),
-          decoration: const InputDecoration(
-            labelText: 'Mot-clé',
+          decoration: InputDecoration(
+            labelText: context.tr('Mot-clé'),
             border: OutlineInputBorder(),
           ),
         ),

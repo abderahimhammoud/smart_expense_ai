@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/app_category.dart';
@@ -70,15 +72,15 @@ class FilterBar extends StatelessWidget {
       firstDate: DateTime(2000),
       lastDate: DateTime(now.year + 5, 12, 31),
       initialDateRange: selection.range ?? monthRange(now),
-      helpText: 'Période personnalisée',
-      saveText: 'Valider',
-      cancelText: 'Annuler',
-      confirmText: 'Valider',
-      fieldStartLabelText: 'Début',
-      fieldEndLabelText: 'Fin',
-      errorInvalidRangeText: 'La fin doit suivre le début.',
-      errorFormatText: 'Date invalide',
-      errorInvalidText: 'Date hors limites',
+      helpText: context.tr('Période personnalisée'),
+      saveText: context.tr('Valider'),
+      cancelText: context.tr('Annuler'),
+      confirmText: context.tr('Valider'),
+      fieldStartLabelText: context.tr('Début'),
+      fieldEndLabelText: context.tr('Fin'),
+      errorInvalidRangeText: context.tr('La fin doit suivre le début.'),
+      errorFormatText: context.tr('Date invalide'),
+      errorInvalidText: context.tr('Date hors limites'),
     );
     if (!context.mounted ||
         picked == null ||
@@ -113,16 +115,17 @@ class FilterBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (expanded) Text('Période', style: theme.textTheme.titleMedium),
+        if (expanded)
+          Text(context.tr('Période'), style: theme.textTheme.titleMedium),
         options([
           period(
-            'Toutes les dates',
+            context.tr('Toutes les dates'),
             range == null,
             () => onChanged(ExpenseFilters.copy(selection)..range = null),
           ),
           for (final (label, dates) in [
-            ('Mois courant', current),
-            ('Mois précédent', previous),
+            (context.tr('Mois courant'), current),
+            (context.tr('Mois précédent'), previous),
           ])
             period(
               label,
@@ -135,14 +138,14 @@ class FilterBar extends StatelessWidget {
           period(
             custom
                 ? '${formatDate(range.start)} – ${formatDate(range.end)}'
-                : 'Personnalisé',
+                : context.tr('Personnalisé'),
             custom,
             () => _pickCustomRange(context),
           ),
         ]),
         if (expanded) ...[
           const SizedBox(height: kSpace12),
-          Text('Catégorie', style: theme.textTheme.titleMedium),
+          Text(context.tr('Catégorie'), style: theme.textTheme.titleMedium),
         ],
         options([
           CategoryChip(

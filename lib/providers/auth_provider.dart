@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
@@ -23,9 +22,9 @@ class AuthProvider extends ChangeNotifier {
     AuthService? authService,
     SessionService? sessionService,
     UserRepository? userRepository,
-  })  : _authService = authService ?? AuthService(),
-        _sessionService = sessionService ?? SessionService(),
-        _userRepository = userRepository ?? UserRepository();
+  }) : _authService = authService ?? AuthService(),
+       _sessionService = sessionService ?? SessionService(),
+       _userRepository = userRepository ?? UserRepository();
 
   String? get userId => _userId;
   String? get username => _username;
@@ -69,6 +68,29 @@ class AuthProvider extends ChangeNotifier {
       _isInitialized = true;
       notifyListeners();
     }
+  }
+
+  Future<void> local() async {
+    if (await _userRepository.findById('local') == null) {
+      await _userRepository.createUser(
+        id: 'local',
+        username: 'local:device',
+        name: 'Sur cet appareil',
+        passwordHash: '',
+        passwordSalt: '',
+        createdAt: DateTime.now().toIso8601String(),
+      );
+    }
+    await activate('local');
+  }
+
+  Future<void> activate(String id) async {
+    final user = await _userRepository.findById(id);
+    if (user == null) throw StateError('Profil introuvable');
+    await _sessionService.saveSession(id);
+    _setUser(user);
+    _errorMessage = null;
+    notifyListeners();
   }
 
   Future<bool> register({
@@ -116,19 +138,13 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> login({required String email, required String password}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final id = await _authService.login(
-        email: email,
-        password: password,
-      );
+      final id = await _authService.login(email: email, password: password);
 
       if (id == null) {
         _errorMessage = 'Email ou password incorrect.';

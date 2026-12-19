@@ -14,17 +14,22 @@ import 'package:smart_expense_ai/providers/expense_provider.dart';
 import 'package:smart_expense_ai/services/stats_service.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
 
-String dailyText(AllowanceInfo a) {
+String dailyText(AllowanceInfo a, {String Function(String)? translate}) {
+  String tr(String key) => translate?.call(key) ?? key;
   if (a.limit == null) {
-    return 'Définissez un budget mensuel.';
+    return tr('Définissez un budget mensuel.');
   }
   if (a.mode == CoachMode.overBudget) {
-    return 'Budget épuisé : dépassement de ${formatMad(a.excess)}. Limitez les achats au nécessaire.';
+    return tr(
+      'Budget épuisé : dépassement de {amount}. Limitez les achats au nécessaire.',
+    ).replaceAll('{amount}', (formatMad(a.excess)).toString());
   }
   if (a.leftToday < 0) {
-    return 'Aujourd’hui : dépassement de ${formatMad(-a.leftToday)}';
+    return tr('Aujourd’hui : dépassement de {amount}')
+        .replaceAll('{amount}', (formatMad(-a.leftToday)).toString());
   }
-  return 'Aujourd’hui : ≈ ${a.leftToday.floor()} MAD disponibles';
+  return tr('Aujourd’hui : ≈ {amount} MAD disponibles')
+      .replaceAll('{amount}', (a.leftToday.floor()).toString());
 }
 
 String purchaseText(AllowanceInfo a, double amount) {
@@ -226,7 +231,8 @@ class CoachProvider extends ChangeNotifier {
         if (generation != _generation) return;
         if (error is InvalidCoachCode) {
           _code = null;
-          networkNotice = 'Code incorrect ou expiré. Réactivez le mode en ligne avec le code du serveur.';
+          networkNotice =
+              'Accès Cloud expiré. Reconnectez-vous dans les paramètres.';
         } else {
           final reason = switch (error) {
             CoachRateLimit() => 'Limite de requêtes atteinte.',

@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -26,44 +28,49 @@ class QuickActions extends StatelessWidget {
             .push(MaterialPageRoute<void>(builder: (_) => screen));
     final actions = <(String, IconData, Color, VoidCallback)>[
       (
-        'Ajouter',
+        context.tr('Ajouter'),
         Icons.add_rounded,
         AppColors.lime,
         () => Navigator.pushNamed(context, Routes.form),
       ),
       if (onExpenses != null)
         (
-          'Liste',
+          context.tr('Liste'),
           Icons.receipt_long_rounded,
           categoryBackgroundColor('Transport'),
           onExpenses!,
         ),
       if (onStats != null)
-        ('Stats', Icons.donut_large_rounded, AppColors.ai, onStats!),
+        (
+          context.tr('Stats'),
+          Icons.donut_large_rounded,
+          AppColors.ai,
+          onStats!,
+        ),
       if (onBudget != null)
         (
-          'Budget',
+          context.tr('Budget'),
           Icons.savings_outlined,
           categoryBackgroundColor('Alimentation'),
           onBudget!,
         ),
       if (kIsWeb || context.read<PhotoExpenseProvider?>() != null)
         (
-          'Scanner',
+          context.tr('Scanner'),
           Icons.document_scanner_outlined,
           categoryBackgroundColor('Loisirs'),
           () => openScanner(context),
         ),
       if (context.read<CoachProvider?>() != null)
         (
-          'Coach',
+          context.tr('Coach'),
           Icons.insights_rounded,
           AppColors.ai,
           () => open(const CoachScreen()),
         ),
       if (context.read<CaptureProvider?>() != null)
         (
-          'Wallet',
+          context.tr('Wallet'),
           Icons.wallet_outlined,
           categoryBackgroundColor('Santé'),
           () => open(const WalletCaptureScreen()),

@@ -1,3 +1,4 @@
+import '../repositories/cloud_expense_repository.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
@@ -20,7 +21,7 @@ class DatabaseHelper {
 
   Database? _database;
 
-  static const int _databaseVersion = 2;
+  static const int _databaseVersion = 3;
   static const String _databaseName = 'smart_expense_ai.db';
 
   Future<Database> get database async {
@@ -125,6 +126,7 @@ class DatabaseHelper {
       )
     ''');
 
+    await installSync(db);
     await db.execute('''
       CREATE INDEX idx_expenses_user_date
       ON expenses(user_id, date)
@@ -136,6 +138,7 @@ class DatabaseHelper {
     int oldVersion,
     int newVersion,
   ) async {
+    if (oldVersion < 3) await installSync(db);
     if (oldVersion < 2) {
       await db.execute('''
         ALTER TABLE users

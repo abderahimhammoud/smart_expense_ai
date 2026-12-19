@@ -1,3 +1,8 @@
+import 'language.dart';
+import 'repositories/cloud_expense_repository.dart';
+import 'services/cloud_session.dart';
+import 'database/database_helper.dart';
+
 import 'dart:async';
 
 import 'package:smart_expense_ai/photo_expense/android_scan.dart';
@@ -33,8 +38,11 @@ import 'routes.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final repository = CloudExpenseRepository(DatabaseHelper.instance);
   final storage = StorageService();
   final mode = await ThemeProvider.loadMode(storage);
+  final language = AppLanguage();
+  await language.load();
 
   final labs = AiLabsProvider();
   final coachSettings = labs.coach ? CoachSettingsProvider(storage) : null;
@@ -43,10 +51,13 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: labs),
+        ChangeNotifierProvider.value(value: language),
         ChangeNotifierProvider(
           create: (_) => ThemeProvider(storage: storage, initial: mode),
         ),
-        ChangeNotifierProvider(create: (_) => ExpenseProvider()),
+        ChangeNotifierProvider(
+          create: (_) => ExpenseProvider(repository: repository),
+        ),
         ChangeNotifierProvider(create: (_) => BudgetProvider()),
         ChangeNotifierProvider(create: (_) => RulesProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()..initialize()),
@@ -62,6 +73,17 @@ Future<void> main() async {
             ),
           ),
         ],
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (context) => CloudSession(
+            context.read<AuthProvider>(),
+            repository,
+            context.read<ExpenseProvider>(),
+            context.read<BudgetProvider>(),
+            context.read<RulesProvider>(),
+            context.read<CoachProvider?>(),
+          ),
+        ),
         if (labs.walletCapture)
           ChangeNotifierProvider(
             lazy: false,
@@ -270,6 +292,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       context.read<CaptureProvider?>()?.sync();
       _coach?.refresh();
+      context.read<CloudSession?>()?.sync();
     }
   }
 
@@ -285,6 +308,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      locale: context.watch<AppLanguage?>()?.locale ?? const Locale('fr'),
+      supportedLocales: AppLanguage.locales,
+      localizationsDelegates: AppLanguage.delegates,
       scaffoldMessengerKey: _messenger,
       navigatorKey: _nav,
       title: 'FinFloussi',

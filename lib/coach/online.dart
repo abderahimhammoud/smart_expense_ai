@@ -4,29 +4,36 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/app_category.dart';
+import '../services/server_client.dart'
+    if (dart.library.io) '../services/server_client_io.dart';
 import 'advice.dart';
 import 'allowance.dart';
 
 class OnlineCoach {
   OnlineCoach(this.endpoint, {http.Client? client})
-    : _client = client ?? http.Client();
+    : _client = client ?? serverClient();
   final Uri endpoint;
   final http.Client _client;
 
   static OnlineCoach? configured() {
+    final uri = endpointUri();
+    return uri == null ? null : OnlineCoach(uri);
+  }
+
+  static Uri? endpointUri() {
     const address = String.fromEnvironment('COACH_URL');
     if (address.isEmpty &&
         kDebugMode &&
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android) {
-      return OnlineCoach(Uri.parse('http://127.0.0.1:8787/coach'));
+      return Uri.parse('http://127.0.0.1:8787/coach');
     }
     final uri = Uri.tryParse(address);
     return uri != null &&
             uri.scheme == 'https' &&
             uri.host.isNotEmpty &&
             uri.userInfo.isEmpty
-        ? OnlineCoach(uri)
+        ? uri
         : null;
   }
 
@@ -74,7 +81,9 @@ class OnlineCoach {
         .send(request)
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 30));
-    if (result.statusCode == 401) throw const InvalidCoachCode();
+    if (result.statusCode == 401 || result.statusCode == 403) {
+      throw const InvalidCoachCode();
+    }
     if (result.statusCode == 429) throw const CoachRateLimit();
     if (result.statusCode != 200) throw const CoachUnavailable();
     final data = jsonDecode(utf8.decode(result.bodyBytes));

@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,12 +23,14 @@ class SettingsRulesCard extends StatelessWidget {
         children: [
           SettingsAction(
             icon: Icons.auto_awesome_motion_outlined,
-            title: 'Règles personnelles',
+            title: context.tr('Règles personnelles'),
             detail: rules.isEmpty
-                ? 'Aucune règle personnalisée.'
+                ? context.tr('Aucune règle personnalisée.')
                 : rules.length == 1
-                ? '1 règle personnalisée'
-                : '${rules.length} règles personnalisées',
+                ? context.tr('1 règle personnalisée')
+                : context
+                      .tr('{count} règles personnalisées')
+                      .replaceAll('{count}', rules.length.toString()),
             tint: categoryBackgroundColor('Transport'),
           ),
           for (final rule in rules)
@@ -56,7 +60,7 @@ class SettingsRulesCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         Text(
-                          rule.category,
+                          context.tr(rule.category),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -65,11 +69,17 @@ class SettingsRulesCard extends StatelessWidget {
                   ConfirmAction(
                     key: ValueKey(rule),
                     compact: true,
-                    label: 'Supprimer la règle ${rule.keyword}',
-                    question: 'Supprimer cette règle ?',
-                    detail:
-                        '« ${rule.keyword} » ne sera plus associé à ${rule.category} par cette règle. Les dépenses existantes seront conservées.',
-                    action: 'Supprimer',
+                    label: context
+                        .tr('Supprimer la règle {word}')
+                        .replaceAll('{word}', rule.keyword),
+                    question: context.tr('Supprimer cette règle ?'),
+                    detail: context
+                        .tr(
+                          '« {word} » ne sera plus associé à {category} par cette règle. Les dépenses existantes seront conservées.',
+                        )
+                        .replaceAll('{category}', context.tr(rule.category))
+                        .replaceAll('{word}', rule.keyword),
+                    action: context.tr('Supprimer'),
                     onConfirm: () {
                       if (provider.userId == owner) provider.removeRule(rule);
                     },
@@ -83,14 +93,16 @@ class SettingsRulesCard extends StatelessWidget {
               _RuleEditor(provider: provider, owner: owner),
             ),
             icon: const Icon(Icons.add),
-            label: const Text('Ajouter une règle'),
+            label: Text(context.tr('Ajouter une règle')),
           ),
           if (rules.length > 1)
             ConfirmAction(
-              label: 'Réinitialiser les règles',
-              question: 'Supprimer toutes vos règles ?',
-              detail: 'Seules les règles par défaut resteront disponibles. Vos dépenses ne changeront pas.',
-              action: 'Réinitialiser',
+              label: context.tr('Réinitialiser les règles'),
+              question: context.tr('Supprimer toutes vos règles ?'),
+              detail: context.tr(
+                'Seules les règles par défaut resteront disponibles. Vos dépenses ne changeront pas.',
+              ),
+              action: context.tr('Réinitialiser'),
               onConfirm: () {
                 if (owner == provider.userId) provider.resetDefaults();
               },
@@ -126,7 +138,9 @@ class _RuleEditorState extends State<_RuleEditor> {
       done = true;
       Navigator.pop(context);
     } else {
-      setState(() => error = 'Mot-clé invalide ou règle déjà existante.');
+      setState(
+        () => error = context.tr('Mot-clé invalide ou règle déjà existante.'),
+      );
     }
   }
 
@@ -134,11 +148,14 @@ class _RuleEditorState extends State<_RuleEditor> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('Nouvelle règle', style: Theme.of(context).textTheme.titleLarge),
+      Text(
+        context.tr('Nouvelle règle'),
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
       const SizedBox(height: kSpace16),
       TextField(
         decoration: InputDecoration(
-          labelText: 'Mot-clé',
+          labelText: context.tr('Mot-clé'),
           errorText: error,
           errorMaxLines: 6,
         ),
@@ -153,10 +170,10 @@ class _RuleEditorState extends State<_RuleEditor> {
         initialValue: category,
         isExpanded: true,
         itemHeight: null,
-        decoration: const InputDecoration(labelText: 'Catégorie'),
+        decoration: InputDecoration(labelText: context.tr('Catégorie')),
         items: [
           for (final name in AppCategory.names)
-            DropdownMenuItem(value: name, child: Text(name)),
+            DropdownMenuItem(value: name, child: Text(context.tr(name))),
         ],
         onChanged: (v) {
           if (v != null) {
@@ -168,10 +185,10 @@ class _RuleEditorState extends State<_RuleEditor> {
         },
       ),
       const SizedBox(height: kSpace16),
-      FilledButton(onPressed: save, child: const Text('Enregistrer')),
+      FilledButton(onPressed: save, child: Text(context.tr('Enregistrer'))),
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annuler'),
+        child: Text(context.tr('Annuler')),
       ),
     ],
   );

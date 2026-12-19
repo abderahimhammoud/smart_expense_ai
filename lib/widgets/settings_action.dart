@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -41,7 +43,7 @@ class _ConfirmActionState extends State<ConfirmAction> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+              child: Text(context.tr('Annuler')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -62,8 +64,10 @@ class _ConfirmActionState extends State<ConfirmAction> {
     } catch (_) {
       if (messenger.mounted) {
         messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Impossible de terminer cette action. Réessayez.'),
+          SnackBar(
+            content: Text(
+              context.tr('Impossible de terminer cette action. Réessayez.'),
+            ),
           ),
         );
       }

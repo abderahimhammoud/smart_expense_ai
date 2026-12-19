@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:async';
 
 import '../providers/expense_provider.dart';
@@ -577,14 +579,14 @@ class PhotoSettings extends StatelessWidget {
               rate = double.tryParse((s ?? '').replaceAll(',', '.'));
               return rate != null && rate!.isFinite && rate! > 0
                   ? null
-                  : 'Taux invalide';
+                  : context.tr('Taux invalide');
             },
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(context.tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
@@ -593,7 +595,7 @@ class PhotoSettings extends StatelessWidget {
                 Navigator.pop(ctx);
               }
             },
-            child: const Text('Enregistrer'),
+            child: Text(context.tr('Enregistrer')),
           ),
         ],
       ),
@@ -608,36 +610,40 @@ class PhotoSettings extends StatelessWidget {
       child: ExpansionTile(
         expansionAnimationStyle: AppMotion.overlay(context),
         leading: const Icon(Icons.document_scanner_outlined),
-        title: const Text('Photo en dépense'),
-        subtitle: const Text('Scanner et gérer les reçus'),
+        title: Text(context.tr('Photo en dépense')),
+        subtitle: Text(context.tr('Scanner et gérer les reçus')),
         children: [
           ListTile(
-            title: const Text('Scanner'),
+            title: Text(context.tr('Scanner')),
             onTap: () => openScanner(context),
           ),
           SwitchListTile(
-            title: const Text('Proposer l’ajout rapide après vérification'),
+            title: Text(
+              context.tr('Proposer l’ajout rapide après vérification'),
+            ),
             value: p.autoSave,
             onChanged: (v) => p.configure(auto: v),
           ),
           SwitchListTile(
-            title: const Text('Conserver la photo'),
-            subtitle: const Text('Copie locale pendant 60 jours maximum'),
+            title: Text(context.tr('Conserver la photo')),
+            subtitle: Text(context.tr('Copie locale pendant 60 jours maximum')),
             value: p.keepPhoto,
             onChanged: (v) => p.configure(keep: v),
           ),
           for (final rate in p.rates.entries)
             ListTile(
               title: Text('1 ${rate.key} ≈ ${rate.value} MAD'),
-              subtitle: const Text('Taux indicatif'),
+              subtitle: Text(context.tr('Taux indicatif')),
               trailing: const Icon(Icons.edit_outlined),
               onTap: () => edit(context, p, rate.key),
             ),
           ConfirmAction(
-            label: 'Effacer les données de scan',
-            question: 'Supprimer les photos et les données de scan ?',
-            detail: 'Les dépenses seront conservées.',
-            action: 'Effacer',
+            label: context.tr('Effacer les données de scan'),
+            question: context.tr(
+              'Supprimer les photos et les données de scan ?',
+            ),
+            detail: context.tr('Les dépenses seront conservées.'),
+            action: context.tr('Effacer'),
             onConfirm: p.clear,
           ),
         ],

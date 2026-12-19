@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -62,8 +64,8 @@ class SpendingPanel extends StatelessWidget {
                             children: [
                               Text(
                                 info == null
-                                    ? 'Total général'
-                                    : 'Total dépensé',
+                                    ? context.tr('Total général')
+                                    : context.tr('Total dépensé'),
                                 style: const TextStyle(
                                   color: Color(0xFFBFE8FF),
                                   fontWeight: FontWeight.w600,
@@ -129,9 +131,15 @@ class SpendingPanel extends StatelessWidget {
                         runSpacing: 12,
                         alignment: WrapAlignment.spaceBetween,
                         children: [
-                          _metric('Budget mensuel', info.limit, Colors.white),
                           _metric(
-                            'Budget restant',
+                            context,
+                            context.tr('Budget mensuel'),
+                            info.limit,
+                            Colors.white,
+                          ),
+                          _metric(
+                            context,
+                            context.tr('Budget restant'),
                             info.remaining,
                             info.isExceeded
                                 ? const Color(0xFFFFB7A9)
@@ -150,7 +158,12 @@ class SpendingPanel extends StatelessWidget {
     );
   }
 
-  Widget _metric(String label, double? amount, Color color) => Column(
+  Widget _metric(
+    BuildContext context,
+    String label,
+    double? amount,
+    Color color,
+  ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -160,7 +173,7 @@ class SpendingPanel extends StatelessWidget {
       ),
       const SizedBox(height: 4),
       Text(
-        amount == null ? 'Non défini' : formatMad(amount),
+        amount == null ? context.tr('Non défini') : formatMad(amount),
         style: TextStyle(
           color: color,
           fontSize: 17,

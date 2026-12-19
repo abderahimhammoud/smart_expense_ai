@@ -51,3 +51,6 @@ app.*.map.json
 pubspec.lock
 .env
 .env.*
+
+finfloussi.sqlite*
+server/.lan/

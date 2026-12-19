@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
 
@@ -58,10 +60,10 @@ class ModernBottomNav extends StatelessWidget {
                       for (int i = 0; i < _tabs.length; i++) ...[
                         if (i == 2)
                           Semantics(
-                            label: 'Ajouter une dépense',
+                            label: context.tr('Ajouter une dépense'),
                             button: true,
                             child: Tooltip(
-                              message: 'Ajouter une dépense',
+                              message: context.tr('Ajouter une dépense'),
                               excludeFromSemantics: true,
                               child: FloatingActionButton(
                                 heroTag: 'home_shell_add_expense',
@@ -102,7 +104,8 @@ class ModernBottomNav extends StatelessWidget {
     bool labels,
     bool compact,
   ) {
-    final (icon, activeIcon, name, shortName) = _tabs[index];
+    final (icon, activeIcon, title, short) = _tabs[index];
+    final name = context.tr(title), shortName = context.tr(short);
     final active = selectedIndex == index;
     final theme = NavigationBarTheme.of(context);
     final colors = Theme.of(context).colorScheme;

@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/app_category.dart';
@@ -30,7 +32,7 @@ class CategoryPickerGrid extends StatelessWidget {
         );
         double widest = 0;
         for (final name in AppCategory.names) {
-          painter.text = TextSpan(text: name, style: style);
+          painter.text = TextSpan(text: context.tr(name), style: style);
           painter.layout();
           if (painter.width > widest) widest = painter.width;
         }
@@ -109,7 +111,11 @@ class CategoryPickerGrid extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: kSpace4),
-                          Text(name, style: style, textAlign: TextAlign.center),
+                          Text(
+                            context.tr(name),
+                            style: style,
+                            textAlign: TextAlign.center,
+                          ),
                         ],
                       ),
                     ),

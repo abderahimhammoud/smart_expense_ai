@@ -1,3 +1,5 @@
+[Local et Cloud Premium — configuration et démonstration](docs/cloud.md)
+
 # SmartExpense AI
 
 ## Capture Wallet facultative sur Android

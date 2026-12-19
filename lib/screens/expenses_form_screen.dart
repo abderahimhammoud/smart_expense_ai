@@ -1,3 +1,7 @@
+import '../language.dart';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
@@ -123,6 +127,35 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     super.dispose();
   }
 
+  bool _listening = false;
+  Future<void> _dictate() async {
+    final before = _descriptionController.text;
+    setState(() => _listening = true);
+    String? text;
+    try {
+      text = await const MethodChannel('finfloussi/voice')
+          .invokeMethod<String>('dictate');
+    } on PlatformException {
+      text = null;
+    } on MissingPluginException {
+      text = null;
+    }
+    if (!mounted) return;
+    setState(() => _listening = false);
+    if (text == null || text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Dictée indisponible. Vérifiez le micro et la reconnaissance hors ligne en français (Android 12+).',
+          ),
+        ),
+      );
+    } else if (before == _descriptionController.text) {
+      _descriptionController.text = '$before $text'.trim();
+      _onDescriptionChanged(_descriptionController.text);
+    }
+  }
+
   void _onDescriptionChanged(String value) {
     _descriptionDebounce?.cancel();
     final text = value.trim();
@@ -191,9 +224,9 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       context: context,
       initialDate: _selectedDate.isAfter(lastDate) ? lastDate : _selectedDate,
       firstDate: DateTime(2020),
-      helpText: 'Choisir la date',
-      cancelText: 'Annuler',
-      confirmText: 'Valider',
+      helpText: context.tr('Choisir la date'),
+      cancelText: context.tr('Annuler'),
+      confirmText: context.tr('Valider'),
       lastDate: lastDate,
     );
 
@@ -248,7 +281,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
         !provider.all.any((item) => item.id == widget.expense!.id)) {
       setState(() => _saving = false);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Cette dépense n’existe plus.')),
+        SnackBar(content: Text(context.tr('Cette dépense n’existe plus.'))),
       );
       return;
     }
@@ -305,7 +338,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     AppMotion.feedback(context, confirm: true);
     Navigator.pop(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('Dépense enregistrée')),
+      SnackBar(content: Text(context.tr('Dépense enregistrée'))),
       snackBarAnimationStyle: AppMotion.overlay(context),
     );
   }
@@ -318,7 +351,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
         (scan != null && photos != null && !photos.owns(scan))) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Session terminée')),
+        body: Center(child: Text(context.tr('Session terminée'))),
       );
     }
     final id = widget.expense?.id;
@@ -328,10 +361,10 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       appBar: brandBar(
         context,
         scan != null
-            ? 'Vérifier la dépense'
+            ? context.tr('Vérifier la dépense')
             : _isEditing
-            ? 'Modifier la dépense'
-            : 'Nouvelle dépense',
+            ? context.tr('Modifier la dépense')
+            : context.tr('Nouvelle dépense'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -351,11 +384,26 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   key: const ValueKey('expense-description'),
                   controller: _descriptionController,
                   onChanged: _onDescriptionChanged,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    hintText: 'Ex. Courses du marché',
+                  decoration: InputDecoration(
+                    suffixIcon:
+                        !kIsWeb &&
+                            defaultTargetPlatform == TargetPlatform.android
+                        ? IconButton(
+                            tooltip: _listening
+                                ? context.tr('Parlez…')
+                                : context.tr(
+                                    'Dicter la description hors ligne',
+                                  ),
+                            onPressed: _listening ? null : _dictate,
+                            icon: Icon(
+                              _listening ? Icons.graphic_eq : Icons.mic_none,
+                            ),
+                          )
+                        : null,
+                    labelText: context.tr('Description'),
+                    hintText: context.tr('Ex. Courses du marché'),
                     hintMaxLines: 3,
-                    prefixIcon: Icon(Icons.edit_note_rounded),
+                    prefixIcon: const Icon(Icons.edit_note_rounded),
                     errorMaxLines: 8,
                   ),
                   validator: Validators.validateDescription,
@@ -379,7 +427,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                 ),
                 const SizedBox(height: kSpace20),
                 Text(
-                  'Catégorie',
+                  context.tr('Catégorie'),
                   key: _gridKey,
                   style: theme.textTheme.titleMedium,
                 ),
@@ -403,7 +451,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                     onTap: () => _selectDate(field),
                     child: InputDecorator(
                       decoration: InputDecoration(
-                        labelText: 'Date',
+                        labelText: context.tr('Date'),
                         errorMaxLines: 6,
                         prefixIcon: const Icon(Icons.calendar_today),
                         errorText: field.errorText,
@@ -440,29 +488,29 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   TextButton.icon(
                     onPressed: () => photos!.confirm(id),
                     icon: const Icon(Icons.verified_outlined),
-                    label: const Text('Marquer comme vérifié'),
+                    label: Text(context.tr('Marquer comme vérifié')),
                   ),
 
                 if (photos?.enabled == true && !widget.returnDraft)
                   OutlinedButton.icon(
                     onPressed: () => openScanner(context),
                     icon: const Icon(Icons.document_scanner_outlined),
-                    label: const Text('Scanner un ticket'),
+                    label: Text(context.tr('Scanner un ticket')),
                   ),
                 if (scan != null)
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Annuler'),
+                    child: Text(context.tr('Annuler')),
                   ),
                 const SizedBox(height: kSpace12),
                 ElevatedButton(
                   onPressed: _saving ? null : _saveExpense,
                   child: Text(
                     scan != null
-                        ? 'Enregistrer'
+                        ? context.tr('Enregistrer')
                         : _isEditing
-                        ? 'Enregistrer les modifications'
-                        : 'Enregistrer la dépense',
+                        ? context.tr('Enregistrer les modifications')
+                        : context.tr('Enregistrer la dépense'),
                     textAlign: TextAlign.center,
                   ),
                 ),

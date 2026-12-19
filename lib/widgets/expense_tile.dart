@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
@@ -83,7 +85,7 @@ class ExpenseTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${_formatDate(onDetails == null ? expense.date : expense.date.toLocal())} • ${expense.category}',
+                      '${_formatDate(onDetails == null ? expense.date : expense.date.toLocal())} • ${context.tr(expense.category)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

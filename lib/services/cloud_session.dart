@@ -1,0 +1,317 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../coach/online.dart';
+import '../coach/provider.dart';
+import '../providers/auth_provider.dart';
+import '../providers/budget_provider.dart';
+import '../providers/expense_provider.dart';
+import '../providers/rules_provider.dart';
+import '../repositories/cloud_expense_repository.dart';
+import '../repositories/user_repository.dart';
+import 'server_client.dart' if (dart.library.io) 'server_client_io.dart';
+
+class CloudSession extends ChangeNotifier {
+  CloudSession(
+    this.auth,
+    this.store,
+    this.expenses,
+    this.budgets,
+    this.rules,
+    this.coach, {
+    this.clientFactory = serverClient,
+  }) {
+    timer = Timer.periodic(const Duration(seconds: 30), (_) => sync());
+  }
+  final AuthProvider auth;
+  final CloudExpenseRepository store;
+  final ExpenseProvider expenses;
+  final BudgetProvider budgets;
+  final RulesProvider rules;
+  final CoachProvider? coach;
+  final http.Client Function() clientFactory;
+  late final Timer timer;
+  String? _token;
+  String? _owner;
+  bool _premium = false;
+  bool _needsConsent = false;
+  bool get signedIn => _owner == auth.userId && _token != null;
+  bool get premium => signedIn && _premium;
+  bool get needsConsent => premium && _needsConsent;
+  bool busy = false;
+  String status = 'Reconnectez-vous pour synchroniser';
+  // Only the online coach needs access to a bearer outside this class.
+  String? get token => premium ? _token : null;
+  bool get cached => auth.userId?.startsWith('cloud:') == true;
+
+  Future<void> _flush() =>
+      Future.wait([expenses.saved, budgets.saved, rules.saved]);
+
+  Future<Row> _post(String path, Row body, [String? bearer]) async {
+    final uri = OnlineCoach.endpointUri();
+    if (uri == null) throw StateError('Serveur Cloud non configuré.');
+    final client = clientFactory();
+    try {
+      final request = http.Request('POST', uri.resolve(path))
+        ..followRedirects = false
+        ..headers.addAll({
+          'Content-Type': 'application/json',
+          if (bearer != null) 'Authorization': 'Bearer $bearer',
+        })
+        ..bodyBytes = utf8.encode(jsonEncode(body));
+      late final http.Response response;
+      try {
+        response = await client
+            .send(request)
+            .then(http.Response.fromStream)
+            .timeout(const Duration(seconds: 15));
+      } on Exception {
+        throw const ServerUnavailable();
+      }
+      if (response.statusCode == 401 && path == 'login') {
+        throw const LoginRejected();
+      }
+      if (response.statusCode == 409) {
+        throw StateError(
+          'Cet e-mail est déjà utilisé. Connectez-vous à votre compte.',
+        );
+      }
+      if (response.statusCode == 404) {
+        throw StateError(
+          path == 'demo-payment'
+              ? 'Simulation indisponible. Lancez wifi.cmd -DemoPayments sur le PC.'
+              : 'Redémarrez le serveur Wi-Fi avec la dernière version.',
+        );
+      }
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        if (bearer != null && bearer == _token) {
+          if (response.statusCode == 401) {
+            _forget();
+          } else {
+            await _setPlan(_owner!, false);
+          }
+        }
+        throw StateError(
+          response.statusCode == 403
+              ? 'Abonnement Premium requis.'
+              : 'Identifiants incorrects ou session expirée.',
+        );
+      }
+      if (response.statusCode == 429) {
+        throw StateError('Trop de demandes. Réessayez dans une minute.');
+      }
+      if (response.statusCode != 200) throw const FormatException();
+      return jsonDecode(utf8.decode(response.bodyBytes)) as Row;
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<bool> connect(
+    String email,
+    String password,
+    Future<bool?> Function(bool premium) consent, {
+    bool register = false,
+  }) async {
+    if (busy) return false;
+    busy = true;
+    notifyListeners();
+    try {
+      final source = auth.userId;
+      final users = UserRepository(databaseHelper: store.store);
+      late final Row login;
+      try {
+        login = await _post(register ? 'register' : 'login', {
+          'email': email.trim().toLowerCase(),
+          'password': password,
+        });
+      } catch (error) {
+        if (!register &&
+            !cached &&
+            (error is LoginRejected || error is ServerUnavailable) &&
+            await users.findByEmail(email) != null &&
+            auth.userId == source &&
+            await auth.login(email: email, password: password)) {
+          return true;
+        }
+        rethrow;
+      }
+      final user = 'cloud:${login['id']}';
+      final paid = login['premium'] == true;
+      if (cached && user != source) {
+        throw StateError('Déconnectez-vous avant de changer de compte.');
+      }
+      await _flush();
+      String? copy;
+      final local = source ?? 'local';
+      final existing = await users.findById(user);
+      if (!cached && existing == null && await store.hasData(local)) {
+        final answer = await consent(paid);
+        if (answer == null) {
+          unawaited(_revoke(login['token'] as String));
+          return false;
+        }
+        if (answer) copy = local;
+      }
+      if (auth.userId != source) return false;
+      await store.prepare(user, login['email'] as String, copy);
+      final prefs = await SharedPreferences.getInstance();
+      _needsConsent =
+          existing != null && (prefs.getBool('localOnly:$user') ?? false);
+      await _setPlan(user, paid);
+      await auth.activate(user);
+      _owner = user;
+      _token = login['token'] as String;
+      status = paid ? 'Synchronisation en attente' : 'Données sur cet appareil';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+    if (premium) unawaited(sync());
+    return true;
+  }
+
+  Future<void> simulatePayment() async {
+    if (!signedIn || busy || premium) {
+      throw StateError('Vérifiez le statut du compte et réessayez.');
+    }
+    final bearer = _token!;
+    busy = true;
+    notifyListeners();
+    try {
+      final receipt = await _post('demo-payment', {
+        'amountMad': 29,
+        'method': 'demo-card',
+        'confirm': true,
+      }, bearer);
+      if (!signedIn ||
+          _token != bearer ||
+          'cloud:${receipt['id']}' != _owner ||
+          receipt['premium'] != true ||
+          receipt['simulated'] != true) {
+        throw StateError('Paiement non confirmé. Actualisez votre profil.');
+      }
+      await _setPlan(_owner!, true);
+      status = 'Premium activé · données sur cet appareil';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _setPlan(String user, bool paid) async {
+    _premium = paid;
+    if (!paid) {
+      coach?.setOnline(null);
+      _needsConsent = true;
+      await (await SharedPreferences.getInstance()).setBool(
+        'localOnly:$user',
+        true,
+      );
+    }
+  }
+
+  Future<void> allowSync() async {
+    if (!needsConsent || busy) return;
+    final user = _owner;
+    await (await SharedPreferences.getInstance()).remove('localOnly:$user');
+    if (_owner != user || !premium) return;
+    _needsConsent = false;
+    await sync();
+  }
+
+  Future<void> sync() async {
+    final bearer = signedIn ? _token : null;
+    final user = _owner;
+    if (busy || bearer == null || user == null) return;
+    busy = true;
+    status = 'Vérification du compte…';
+    notifyListeners();
+    try {
+      final profile = await _post('profile', {}, bearer);
+      if (_token != bearer || !signedIn || 'cloud:${profile['id']}' != user) {
+        return;
+      }
+      final paid = profile['premium'] == true;
+      if (paid != _premium) await _setPlan(user, paid);
+      if (!paid || needsConsent) {
+        status = 'Données sur cet appareil';
+        return;
+      }
+      status = 'Synchronisation…';
+      await _flush();
+      final changes = await store.pending(user);
+      if (token != bearer) return;
+      final response = await _post('sync', {'changes': changes}, bearer);
+      if (token != bearer) return;
+      if (await store.merge(
+        user,
+        changes,
+        (response['records'] as List).cast<Row>(),
+      )) {
+        await Future.wait([
+          expenses.refreshFromDisk(user),
+          budgets.refreshFromDisk(user),
+          rules.refreshFromDisk(user),
+        ]);
+      }
+      status = (await store.pending(user)).isEmpty
+          ? 'Sauvegarde à jour'
+          : 'Modifications en attente';
+    } catch (_) {
+      status = !signedIn
+          ? 'Reconnectez-vous pour vérifier votre compte'
+          : 'Hors ligne · dernier statut connu';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  void _forget() {
+    _premium = false;
+    _needsConsent = false;
+    _token = null;
+    _owner = null;
+    coach?.setOnline(null);
+    status = 'Reconnectez-vous pour synchroniser';
+  }
+
+  Future<void> disconnect(bool erase) async {
+    final user = auth.userId;
+    if (!cached || user == null) return;
+    final bearer = _token;
+    _forget();
+    if (bearer != null) unawaited(_revoke(bearer));
+    await _flush();
+    if (erase) await store.discard(user);
+    await auth.logout();
+    notifyListeners();
+  }
+
+  Future<void> _revoke(String bearer) async {
+    try {
+      await _post('logout', {}, bearer);
+    } catch (_) {
+      /* Offline sessions expire on the server. */
+    }
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+}
+
+class LoginRejected implements Exception {
+  const LoginRejected();
+}
+
+class ServerUnavailable implements Exception {
+  const ServerUnavailable();
+}

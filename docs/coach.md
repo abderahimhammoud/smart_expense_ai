@@ -2,11 +2,7 @@
 
 ## Online coach
 
-For the Android debug build, connect one phone over USB with debugging enabled. Run `.\server\start.cmd` from the project root on Windows with Node.js 22+ installed. Enter a fresh OpenAI API key at the hidden prompt. Keep the terminal open. On the phone open **Coach → Coach en ligne · OpenAI**, read the sharing notice and enter the eight-digit code printed by the server. Ask a question in the Questions section. Stop the service with Ctrl+C. Restart the launcher after disconnecting USB. Each server restart changes the pairing code.
-
-The service listens only on 127.0.0.1:8787 and uses ADB reverse. The phone stores the pairing code in memory. No API key belongs in the app, Git, or Dart defines. The service calls the OpenAI Responses API with GPT-5 mini and store=false. On a model_not_found 404, it tries GPT-5.4 nano and GPT-5 nano and remembers the first successful model until restart. Other HTTP errors do not trigger another request. Restart the launcher after server changes and pair again with the new code. API usage can incur charges. Each request is independent and contains only the typed question, monthly limit, spend totals, remaining fixed costs, balances, days left, projection and predefined category totals. Do not include sensitive details in questions. The service does not log request bodies. The coach cannot change expenses or budgets. Offline advice remains available when requests fail.
-
-For standalone use, host the service behind an authenticated HTTPS gateway with per-user access controls and quotas. Configure the full endpoint with `--dart-define=COACH_URL=https://your-host.example/coach`. The local pairing launcher is for personal testing only. Release builds have no default server. Disable the integration with `--dart-define=COACH_ONLINE=false`.
+Follow the [Cloud setup](cloud.md). Sign in through Settings and enable **Coach en ligne · OpenAI** after reading the sharing notice. The server checks the session and premium flag on each request and allows ten coach questions per account per minute. The API key stays on the server. Each OpenAI request uses store=false and sends the current question and budget aggregates. Avoid sensitive details. Offline advice remains available if a request fails.
 
 ## Implementation plan
 

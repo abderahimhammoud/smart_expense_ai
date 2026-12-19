@@ -1,3 +1,5 @@
+import 'package:smart_expense_ai/services/cloud_session.dart';
+
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
@@ -106,6 +108,21 @@ class _Service extends FakeNotificationCaptureService {
   Future<void> openAccessSettings() async {
     requests++;
   }
+}
+
+class _PremiumSession extends ChangeNotifier implements CloudSession {
+  @override
+  String get token => 'fixture-session';
+  @override
+  bool get premium => true;
+  @override
+  bool get signedIn => true;
+  @override
+  bool get cached => false;
+  @override
+  bool get busy => false;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _SwitchingAuth extends AuthProvider {
@@ -231,6 +248,9 @@ void main() {
           ChangeNotifierProvider(create: (_) => rules),
           ChangeNotifierProvider(create: (_) => theme),
           if (tools) ...[
+            ChangeNotifierProvider<CloudSession>(
+              create: (_) => _PremiumSession(),
+            ),
             ChangeNotifierProvider<AiLabsProvider>(create: (_) => _Labs()),
             ChangeNotifierProvider(create: (_) => coach),
             ChangeNotifierProvider(create: (_) => coach.settings),
@@ -469,7 +489,7 @@ void main() {
     await tap(t, find.text('Annuler'));
     expect(coach.online, isFalse);
     await tap(t, find.text('Coach en ligne · OpenAI'));
-    await t.enterText(find.byType(TextFormField).last, '12345678');
+    expect(find.text('Code du serveur'), findsNothing);
     await tap(t, find.text('Activer'));
     expect(coach.online, isTrue);
     await tap(t, find.text('Coach en ligne · OpenAI'));

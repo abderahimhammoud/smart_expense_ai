@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +16,23 @@ class RulesProvider extends ChangeNotifier {
 
   String? _userId;
 
+  Future<void> get saved => _writeQueue;
+  Future<void> refreshFromDisk(String user) async {
+    final writes = _writeQueue;
+    final generation = _loadGeneration;
+    await writes;
+    final rows = await _repository.getAll(user);
+    if (user != _userId ||
+        generation != _loadGeneration ||
+        writes != _writeQueue) {
+      return;
+    }
+    _userRules
+      ..clear()
+      ..addAll(rows);
+    notifyListeners();
+  }
+
   int _loadGeneration = 0;
 
   Future<void> _writeQueue = Future<void>.value();
@@ -26,8 +42,8 @@ class RulesProvider extends ChangeNotifier {
     List<CategoryRule>? initialUserRules,
     RulesRepository? repository,
     // ignore: prefer_initializing_formals
-  })  : _userId = userId,
-        _repository = repository ?? RulesRepository() {
+  }) : _userId = userId,
+       _repository = repository ?? RulesRepository() {
     if (initialUserRules != null) {
       _userRules.addAll(
         initialUserRules.map((rule) => rule.copyWith(isUser: true)),
@@ -106,19 +122,14 @@ class RulesProvider extends ChangeNotifier {
       return false;
     }
 
-    final userRule = rule.copyWith(
-      keyword: keyword,
-      isUser: true,
-    );
+    final userRule = rule.copyWith(keyword: keyword, isUser: true);
 
     _userRules.add(userRule);
 
     notifyListeners();
 
     // SQLite uniquement si un utilisateur est connecté.
-    _queueWrite(
-      (userId) => _repository.add(userId, userRule),
-    );
+    _queueWrite((userId) => _repository.add(userId, userRule));
 
     return true;
   }
@@ -129,9 +140,7 @@ class RulesProvider extends ChangeNotifier {
     if (removed) {
       notifyListeners();
 
-      _queueWrite(
-        (userId) => _repository.delete(userId, rule),
-      );
+      _queueWrite((userId) => _repository.delete(userId, rule));
     }
   }
 
@@ -141,8 +150,6 @@ class RulesProvider extends ChangeNotifier {
 
     notifyListeners();
 
-    _queueWrite(
-      (userId) => _repository.deleteAll(userId),
-    );
+    _queueWrite((userId) => _repository.deleteAll(userId));
   }
 }

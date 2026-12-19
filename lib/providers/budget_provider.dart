@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -14,6 +13,23 @@ class BudgetProvider extends ChangeNotifier {
 
   String? _userId;
 
+  Future<void> get saved => _writeQueue;
+  Future<void> refreshFromDisk(String user) async {
+    final writes = _writeQueue;
+    final generation = _loadGeneration;
+    await writes;
+    final rows = await _repository.getAll(user);
+    if (user != _userId ||
+        generation != _loadGeneration ||
+        writes != _writeQueue) {
+      return;
+    }
+    _items
+      ..clear()
+      ..addAll(rows);
+    notifyListeners();
+  }
+
   int _loadGeneration = 0;
 
   Future<void> _writeQueue = Future<void>.value();
@@ -23,8 +39,8 @@ class BudgetProvider extends ChangeNotifier {
     List<Budget>? initial,
     BudgetRepository? repository,
     // ignore: prefer_initializing_formals
-  })  : _userId = userId,
-        _repository = repository ?? BudgetRepository() {
+  }) : _userId = userId,
+       _repository = repository ?? BudgetRepository() {
     if (initial != null) {
       _items.addAll(initial);
     }
