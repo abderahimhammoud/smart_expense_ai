@@ -68,14 +68,10 @@ class AndroidPicker implements ImageSourceService {
   Future<String?> pickFromCamera() => _pick(ImageSource.camera);
   @override
   Future<String?> pickFromGallery() => _pick(ImageSource.gallery);
-  Future<String?> recover() => _pick(null);
-  Future<String?> _pick(ImageSource? source) async {
+  // retrieveLostData ne lie pas le fichier à la requête ni au compte.
+  // Seul le retour direct du sélecteur est accepté.
+  Future<String?> _pick(ImageSource source) async {
     try {
-      if (source == null) {
-        final lost = await picker.retrieveLostData();
-        if (lost.exception != null) throw lost.exception!;
-        return lost.files?.firstOrNull?.path;
-      }
       return (await picker.pickImage(
         source: source,
         maxWidth: 1600,

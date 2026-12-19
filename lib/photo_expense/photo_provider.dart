@@ -212,14 +212,12 @@ class PhotoExpenseProvider extends ChangeNotifier {
       }
     }
     storage.onClearScans = clear;
-    if (_account != null && pending != null) {
-      final owner = await storage.loadString(_pendingOwner);
-      if (!_valid(id)) return;
-      if (owner != _key) pending = null;
-    }
+    // Ce marqueur sert uniquement à proposer une nouvelle sélection.
+    final interrupted = pending;
+    if (_account != null) pending = null;
     await _prune(force: true);
     if (!_valid(id)) return;
-    _restored = pending;
+    _restored = interrupted;
     _ready = true;
     notifyListeners();
   }
@@ -227,6 +225,7 @@ class PhotoExpenseProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _operation = null;
     if (storage.onClearScans == clear) storage.onClearScans = null;
     expenses.removeListener(_changed);
     super.dispose();
@@ -263,9 +262,12 @@ class PhotoExpenseProvider extends ChangeNotifier {
     await _persist();
   }
 
-  static const _pendingOwner = 'photo_pending_owner';
   void _changed() {
     if (_account != expenses.userId) {
+      if (pending != null && _ready) {
+        pending = null;
+        unawaited(_persist());
+      }
       _account = expenses.userId;
       _session = Object();
       _initializing = null;
@@ -342,16 +344,10 @@ class PhotoExpenseProvider extends ChangeNotifier {
     error = null;
     notifyListeners();
     String? path;
-    var reviewing = false;
+    ScanResult? reviewed;
     try {
-      if (_account != null) {
-        final key = _key;
-        _writes = _writes
-            .catchError((Object _) {})
-            .then((_) => storage.saveString(_pendingOwner, key));
-        await _writes;
-        if (!active()) return null;
-      }
+      if (!active()) return null;
+      _restored = null;
       pending = source;
       await _persist();
       if (!active()) return null;
@@ -404,9 +400,10 @@ class PhotoExpenseProvider extends ChangeNotifier {
             name.length <= 100 &&
             !r.date.isAfter(DateTime(now.year, now.month, now.day)),
       );
+      final automatic = save && preview == null && _account == null;
       final meta = ScanMeta(
         e.id,
-        save && preview == null ? ScanStatus.autoSaved : ScanStatus.needsReview,
+        automatic ? ScanStatus.autoSaved : ScanStatus.needsReview,
         r.confidence,
         r.documentType,
         source,
@@ -421,14 +418,14 @@ class PhotoExpenseProvider extends ChangeNotifier {
         duplicate,
         path,
       );
-      _owners[result] = session;
+      _owners[result] = operation;
       if (save) _quick[result] = true;
-      if (save && preview == null) {
+      if (automatic) {
         await _add(result, e);
       } else {
-        reviewing = true;
+        reviewed = result;
       }
-      return result;
+      if (automatic && active()) return result;
     } on ScanFailure catch (f) {
       if (active()) error = f;
     } catch (_) {
@@ -441,7 +438,9 @@ class PhotoExpenseProvider extends ChangeNotifier {
         }
       } finally {
         try {
-          if (!reviewing && path != null) await files.release(path);
+          if ((reviewed == null || !active()) && path != null) {
+            await files.release(path);
+          }
         } finally {
           if (active()) {
             busy = false;
@@ -450,14 +449,18 @@ class PhotoExpenseProvider extends ChangeNotifier {
         }
       }
     }
-    return null;
+    if (!active()) return null;
+    return reviewed;
   }
 
   Future<void> finish(ScanResult r, Expense? edited) async {
+    if (_owners[r] == null) return;
+    final current = owns(r);
+    _owners[r] = null;
     try {
-      if (edited != null &&
+      if (current &&
+          edited != null &&
           edited.id == r.expense.id &&
-          _owners[r] == _session &&
           r.meta.status == ScanStatus.needsReview) {
         r.meta.status = ScanStatus.confirmed;
         await _add(r, edited);
@@ -469,9 +472,10 @@ class PhotoExpenseProvider extends ChangeNotifier {
 
   Future<void> _add(ScanResult r, Expense e) async {
     final session = _session;
+    final operation = _operation;
     final store = _photos;
     if (keepPhoto) await store.keep(r.path, e.id);
-    if (!_valid(session)) return;
+    if (!_valid(session) || _operation != operation) return;
     // Garder l’empreinte du document même après une correction dans UI-05.
     _history[e.id] = r.meta;
     expenses.add(e);
@@ -500,7 +504,8 @@ extension ReceiptFlow on PhotoExpenseProvider {
   Object get scanSession => _session;
   bool quickSave(ScanResult r) => _quick[r] == true;
   bool owns(ScanResult result) =>
-      _valid(_session) && _owners[result] == _session;
+      _valid(_session) && _operation != null && _owners[result] == _operation;
+  Object? get activeOperation => busy ? _operation : null;
   Future<ScanResult?> review(
     ScanSource source,
     Future<bool> Function(String) preview, {
