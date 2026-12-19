@@ -88,6 +88,13 @@ class AndroidPicker implements ImageSourceService {
   }
 }
 
+Uint8List receiptJpeg(Uint8List bytes) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) throw const FormatException();
+  final image = img.bakeOrientation(decoded)..exif = img.ExifData();
+  return img.encodeJpg(image, quality: 88);
+}
+
 void _compress((String, String) paths) {
   final decoded = img.decodeImage(File(paths.$1).readAsBytesSync());
   if (decoded == null) throw const FormatException();

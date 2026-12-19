@@ -107,6 +107,19 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   // Ajouter une dépense
+  Future<void> addBatch(List<Expense> entries) {
+    final user = _userId;
+    final write = _writeQueue.then((_) async {
+      if (user != _userId) throw StateError('Session terminée');
+      if (user != null) await _repository.addBatch(user, entries);
+      if (user != _userId) return;
+      _items.addAll(entries);
+      notifyListeners();
+    });
+    _writeQueue = write.catchError((Object _) {});
+    return write;
+  }
+
   void add(Expense expense) {
     _items.add(expense);
     notifyListeners();

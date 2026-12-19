@@ -4,7 +4,7 @@ Au premier démarrage, choisissez **Continuer sans compte**. Les profils locaux 
 
 ## Démonstration Android en Wi-Fi
 
-Connectez le PC et les téléphones au même réseau Wi-Fi de confiance. Le PC héberge le serveur et SQLite. Seul le coach OpenAI nécessite Internet sur le PC. Node.js 24 et OpenSSL (fourni avec Git pour Windows) suffisent pour le serveur.
+Connectez le PC et les téléphones au même réseau Wi-Fi de confiance. Le PC héberge le serveur et SQLite. Le coach OpenAI et le scanner IA Premium nécessitent Internet sur le PC. Node.js 24 et OpenSSL (fourni avec Git pour Windows) suffisent pour le serveur.
 
 Dans PowerShell à la racine du projet, lancez le serveur.
 
@@ -36,7 +36,7 @@ Arrêtez le serveur avec Ctrl+C. Pour autoriser la simulation uniquement pendant
 
 Connectez-vous avec un compte gratuit. Dans **Paramètres → Mon profil → Passer à Premium**, vérifiez l’adresse puis choisissez **Simuler le paiement**. La carte fictive et le montant unique de 29 MAD servent uniquement à la démonstration. Aucun numéro bancaire n’est demandé et aucun débit n’a lieu. Après confirmation, le serveur enregistre réellement le statut Premium. Activez séparément la synchronisation si vous souhaitez transférer les données.
 
-Ce mode permet à tout compte connecté de passer à Premium. Utilisez-le sur un réseau de confiance. Les appels au coach peuvent entraîner des frais OpenAI si une clé est configurée. Relancez sans l’option pour désactiver le paiement simulé. Les comptes déjà passés à Premium le restent.
+Ce mode permet à tout compte connecté de passer à Premium. Utilisez-le sur un réseau de confiance. Les appels au coach et au scanner IA peuvent entraîner des frais OpenAI si une clé est configurée. Relancez sans l’option pour désactiver le paiement simulé. Les comptes déjà passés à Premium le restent.
 
 ### Mot de passe oublié
 

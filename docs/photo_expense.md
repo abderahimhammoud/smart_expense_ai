@@ -13,11 +13,17 @@ The package is smart_expense_ai. No OCR parser, AI badge, LLM client or picker d
 
 ## Run on Android
 
-Android builds include the scanner by default. PHOTO_EXPENSE_ONLINE is reserved and defaults to false. There is no online client, upload, analytics or credential configuration. A build with `--dart-define=PHOTO_EXPENSE=false` creates no scanner or scan controls. The native plugin dependencies are compiled into the app in either case.
+Android builds include the scanner by default. Local scanning is the default for every plan. Signed-in Premium accounts can opt into image analysis using the configured coach server. A build with `--dart-define=PHOTO_EXPENSE=false` creates no scanner or scan controls. The native plugin dependencies are compiled into the app in either case.
 
 In a debug build open Scanner and expand Utiliser un reçu de démo. Android Gradle stages assets/demo_receipts under the debug Flutter asset path only. Regenerate with `python tools/make_demo_receipts.py` after installing Pillow. Expected totals are 39.50 MAD (marche and incline), 120 MAD (restaurant) and 299 MAD (casque). The printed dates may eventually age out. Test without auto-save to see the recognized text.
 
-## From photo to expense
+## Premium image analysis
+
+Enable **Scanner IA · Premium** before picking a photo. Only **Envoyer et analyser avec l’IA** sends the previewed image. The phone re-encodes it as JPEG and clears EXIF. The authenticated `/receipt` route checks the plan and forwards the image to OpenAI with `store: false`. The server needs the same OpenAI key as the coach and a model supporting image input. Image requests share the coach quota. Mask sensitive details before scanning.
+
+Review the proposed purchases and amounts before saving. Probable duplicates start unchecked. A discrepancy between the printed total and the line sum triggers a warning. MAD, EUR and USD are supported. Selected rows commit together in SQLite. If photo retention is enabled, the first selected expense owns the shared local copy. Turn off the switch to scan locally after an online error.
+
+## Local photo to expense
 
 The delegated camera and gallery use image_picker at 1600 pixels maximum on either axis and quality 85. No CAMERA permission is requested or declared. Before the picker opens we record the source. On startup a pending pick triggers retrieveLostData once. A cancellation creates nothing. Recovery depends on the picker returning a file. It cannot restore edits from a review that was already open.
 

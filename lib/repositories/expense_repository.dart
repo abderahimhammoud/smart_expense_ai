@@ -7,24 +7,39 @@ class ExpenseRepository {
   final DatabaseHelper _databaseHelper;
 
   ExpenseRepository({DatabaseHelper? databaseHelper})
-      : _databaseHelper = databaseHelper ?? DatabaseHelper.instance;
+    : _databaseHelper = databaseHelper ?? DatabaseHelper.instance;
 
   Future<void> add(String userId, Expense expense) async {
     final db = await _databaseHelper.database;
 
     await db.insert(
       'expenses',
-      {
-        'user_id': userId,
-        'id': expense.id,
-        'description': expense.description,
-        'amount_mad': expense.amountMad,
-        'date': expense.date.toIso8601String(),
-        'category': expense.category,
-      },
+      _values(userId, expense),
       conflictAlgorithm: ConflictAlgorithm.abort,
     );
   }
+
+  Future<void> addBatch(String userId, List<Expense> expenses) async {
+    final db = await _databaseHelper.database;
+    final batch = db.batch();
+    for (final expense in expenses) {
+      batch.insert(
+        'expenses',
+        _values(userId, expense),
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Map<String, Object> _values(String userId, Expense expense) => {
+    'user_id': userId,
+    'id': expense.id,
+    'description': expense.description,
+    'amount_mad': expense.amountMad,
+    'date': expense.date.toIso8601String(),
+    'category': expense.category,
+  };
 
   Future<List<Expense>> getAll(String userId) async {
     final db = await _databaseHelper.database;
@@ -76,10 +91,6 @@ class ExpenseRepository {
   Future<void> deleteAll(String userId) async {
     final db = await _databaseHelper.database;
 
-    await db.delete(
-      'expenses',
-      where: 'user_id = ?',
-      whereArgs: [userId],
-    );
+    await db.delete('expenses', where: 'user_id = ?', whereArgs: [userId]);
   }
 }

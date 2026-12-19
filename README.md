@@ -504,6 +504,8 @@ Les utilisateurs doivent utiliser exclusivement des données fictives pour les e
 
 Sur Android, lancez `flutter run` puis ouvrez **Dépenses → Scanner**. Photographiez un reçu, une étiquette ou choisissez une capture de paiement. La lecture ML Kit et les règles fonctionnent sur le téléphone. Vérifiez les champs proposés si le résultat est incertain, en devise étrangère ou susceptible de faire doublon. Pour un ajout automatique, **Annuler** et **Modifier** restent disponibles pendant dix secondes.
 
+Avec un compte Premium connecté, activez **Scanner IA · Premium** avant de choisir la photo. **Envoyer et analyser avec l’IA** transmet l’image au serveur et à OpenAI. Vérifiez les articles, les montants et les doublons, puis enregistrez les lignes sélectionnées ensemble. Le scanner local reste disponible sans envoi de photo.
+
 Dans **Paramètres → AI Labs → Photo en dépense**, réglez l’enregistrement automatique, les taux indicatifs et la conservation des photos (désactivée par défaut). Les quatre images fictives sont réservées au mode debug. [Fonctionnement, confidentialité et tests sur téléphone](docs/photo_expense.md).
 
 ## Technologies utilisées

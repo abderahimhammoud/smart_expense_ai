@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:smart_expense_ai/database/database_helper.dart';
 
+import 'package:smart_expense_ai/models/expense.dart';
+import 'package:smart_expense_ai/repositories/expense_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -15,9 +17,7 @@ void main() {
   });
 
   setUp(() async {
-    helper = DatabaseHelper.forTesting(
-      databasePath: ':memory:',
-    );
+    helper = DatabaseHelper.forTesting(databasePath: ':memory:');
     db = await helper.database;
   });
 
@@ -26,6 +26,32 @@ void main() {
   });
 
   group('DatabaseHelper Tests', () {
+    test('receipt lines commit together or roll back together', () async {
+      await db.insert('users', {
+        'id': 'u',
+        'username': 'Ahmed',
+        'username_normalized': 'ahmed',
+        'password_hash': 'test_hash',
+        'password_salt': 'test_salt',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      final repository = ExpenseRepository(databaseHelper: helper);
+      final line = Expense(
+        id: 'a',
+        description: 'Lait',
+        amountMad: 7,
+        category: 'Alimentation',
+        date: DateTime(2026),
+      );
+      await expectLater(
+        repository.addBatch('u', [line, line]),
+        throwsA(isA<DatabaseException>()),
+      );
+      expect(await repository.getAll('u'), isEmpty);
+      await repository.addBatch('u', [line, line.copyWith(id: 'b')]);
+      expect(await repository.getAll('u'), hasLength(2));
+    });
+
     test('Database opens successfully', () {
       expect(db.isOpen, isTrue);
     });
@@ -35,9 +61,7 @@ void main() {
         "SELECT name FROM sqlite_master WHERE type = 'table'",
       );
 
-      final tableNames = result
-          .map((row) => row['name'] as String)
-          .toList();
+      final tableNames = result.map((row) => row['name'] as String).toList();
 
       expect(tableNames, contains('users'));
       expect(tableNames, contains('expenses'));
@@ -130,11 +154,7 @@ void main() {
         'category': 'Transport',
       });
 
-      await db.delete(
-        'users',
-        where: 'id = ?',
-        whereArgs: ['user_1'],
-      );
+      await db.delete('users', where: 'id = ?', whereArgs: ['user_1']);
 
       final result = await db.query(
         'expenses',

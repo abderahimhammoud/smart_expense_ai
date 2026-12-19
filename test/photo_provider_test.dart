@@ -78,6 +78,41 @@ void main() {
   });
   const camera = ScanSource.camera;
   test(
+    'smart receipt reviews, saves selected rows and flags rescans',
+    () async {
+      await setup(ocr: Broken());
+      Future<ScanResult?> scan() => p.review(
+        camera,
+        (_) async => true,
+        analyze: () async => {
+          'currency': 'MAD',
+          'totalCents': 1500,
+          'items': [
+            for (final name in ['Pain', 'Lait'])
+              {
+                'description': name,
+                'category': 'Alimentation',
+                'cents': 700,
+                'date': null,
+              },
+          ],
+        },
+      );
+      final result = (await scan())!;
+      final batch = result.batch!;
+      expect(expenses.all, isEmpty);
+      expect(batch.entries.length, 2);
+      expect(batch.warnings.length, 2);
+      await p.saveSelected(result, {batch.entries.last.id});
+      expect(expenses.all.single.description, 'Lait');
+      expect(expenses.all.single.amountMad, 7);
+      expect(p.meta(expenses.all.single.id)?.status, ScanStatus.confirmed);
+      final next = (await scan())!;
+      expect(next.batch!.duplicates.single, next.batch!.entries.last.id);
+      await p.finish(next, null);
+    },
+  );
+  test(
     'probable duplicate by normalized distance and cent tolerance',
     () async {
       final r = (await p.scan(camera))!;

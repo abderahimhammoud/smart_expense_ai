@@ -51,6 +51,14 @@ class CloudSession extends ChangeNotifier {
   Future<void> _flush() =>
       Future.wait([expenses.saved, budgets.saved, rules.saved]);
 
+  Future<Row> analyzeReceipt(Uint8List jpeg) async {
+    final bearer = token;
+    if (bearer == null) throw StateError('Premium requis');
+    final data = await _post('receipt', {'image': base64Encode(jpeg)}, bearer);
+    if (token != bearer) throw StateError('Session terminée');
+    return data;
+  }
+
   Future<Row> _post(String path, Row body, [String? bearer]) async {
     final uri = OnlineCoach.endpointUri();
     if (uri == null) throw StateError('Serveur Cloud non configuré.');
@@ -68,7 +76,7 @@ class CloudSession extends ChangeNotifier {
         response = await client
             .send(request)
             .then(http.Response.fromStream)
-            .timeout(const Duration(seconds: 15));
+            .timeout(Duration(seconds: path == 'receipt' ? 40 : 15));
       } on Exception {
         throw const ServerUnavailable();
       }
