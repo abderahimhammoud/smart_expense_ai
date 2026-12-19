@@ -19,7 +19,12 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
   Widget build(BuildContext context) {
     final info = widget.info;
     final colors = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
+    final dark = colors.brightness == Brightness.dark;
+    final foreground = dark ? colors.onPrimaryContainer : colors.onSurface;
+    final styles = Theme.of(context).textTheme;
+    final text = dark
+        ? styles.apply(bodyColor: foreground, displayColor: foreground)
+        : styles;
     Widget amount(double? value, TextStyle? style) {
       if (value == null) return Text('Non défini', style: style);
       if (_hidden) {
@@ -48,6 +53,7 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
     );
 
     return Card(
+      color: dark ? colors.primaryContainer : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           kSpace20,
@@ -85,7 +91,7 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
                     _hidden
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
-                    color: colors.onSurfaceVariant,
+                    color: dark ? foreground : colors.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -95,11 +101,16 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
               info.remaining,
               info.hasBudget
                   ? text.displaySmall?.copyWith(
-                      color: info.isExceeded ? colors.error : colors.onSurface,
+                      color: info.isExceeded
+                          ? (dark ? AppColors.errorOnLime : colors.error)
+                          : foreground,
                     )
                   : text.headlineSmall,
             ),
-            const Divider(height: kSpace32),
+            Divider(
+              height: kSpace32,
+              color: dark ? foreground.withValues(alpha: .22) : null,
+            ),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               spacing: kSpace12,

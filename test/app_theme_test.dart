@@ -23,8 +23,8 @@ void main() {
         );
         expect(colors.surface, Color(dark ? 0xFF1E1E1E : 0xFFFFFFFF));
         expect(colors.primary, Color(dark ? 0xFFC6F69B : 0xFF202020));
-        expect(colors.onSurface, Color(dark ? 0xFFF5F5F5 : 0xFF202020));
-        expect(colors.onSurfaceVariant, Color(dark ? 0xFFB0B0B0 : 0xFF666666));
+        expect(colors.onSurface, Color(dark ? 0xFFF4F4F2 : 0xFF202020));
+        expect(colors.onSurfaceVariant, Color(dark ? 0xFFA8A8A8 : 0xFF666666));
         expect(colors.outlineVariant, Color(dark ? 0xFF333333 : 0xFFE7E7E7));
         expect(colors.secondary, const Color(0xFFC6F69B));
         expect(colors.tertiary, const Color(0xFFC4B5FD));
@@ -65,8 +65,9 @@ void main() {
 
       test('Surfaces, navigation et actions', () {
         expect(theme.cardTheme.color, colors.surface);
-        expect(theme.dialogTheme.backgroundColor, colors.surface);
-        expect(theme.bottomSheetTheme.modalBackgroundColor, colors.surface);
+        final raised = dark ? const Color(0xFF282828) : colors.surface;
+        expect(theme.dialogTheme.backgroundColor, raised);
+        expect(theme.bottomSheetTheme.modalBackgroundColor, raised);
         expect(theme.inputDecorationTheme.fillColor, colors.surface);
         expect(theme.progressIndicatorTheme.color, colors.primary);
         final selected = {WidgetState.selected};

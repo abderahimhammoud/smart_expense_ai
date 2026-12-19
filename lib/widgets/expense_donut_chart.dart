@@ -147,8 +147,11 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                 ),
                 decoration: BoxDecoration(
                   color: entry.key == _selected
-                      ? categoryBackgroundColor(entry.key)
-                            .withValues(alpha: .18)
+                      ? categoryBackgroundColor(entry.key).withValues(
+                          alpha: colors.brightness == Brightness.dark
+                              ? .09
+                              : .18,
+                        )
                       : AppColors.transparent,
                   borderRadius: AppRadii.medium,
                 ),

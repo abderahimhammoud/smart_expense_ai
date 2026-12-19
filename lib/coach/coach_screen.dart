@@ -88,12 +88,15 @@ class _Allowance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = context.watch<CoachProvider>().info;
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final danger = dark ? colors.error : Colors.red;
     final color = a.mode == CoachMode.overBudget
-        ? Colors.red
+        ? danger
         : switch (a.status) {
-            CoachStatus.green => Colors.green,
-            CoachStatus.orange => Colors.orange,
-            CoachStatus.red => Colors.red,
+            CoachStatus.green => dark ? colors.budgetSuccess : Colors.green,
+            CoachStatus.orange => dark ? colors.budgetWarning : Colors.orange,
+            CoachStatus.red => danger,
           };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

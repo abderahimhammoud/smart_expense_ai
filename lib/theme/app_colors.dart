@@ -14,12 +14,15 @@ abstract final class AppColors {
 
   static const darkBackground = Color(0xFF121212);
   static const darkSurface = Color(0xFF1E1E1E);
-  static const darkInk = Color(0xFFF5F5F5);
-  static const darkMuted = Color(0xFFB0B0B0);
+  static const darkElevated = Color(0xFF282828);
+  static const darkControl = Color(0xFF808080);
+  static const darkInk = background;
+  static const errorOnLime = Color(0xFF862327);
+  static const darkMuted = Color(0xFFA8A8A8);
   static const darkBorder = Color(0xFF333333);
   static const darkSuccess = Color(0xFF86DAA1);
-  static const darkWarning = Color(0xFFFFBD76);
-  static const darkError = Color(0xFFFFA4AC);
+  static const darkWarning = Color(0xFFF5D58B);
+  static const darkError = Color(0xFFFFB4AB);
 
   static const shadow = Color(0x18000000);
   static const transparent = Colors.transparent;
@@ -54,7 +57,7 @@ abstract final class AppColors {
       surfaceContainerLowest: canvas,
       surfaceContainerLow: paper,
       surfaceContainer: paper,
-      surfaceContainerHigh: dark ? darkBorder : background,
+      surfaceContainerHigh: dark ? darkElevated : background,
       surfaceContainerHighest: edge,
       surfaceTint: transparent,
       outline: secondaryText,

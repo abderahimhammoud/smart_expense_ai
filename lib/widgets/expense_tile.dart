@@ -34,10 +34,9 @@ class ExpenseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final base = categoryColor(expense.category);
     final color = theme.brightness == Brightness.dark
-        ? Color.lerp(base, Colors.white, .4)!
-        : base;
+        ? categoryBackgroundColor(expense.category)
+        : categoryColor(expense.category);
 
     final stacked =
         pastel &&
