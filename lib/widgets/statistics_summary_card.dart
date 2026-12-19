@@ -43,11 +43,11 @@ class StatisticsSummaryCard extends StatelessWidget {
                 children: [
                   const Text('Total dépensé'),
                   const SizedBox(height: kSpace4),
-                  AnimatedSwitcher(
-                    duration: AppMotion.duration(context),
+                  Reveal(
+                    key: ValueKey((stats.period.start, stats.total)),
+                    distance: 4,
                     child: Text(
                       formatMad(stats.total),
-                      key: ValueKey((stats.period.start, stats.total)),
                       style: theme.textTheme.displaySmall?.copyWith(
                         color: colors.onPrimary,
                       ),
@@ -105,11 +105,11 @@ class StatisticsSummaryCard extends StatelessWidget {
                       children: [
                         Text(label, style: theme.textTheme.bodySmall),
                         const SizedBox(height: kSpace4),
-                        AnimatedSwitcher(
-                          duration: AppMotion.duration(context),
+                        Reveal(
+                          key: ValueKey(value),
+                          distance: 4,
                           child: Text(
                             value,
-                            key: ValueKey(value),
                             style: theme.textTheme.titleMedium,
                           ),
                         ),

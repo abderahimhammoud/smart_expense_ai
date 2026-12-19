@@ -1,4 +1,5 @@
 import '../widgets/settings_action.dart';
+import '../theme/app_motion.dart';
 
 import 'dart:async';
 
@@ -39,6 +40,7 @@ class _WalletCaptureScreenState extends State<WalletCaptureScreen> {
   Future<bool> confirm(String title, String body, String action) async =>
       await showDialog<bool>(
         context: context,
+        animationStyle: AppMotion.overlay(context),
         builder: (ctx) => AlertDialog(
           title: Text(title),
           scrollable: true,
@@ -62,6 +64,7 @@ class _WalletCaptureScreenState extends State<WalletCaptureScreen> {
     var input = '';
     final result = await showDialog<String>(
       context: context,
+      animationStyle: AppMotion.overlay(context),
       builder: (ctx) => AlertDialog(
         scrollable: true,
         title: Text(

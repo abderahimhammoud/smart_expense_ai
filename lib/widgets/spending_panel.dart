@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/budget_calc.dart';
 import '../utils/formatters.dart';
 import 'brand.dart';
+import '../theme/app_motion.dart';
 
 class SpendingPanel extends StatelessWidget {
   const SpendingPanel({
@@ -98,9 +99,10 @@ class SpendingPanel extends StatelessWidget {
                               Object.hashAll(categories),
                             )),
                             tween: Tween(begin: 0, end: 1),
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 750),
+                            duration: AppMotion.duration(
+                              context,
+                              AppMotion.chart,
+                            ),
                             curve: Curves.easeOutCubic,
                             builder: (_, t, child) => CustomPaint(
                               painter: _Ring(segments, t),

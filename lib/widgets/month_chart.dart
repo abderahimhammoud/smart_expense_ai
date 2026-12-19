@@ -52,6 +52,7 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
     final point = points[index];
     final theme = Theme.of(context), colors = theme.colorScheme;
     final duration = AppMotion.duration(context);
+    final chartDuration = AppMotion.duration(context, AppMotion.chart);
     final top = peak == 0 ? 1.0 : (peak * 110).ceilToDouble() / 100;
     final grid = FlGridData(
       drawVerticalLine: false,
@@ -168,7 +169,8 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                               ),
                           ],
                         ),
-                        duration: duration,
+                        duration: chartDuration,
+                        curve: AppMotion.change,
                       )
                     : LineChart(
                         LineChartData(
@@ -214,7 +216,8 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                             ),
                           ],
                         ),
-                        duration: duration,
+                        duration: chartDuration,
+                        curve: AppMotion.change,
                       );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,6 +240,8 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                               height: 146,
                               child: ExcludeSemantics(
                                 child: AnimatedSwitcher(
+                                  key: ValueKey(AppMotion.reduced(context)),
+                                  switchInCurve: AppMotion.enter,
                                   duration: duration,
                                   child: chart,
                                 ),
@@ -263,6 +268,7 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                                             children: [
                                               const SizedBox(height: 164),
                                               AnimatedContainer(
+                                                curve: AppMotion.enter,
                                                 duration: duration,
                                                 alignment: Alignment.center,
                                                 constraints:

@@ -50,16 +50,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   Future<T?> _sheet<T>(Widget content) {
     FocusScope.of(context).unfocus();
-    final duration = AppMotion.duration(context);
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      sheetAnimationStyle: AnimationStyle(
-        duration: duration,
-        reverseDuration: duration,
-      ),
+      sheetAnimationStyle: AppMotion.overlay(context),
       builder: (_) => SafeArea(top: false, child: content),
     );
   }
@@ -106,6 +102,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Future<bool> _confirmDelete(BuildContext context, Expense expense) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlay(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Supprimer cette dépense ?'),
         content: Text(expense.description),
@@ -184,12 +181,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Rechercher une dépense',
+              hintMaxLines: 3,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _filters.query.isEmpty
                   ? null
                   : IconButton(
                       tooltip: 'Effacer la recherche',
-                      icon: const Icon(Icons.close),
+                      icon: const Reveal(
+                        duration: AppMotion.fast,
+                        distance: 2,
+                        child: Icon(Icons.close),
+                      ),
                       onPressed: () =>
                           _apply(ExpenseFilters.copy(_filters)..query = ''),
                     ),
@@ -214,7 +216,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       ].join(' · '),
                     ),
                   if (_filters.sort != SortOrder.dateDesc)
-                    Text(_filters.sort.label),
+                    Reveal(
+                      key: ValueKey(_filters.sort),
+                      child: Text(_filters.sort.label),
+                    ),
                   if (filteredExpenses.isNotEmpty)
                     TextButton.icon(
                       onPressed: () => _apply(ExpenseFilters()),
@@ -274,44 +279,38 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               final first =
                   grouped &&
                   (index == 0 || day(filteredExpenses[index - 1]) != date);
-              return TweenAnimationBuilder<double>(
+              return Column(
                 key: ValueKey(expense.id),
-                tween: Tween(begin: .65, end: 1),
-                duration: AppMotion.duration(context, AppMotion.fast),
-                builder: (_, opacity, child) =>
-                    Opacity(opacity: opacity, child: child),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (first) _DateHeader(date: date, total: days[date]!),
-                    Dismissible(
-                      key: ValueKey(expense.id),
-                      direction: DismissDirection.endToStart,
-                      background: Container(
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: kSpace24),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.error,
-                          borderRadius: AppRadii.card,
-                        ),
-                        child: Icon(
-                          Icons.delete,
-                          color: theme.colorScheme.onError,
-                        ),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (first) _DateHeader(date: date, total: days[date]!),
+                  Dismissible(
+                    key: ValueKey(expense.id),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: kSpace24),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.error,
+                        borderRadius: AppRadii.card,
                       ),
-                      confirmDismiss: (_) => _confirmDelete(context, expense),
-                      onDismissed: (_) =>
-                          _deleteWithUndo(context, provider, expense),
-                      child: ExpenseTile(
-                        expense: expense,
-                        pastel: true,
-                        badge: badge,
-                        onTap: () => _openEditForm(context, expense),
-                        onDetails: () => _details(expense, badge),
+                      child: Icon(
+                        Icons.delete,
+                        color: theme.colorScheme.onError,
                       ),
                     ),
-                  ],
-                ),
+                    confirmDismiss: (_) => _confirmDelete(context, expense),
+                    onDismissed: (_) =>
+                        _deleteWithUndo(context, provider, expense),
+                    child: ExpenseTile(
+                      expense: expense,
+                      pastel: true,
+                      badge: badge,
+                      onTap: () => _openEditForm(context, expense),
+                      onDetails: () => _details(expense, badge),
+                    ),
+                  ),
+                ],
               );
             },
           );
@@ -413,12 +412,10 @@ class _ExpensesSummary extends StatelessWidget {
               ),
             ),
             const SizedBox(height: kSpace4),
-            TweenAnimationBuilder<double>(
+            Reveal(
               key: ValueKey(total),
-              duration: AppMotion.duration(context),
-              tween: Tween(begin: .6, end: 1),
-              builder: (_, opacity, child) =>
-                  Opacity(opacity: opacity, child: child),
+              duration: AppMotion.fast,
+              distance: 3,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

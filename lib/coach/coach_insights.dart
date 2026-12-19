@@ -21,9 +21,7 @@ class _InsightsState extends State<_Insights> {
       children: [
         Card(
           child: ExpansionTile(
-            expansionAnimationStyle: AnimationStyle(
-              duration: AppMotion.duration(context),
-            ),
+            expansionAnimationStyle: AppMotion.overlay(context),
             title: const Text('Mon mois en détail'),
             subtitle: const _Allowance(),
             childrenPadding: const EdgeInsets.all(kSpace16),
@@ -115,8 +113,12 @@ class _InsightsState extends State<_Insights> {
         const SizedBox(height: 12),
         TextField(
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Montant de l’achat',
+          decoration: InputDecoration(
+            labelText:
+                MediaQuery.sizeOf(context).width <
+                    MediaQuery.textScalerOf(context).scale(200)
+                ? 'Montant'
+                : 'Montant de l’achat',
             suffixText: 'MAD',
           ),
           onChanged: (s) => setState(() => amount = s),

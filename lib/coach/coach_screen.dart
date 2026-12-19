@@ -61,12 +61,7 @@ class CoachCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const _Allowance(),
-            if (coach.tips.isNotEmpty)
-              Text(
-                coach.tips.first.text,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+            if (coach.tips.isNotEmpty) Text(coach.tips.first.text),
             const AiBadge(AiKind.statistical),
             TextButton.icon(
               icon: const Icon(Icons.insights),
@@ -160,7 +155,7 @@ class _ConversationState extends State<_Conversation> {
       if (duration == Duration.zero) {
         scroll.jumpTo(end);
       } else {
-        scroll.animateTo(end, duration: duration, curve: Curves.easeOut);
+        scroll.animateTo(end, duration: duration, curve: AppMotion.enter);
       }
     });
   }
@@ -184,6 +179,7 @@ class _ConversationState extends State<_Conversation> {
     final id = coach.conversationId;
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlay(context),
       builder: (d) => AlertDialog(
         scrollable: true,
         title: const Text('Nouvelle conversation ?'),
@@ -217,6 +213,7 @@ class _ConversationState extends State<_Conversation> {
     var code = '';
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlay(context),
       builder: (dialog) => ListenableBuilder(
         listenable: coach,
         builder: (context, child) {
@@ -523,7 +520,7 @@ class _ConversationState extends State<_Conversation> {
             child: Column(
               children: [
                 const SizedBox(height: kSpace12),
-                if (!MediaQuery.disableAnimationsOf(context))
+                if (!AppMotion.reduced(context))
                   const LinearProgressIndicator(),
                 const Text('En attente de la réponse d’OpenAI…'),
               ],

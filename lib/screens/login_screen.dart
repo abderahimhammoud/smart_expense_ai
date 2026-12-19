@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../theme/app_motion.dart';
+
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
@@ -114,6 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Email',
                         hintText: 'exemple@email.com',
+                        hintMaxLines: 2,
                         prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
                       ),
@@ -166,13 +170,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: ElevatedButton(
                         onPressed: auth.isLoading ? null : _login,
                         child: auth.isLoading
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
+                            ? AppMotion.reduced(context)
+                                  ? const Text('Chargement…')
+                                  : const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        semanticsLabel: 'Chargement',
+                                        strokeWidth: 2,
+                                      ),
+                                    )
                             : const Text('Se connecter'),
                       ),
                     ),

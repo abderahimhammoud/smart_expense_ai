@@ -35,8 +35,9 @@ class ExpenseAmountInput extends StatelessWidget {
         suffixIcon: ValueListenableBuilder(
           valueListenable: controller,
           builder: (context, value, child) => AnimatedScale(
-            scale: value.text.isEmpty ? 1 : 1.1,
-            duration: AppMotion.duration(context),
+            scale: value.text.isEmpty || AppMotion.reduced(context) ? 1 : 1.05,
+            curve: AppMotion.enter,
+            duration: AppMotion.duration(context, AppMotion.fast),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: kSpace16),
               child: Center(

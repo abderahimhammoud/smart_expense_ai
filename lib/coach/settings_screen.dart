@@ -1,4 +1,5 @@
 import '../widgets/settings_action.dart';
+import '../theme/app_motion.dart';
 
 import 'package:flutter/material.dart';
 
@@ -20,6 +21,7 @@ class CoachSettingsScreen extends StatelessWidget {
     String amount = existing?.amountMad.toString() ?? '';
     final result = await showDialog<FixedCost>(
       context: context,
+      animationStyle: AppMotion.overlay(context),
       builder: (dialog) => AlertDialog(
         title: const Text('Charge fixe'),
         scrollable: true,

@@ -45,6 +45,7 @@ abstract final class AppTheme {
       vertical: kSpace12,
     );
     final button = ButtonStyle(
+      foregroundBuilder: AppMotion.buttonContent,
       shape: const WidgetStatePropertyAll(pill),
       textStyle: WidgetStatePropertyAll(text.labelLarge),
       minimumSize: const WidgetStatePropertyAll(buttonSize),
@@ -106,6 +107,13 @@ abstract final class AppTheme {
         shadowColor: AppColors.shadow,
         margin: const EdgeInsets.symmetric(vertical: kSpace4),
         shape: RoundedRectangleBorder(borderRadius: AppRadii.card, side: edge),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbIcon: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const Icon(Icons.check_rounded)
+              : null,
+        ),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: ink,
@@ -169,6 +177,7 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         // TextButton.icon ajuste ses marges au facteur de texte.
         style: TextButton.styleFrom(
+          foregroundBuilder: AppMotion.buttonContent,
           minimumSize: buttonSize,
           shape: pill,
           animationDuration: AppMotion.fast,
@@ -177,7 +186,7 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: paper,
-        errorMaxLines: dark ? 4 : null,
+        errorMaxLines: 4,
         suffixIconColor: dark ? colors.onSurfaceVariant : null,
         prefixIconColor: colors.onSurfaceVariant,
         contentPadding: const EdgeInsets.all(kSpace16),

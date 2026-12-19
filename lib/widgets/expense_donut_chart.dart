@@ -94,7 +94,9 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                       ),
                   ],
                 ),
-                duration: AppMotion.duration(context),
+                key: ValueKey(AppMotion.reduced(context)),
+                duration: AppMotion.duration(context, AppMotion.chart),
+                curve: AppMotion.change,
               ),
             ),
             IgnorePointer(
@@ -139,6 +141,7 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
               borderRadius: AppRadii.medium,
               onTap: () => _toggle(entry.key),
               child: AnimatedContainer(
+                curve: AppMotion.enter,
                 duration: AppMotion.duration(context),
                 constraints: const BoxConstraints(minHeight: 48),
                 padding: const EdgeInsets.symmetric(
@@ -186,13 +189,19 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                           if (widget.showProgress) ...[
                             const SizedBox(height: kSpace8),
                             TweenAnimationBuilder<double>(
-                              duration: AppMotion.duration(context),
+                              curve: AppMotion.enter,
+                              duration: AppMotion.duration(
+                                context,
+                                AppMotion.progress,
+                              ),
                               tween: Tween(
                                 begin: 0,
                                 end: (entry.value / total).clamp(0.0, 1.0),
                               ),
                               builder: (_, value, _) => LinearProgressIndicator(
-                                value: value,
+                                value: AppMotion.reduced(context)
+                                    ? (entry.value / total).clamp(0.0, 1.0)
+                                    : value,
                                 minHeight: 7,
                                 borderRadius: AppRadii.small,
                                 color: categoryBackgroundColor(entry.key),

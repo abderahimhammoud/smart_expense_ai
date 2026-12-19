@@ -201,7 +201,13 @@ class AuthGate extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
 
     if (!auth.isInitialized) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        body: Center(
+          child: AppMotion.reduced(context)
+              ? const Text('Chargement…')
+              : const CircularProgressIndicator(semanticsLabel: 'Chargement'),
+        ),
+      );
     }
 
     if (auth.isAuthenticated) {
@@ -284,6 +290,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       title: 'FinFloussi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      themeAnimationDuration: AppMotion.instant,
+      builder: (context, child) => ThemeTransition(child: child!),
       darkTheme: AppTheme.dark,
       themeMode: context.watch<ThemeProvider>().mode,
       home: _showSplash

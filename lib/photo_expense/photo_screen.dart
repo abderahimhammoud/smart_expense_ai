@@ -385,7 +385,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                     ],
                   ),
                 ] else if (busy || saving) ...[
-                  if (busy && !MediaQuery.disableAnimationsOf(context))
+                  if (busy && !AppMotion.reduced(context))
                     const LinearProgressIndicator(),
                   Semantics(
                     liveRegion: true,
@@ -441,6 +441,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                   const _Tips(),
                   if (kDebugMode)
                     ExpansionTile(
+                      expansionAnimationStyle: AppMotion.overlay(context),
                       title: const Text('Utiliser un reçu de démo'),
                       children: [
                         for (final name in [
@@ -512,6 +513,7 @@ class ScanDetails extends StatelessWidget {
           Text('${r.amount ?? "?"} ${r.currency} · taux indicatif'),
         for (final note in r.notes) Text(note),
         ExpansionTile(
+          expansionAnimationStyle: AppMotion.overlay(context),
           title: const Text('Texte lu'),
           children: [SelectableText(result.text)],
         ),
@@ -549,6 +551,7 @@ class PhotoSettings extends StatelessWidget {
     double? rate;
     await showDialog<void>(
       context: context,
+      animationStyle: AppMotion.overlay(context),
       builder: (ctx) => AlertDialog(
         scrollable: true,
         title: Text('Taux indicatif · 1 $code en MAD'),
@@ -590,6 +593,7 @@ class PhotoSettings extends StatelessWidget {
     if (!p.scannerReady) return const SizedBox.shrink();
     return Card(
       child: ExpansionTile(
+        expansionAnimationStyle: AppMotion.overlay(context),
         leading: const Icon(Icons.document_scanner_outlined),
         title: const Text('Photo en dépense'),
         subtitle: const Text('Scanner et gérer les reçus'),

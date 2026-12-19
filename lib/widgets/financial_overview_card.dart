@@ -30,11 +30,9 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
       if (_hidden) {
         return Text('••••', semanticsLabel: 'Montant masqué', style: style);
       }
-      return TweenAnimationBuilder<double>(
+      return Reveal(
         key: ValueKey(value),
-        duration: AppMotion.duration(context),
-        tween: Tween(begin: .55, end: 1),
-        builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+        distance: 4,
         child: FittedBox(
           alignment: Alignment.centerLeft,
           fit: BoxFit.scaleDown,
