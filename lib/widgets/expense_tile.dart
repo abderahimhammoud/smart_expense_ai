@@ -43,13 +43,10 @@ class ExpenseTile extends StatelessWidget {
         MediaQuery.sizeOf(context).width <
             MediaQuery.textScalerOf(context)
                 .scale(onDetails == null ? 340 : 400);
-    final amount = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: stacked ? Alignment.centerLeft : Alignment.centerRight,
-      child: Text(
-        _formatAmount(expense.amountMad),
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-      ),
+    final amount = Text(
+      _formatAmount(expense.amountMad),
+      textAlign: stacked ? TextAlign.start : TextAlign.end,
+      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
     );
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),

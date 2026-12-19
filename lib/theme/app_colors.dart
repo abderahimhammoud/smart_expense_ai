@@ -8,9 +8,9 @@ abstract final class AppColors {
   static const border = Color(0xFFE7E7E7);
   static const lime = Color(0xFFC6F69B);
   static const ai = Color(0xFFC4B5FD);
-  static const success = Color(0xFF27834B);
+  static const success = Color(0xFF257D48);
   static const warning = Color(0xFFB45309);
-  static const error = Color(0xFFDC2626);
+  static const error = Color(0xFFCF2424);
 
   static const darkBackground = Color(0xFF121212);
   static const darkSurface = Color(0xFF1E1E1E);

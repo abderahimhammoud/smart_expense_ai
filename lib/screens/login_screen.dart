@@ -135,7 +135,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (!auth.isLoading) _login();
                       },
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: 'Mot de passe',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         prefixIcon: const Icon(Icons.lock_outline),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
@@ -156,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
-                          return 'Veuillez saisir votre password.';
+                          return 'Veuillez saisir votre mot de passe.';
                         }
 
                         return null;
