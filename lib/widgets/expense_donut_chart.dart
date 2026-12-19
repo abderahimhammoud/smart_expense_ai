@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -46,10 +48,10 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
         .toList();
     final total = widget.total;
     if (entries.isEmpty || total <= 0 || !total.isFinite) {
-      return const Card(
+      return Card(
         child: EmptyState(
           icon: Icons.pie_chart_outline,
-          message: 'Aucune dépense pour ce mois.',
+          message: context.tr('Aucune dépense pour ce mois.'),
         ),
       );
     }
@@ -58,7 +60,7 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
     final colors = Theme.of(context).colorScheme;
     String share(double amount) => '${_percent.format(amount / total * 100)} %';
     final value = formatMad(active?.value ?? total);
-    final title = active == null ? 'Total' : share(active.value);
+    final title = active == null ? context.tr('Total') : share(active.value);
 
     Widget ring(double size) {
       final radius = size * .345;
@@ -105,7 +107,7 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                 liveRegion: true,
                 label: active == null
                     ? 'Total dépensé, $value'
-                    : '${active.key}, $value, $title',
+                    : '${context.tr(active.key)}, $value, $title',
                 excludeSemantics: true,
                 child: SizedBox(
                   width: radius * 1.7,
@@ -180,7 +182,10 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             spacing: kSpace8,
                             children: [
-                              Text(entry.key, style: text.titleSmall),
+                              Text(
+                                context.tr(entry.key),
+                                style: text.titleSmall,
+                              ),
                               Text(
                                 '${formatMad(entry.value)} · ${share(entry.value)}',
                                 style: text.bodySmall,
@@ -225,7 +230,7 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
         if (active != null)
           TextButton(
             onPressed: () => _toggle(active.key),
-            child: const Text('Afficher le total'),
+            child: Text(context.tr('Afficher le total')),
           ),
       ],
     );

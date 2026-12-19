@@ -1,10 +1,12 @@
+const token = '1'.repeat(64);
+const cloud = {authorize: value=>value===token ? {id:'test',premium:1} : null};
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {coachServer} from './coach.mjs';
 
 test('coach checks pairing, limits data and reads Responses output',async t => {
   let calls = 0;
-  const server = coachServer({code:'12345678',key:'mock',send:async (url,options)=>{
+  const server = coachServer({cloud,key:'mock',send:async (url,options)=>{
     calls++;
     assert.equal(url,'https://api.openai.com/v1/responses');
     const payload = JSON.parse(options.body);
@@ -23,16 +25,16 @@ test('coach checks pairing, limits data and reads Responses output',async t => {
       fixedRemaining:0,remaining:null,leftToday:null,daysLeft:2,projection:150,
       categories:{Transport:100},description:'private'}})});
   assert.equal((await ask('bad','Bonjour')).status,401);
-  assert.equal((await ask('12345678','')).status,400);
+  assert.equal((await ask(token,'')).status,400);
   assert.equal(calls,0);
-  assert.deepEqual(await (await ask('12345678','Mes dépenses ?')).json(),{answer:'Résumé du mois'});
-  assert.equal((await ask('12345678','Encore')).status,502);
+  assert.deepEqual(await (await ask(token,'Mes dépenses ?')).json(),{answer:'Résumé du mois'});
+  assert.equal((await ask(token,'Encore')).status,502);
 });
 
 async function fixture(t, respond) {
   const requests = [], logs = [];
   const server = coachServer({
-    key:'mock', code:'12345678', warn:(...args)=>logs.push(args.join(' ')),
+    key:'mock', cloud, warn:(...args)=>logs.push(args.join(' ')),
     send:async (_, options)=>{
       const payload = JSON.parse(options.body);
       requests.push(payload);
@@ -42,7 +44,7 @@ async function fixture(t, respond) {
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>server.close());
   const ask = () => fetch('http://127.0.0.1:'+server.address().port+'/coach',{
-    method:'POST',headers:{Authorization:'Bearer 12345678','Content-Type':'application/json'},
+    method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify({question:'private',budget:{monthLimit:null,spent:100,spentToday:20,
       fixedRemaining:0,remaining:null,leftToday:null,daysLeft:2,projection:150,categories:{}}})});
   return {requests,logs,ask};

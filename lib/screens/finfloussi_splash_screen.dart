@@ -1,3 +1,4 @@
+import '../language.dart';
 import '../widgets/brand.dart';
 import '../theme/app_motion.dart';
 
@@ -89,7 +90,7 @@ class _FinFloussiSplashScreenState extends State<FinFloussiSplashScreen>
                     ),
                     const SizedBox(height: 9),
                     Text(
-                      'Vos finances, en toute clarté',
+                      context.tr('Vos finances, en toute clarté'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: .76),
                         fontSize: 15,

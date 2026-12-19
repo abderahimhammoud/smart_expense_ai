@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +12,23 @@ class ExpenseProvider extends ChangeNotifier {
 
   String? _userId;
 
+  Future<void> get saved => _writeQueue;
+  Future<void> refreshFromDisk(String user) async {
+    final writes = _writeQueue;
+    final generation = _loadGeneration;
+    await writes;
+    final rows = await _repository.getAll(user);
+    if (user != _userId ||
+        generation != _loadGeneration ||
+        writes != _writeQueue) {
+      return;
+    }
+    _items
+      ..clear()
+      ..addAll(rows);
+    notifyListeners();
+  }
+
   int _loadGeneration = 0;
 
   Future<void> _writeQueue = Future<void>.value();
@@ -22,8 +38,8 @@ class ExpenseProvider extends ChangeNotifier {
     List<Expense>? initial,
     ExpenseRepository? repository,
     // ignore: prefer_initializing_formals
-  })  : _userId = userId,
-        _repository = repository ?? ExpenseRepository() {
+  }) : _userId = userId,
+       _repository = repository ?? ExpenseRepository() {
     if (initial != null) {
       _items.addAll(initial);
     }
@@ -71,9 +87,7 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   // Exécuter les écritures dans l'ordre
-  void _queueWrite(
-    Future<void> Function(String userId) operation,
-  ) {
+  void _queueWrite(Future<void> Function(String userId) operation) {
     final userId = _userId;
 
     // Pas de sauvegarde SQLite sans utilisateur connecté
@@ -97,9 +111,7 @@ class ExpenseProvider extends ChangeNotifier {
     _items.add(expense);
     notifyListeners();
 
-    _queueWrite(
-      (userId) => _repository.add(userId, expense),
-    );
+    _queueWrite((userId) => _repository.add(userId, expense));
   }
 
   // Modifier une dépense
@@ -111,9 +123,7 @@ class ExpenseProvider extends ChangeNotifier {
     _items[index] = expense;
     notifyListeners();
 
-    _queueWrite(
-      (userId) => _repository.update(userId, expense),
-    );
+    _queueWrite((userId) => _repository.update(userId, expense));
   }
 
   // Supprimer une dépense
@@ -125,9 +135,7 @@ class ExpenseProvider extends ChangeNotifier {
     if (_items.length != initialLength) {
       notifyListeners();
 
-      _queueWrite(
-        (userId) => _repository.delete(userId, id),
-      );
+      _queueWrite((userId) => _repository.delete(userId, id));
     }
   }
 

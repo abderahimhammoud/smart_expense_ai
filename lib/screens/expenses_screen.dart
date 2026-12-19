@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
@@ -105,16 +107,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       animationStyle: AppMotion.overlay(context),
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
-        title: const Text('Supprimer cette dépense ?'),
+        title: Text(context.tr('Supprimer cette dépense ?')),
         content: Text(expense.description),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Non'),
+            child: Text(context.tr('Non')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Oui'),
+            child: Text(context.tr('Oui')),
           ),
         ],
       ),
@@ -133,9 +135,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: const Text('Dépense supprimée'),
+        content: Text(context.tr('Dépense supprimée')),
         action: SnackBarAction(
-          label: 'ANNULER',
+          label: context.tr('ANNULER'),
           onPressed: () => provider.add(expense),
         ),
       ),
@@ -181,13 +183,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             onChanged: (value) => setState(() => _filters.query = value),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Rechercher une dépense',
+              hintText: context.tr('Rechercher une dépense'),
               hintMaxLines: 3,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _filters.query.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Effacer la recherche',
+                      tooltip: context.tr('Effacer la recherche'),
                       icon: const Reveal(
                         duration: AppMotion.fast,
                         distance: 2,
@@ -219,13 +221,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   if (_filters.sort != SortOrder.dateDesc)
                     Reveal(
                       key: ValueKey(_filters.sort),
-                      child: Text(_filters.sort.label),
+                      child: Text(context.tr(_filters.sort.label)),
                     ),
                   if (filteredExpenses.isNotEmpty)
                     TextButton.icon(
                       onPressed: () => _apply(ExpenseFilters()),
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Réinitialiser'),
+                      label: Text(context.tr('Réinitialiser')),
                     ),
                 ],
               ),
@@ -242,11 +244,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: EmptyState(
               icon: empty ? Icons.receipt_long_outlined : Icons.search_off,
               message: empty
-                  ? 'Vos dépenses apparaîtront ici.'
-                  : 'Aucune dépense ne correspond aux critères.',
+                  ? context.tr('Vos dépenses apparaîtront ici.')
+                  : context.tr('Aucune dépense ne correspond aux critères.'),
               actionLabel: empty
-                  ? 'Ajouter une dépense'
-                  : 'Réinitialiser les filtres',
+                  ? context.tr('Ajouter une dépense')
+                  : context.tr('Réinitialiser les filtres'),
               onAction: empty
                   ? () => _openAddForm(context)
                   : () => _apply(ExpenseFilters()),
@@ -268,11 +270,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   ? null
                   : Chip(
                       visualDensity: VisualDensity.compact,
-                      label: const Text('Wallet'),
+                      label: Text(context.tr('Wallet')),
                       avatar: payment.reviewed
                           ? null
-                          : const Tooltip(
-                              message: 'À vérifier',
+                          : Tooltip(
+                              message: context.tr('À vérifier'),
                               child: Icon(Icons.circle, size: 10),
                             ),
                     );
@@ -318,11 +320,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return Scaffold(
       appBar: brandBar(
         context,
-        'Mes dépenses',
+        context.tr('Mes dépenses'),
         actions: [
           if (photos != null) const ScanButton(),
           IconButton(
-            tooltip: 'Filtres et tri',
+            tooltip: context.tr('Filtres et tri'),
             onPressed: _openFilters,
             icon: Badge(
               isLabelVisible: _filters.active,
@@ -335,7 +337,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       // Bouton pour ajouter une nouvelle dépense.
       floatingActionButton: widget.showAddButton
           ? FloatingActionButton(
-              tooltip: 'Ajouter une dépense',
+              tooltip: context.tr('Ajouter une dépense'),
               onPressed: () => _openAddForm(context),
               child: const Icon(Icons.add),
             )
@@ -403,7 +405,7 @@ class _ExpensesSummary extends StatelessWidget {
                 runSpacing: kSpace4,
                 children: [
                   Text(
-                    'Total des dépenses',
+                    context.tr('Total des dépenses'),
                     style: theme.textTheme.labelLarge?.copyWith(color: ink),
                   ),
                   Text(
@@ -443,9 +445,9 @@ class _DateHeader extends StatelessWidget {
     final now = DateTime.now();
     final yesterday = DateTime(now.year, now.month, now.day - 1);
     final label = DateUtils.isSameDay(date, now)
-        ? "Aujourd'hui"
+        ? context.tr('Aujourd’hui').replaceAll('’', "'")
         : DateUtils.isSameDay(date, yesterday)
-        ? 'Hier'
+        ? context.tr('Hier')
         : formatDate(date);
     final text = Theme.of(context).textTheme;
     return Semantics(

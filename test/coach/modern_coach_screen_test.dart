@@ -262,7 +262,7 @@ void main() {
       await expenses.loadForUser('A');
       await open(t);
       await tap(t, find.text('Coach en ligne · OpenAI'));
-      await t.enterText(find.byType(TextFormField), '00000000');
+      expect(find.text('Activer'), findsOneWidget);
       await t.pump();
       coach.refresh();
       await coach.ask('today');

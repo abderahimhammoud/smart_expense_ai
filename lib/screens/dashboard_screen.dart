@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -101,7 +103,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final chart = Column(
       key: _chartKey,
       children: [
-        const SectionHeader('Catégories principales'),
+        SectionHeader(context.tr('Catégories principales')),
         ExpenseDonutChart(
           key: ValueKey(_month),
           categories: categories,
@@ -112,7 +114,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final insights = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader('Analyse automatique'),
+        SectionHeader(context.tr('Analyse automatique')),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(kSpace16),
@@ -120,8 +122,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (categories.isEmpty)
-                  const Text(
-                    'Ajoutez une dépense pour consulter votre analyse.',
+                  Text(
+                    context.tr(
+                      'Ajoutez une dépense pour consulter votre analyse.',
+                    ),
                   )
                 else ...[
                   Row(
@@ -130,7 +134,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(width: kSpace8),
                       Expanded(
                         child: Text(
-                          'Premier poste de dépenses',
+                          context.tr('Premier poste de dépenses'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
@@ -138,13 +142,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(height: kSpace8),
                   Text(
-                    '${categories.first.key} · ${formatMad(categories.first.value)}',
+                    '${context.tr(categories.first.key)} · ${formatMad(categories.first.value)}',
                   ),
                   if (previous.isNotEmpty) ...[
                     const Divider(height: kSpace24),
-                    Text('Mois précédent · ${formatMad(previousTotal)}'),
                     Text(
-                      'Écart · ${formatMad(total - previousTotal)}',
+                      '${context.tr('Mois précédent')} · ${formatMad(previousTotal)}',
+                    ),
+                    Text(
+                      '${context.tr('Écart')} · ${formatMad(total - previousTotal)}',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ],
@@ -163,7 +169,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       appBar: brandBar(
         context,
-        name == null || name.isEmpty ? 'Tableau de bord' : 'Bonjour, $name',
+        name == null || name.isEmpty
+            ? context.tr('Tableau de bord')
+            : '${context.tr('Bonjour')}, $name',
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(margin, kSpace8, margin, kSpace24),
@@ -190,28 +198,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Semantics(
                     header: true,
                     child: Text(
-                      'Dernières dépenses',
+                      context.tr('Dernières dépenses'),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                   if (recent.isNotEmpty && widget.onSeeAll != null)
                     Tooltip(
-                      message: 'Voir toutes les dépenses',
+                      message: context.tr('Voir toutes les dépenses'),
                       child: TextButton.icon(
                         onPressed: widget.onSeeAll,
                         icon: const Icon(Icons.chevron_right),
                         iconAlignment: IconAlignment.end,
-                        label: const Text('Voir tout'),
+                        label: Text(context.tr('Voir tout')),
                       ),
                     ),
                 ],
               ),
               const SizedBox(height: kSpace8),
               if (recent.isEmpty)
-                const Card(
+                Card(
                   child: EmptyState(
                     icon: Icons.receipt_long,
-                    message: 'Aucune dépense pour ce mois.',
+                    message: context.tr('Aucune dépense pour ce mois.'),
                   ),
                 )
               else
@@ -250,7 +258,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Mois précédent',
+                tooltip: context.tr('Mois précédent'),
                 icon: const Icon(Icons.chevron_left),
                 onPressed: () => _changeMonth(-1),
               ),
@@ -259,14 +267,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   key: ValueKey(_month),
                   duration: AppMotion.fast,
                   child: Text(
-                    monthLabel(_month),
+                    context.month(monthLabel(_month)),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
               ),
               IconButton(
-                tooltip: 'Mois suivant',
+                tooltip: context.tr('Mois suivant'),
                 icon: const Icon(Icons.chevron_right),
                 onPressed: () => _changeMonth(1),
               ),
@@ -282,8 +290,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final warning = limit != null && projection > limit;
     final color = warning ? colors.budgetWarning : colors.onSurfaceVariant;
     final description = warning
-        ? 'Risque de dépassement du budget'
-        : 'Projection de fin de mois';
+        ? context.tr('Risque de dépassement du budget')
+        : context.tr('Projection de fin de mois');
     final style = Theme.of(context).textTheme;
 
     return Padding(
@@ -304,7 +312,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Text.rich(
               TextSpan(
                 children: [
-                  const TextSpan(text: 'À ce rythme : '),
+                  TextSpan(text: context.tr('À ce rythme : ')),
                   TextSpan(
                     text: formatMad(projection),
                     style: style.titleMedium?.copyWith(
@@ -312,7 +320,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       color: warning ? colors.error : colors.budgetPrimary,
                     ),
                   ),
-                  const TextSpan(text: ' à la fin du mois'),
+                  TextSpan(text: context.tr(' à la fin du mois')),
                 ],
               ),
               style: style.bodyMedium,

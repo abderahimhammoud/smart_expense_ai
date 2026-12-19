@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -19,16 +21,16 @@ class ThemeModeTile extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text('Apparence', style: styles.titleLarge),
+              child: Text(context.tr('Apparence'), style: styles.titleLarge),
             ),
             const SizedBox(height: kSpace4),
             Reveal(
               key: ValueKey(provider.mode),
               distance: 3,
               child: Text(switch (provider.mode) {
-                ThemeMode.system => 'Suit le thème de l’appareil',
-                ThemeMode.light => 'Thème clair sélectionné',
-                ThemeMode.dark => 'Thème sombre sélectionné',
+                ThemeMode.system => context.tr('Suit le thème de l’appareil'),
+                ThemeMode.light => context.tr('Thème clair sélectionné'),
+                ThemeMode.dark => context.tr('Thème sombre sélectionné'),
               }, style: styles.bodySmall),
             ),
             const SizedBox(height: kSpace16),
@@ -46,24 +48,24 @@ class ThemeModeTile extends StatelessWidget {
                     minimumSize: const Size(48, 48),
                     shape: RoundedRectangleBorder(borderRadius: AppRadii.field),
                   ),
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: ThemeMode.light,
-                      tooltip: 'Utiliser le thème clair',
+                      tooltip: context.tr('Utiliser le thème clair'),
                       icon: Icon(Icons.light_mode_outlined),
-                      label: Text('Clair'),
+                      label: Text(context.tr('Clair')),
                     ),
                     ButtonSegment(
                       value: ThemeMode.dark,
-                      tooltip: 'Utiliser le thème sombre',
+                      tooltip: context.tr('Utiliser le thème sombre'),
                       icon: Icon(Icons.dark_mode_outlined),
-                      label: Text('Sombre'),
+                      label: Text(context.tr('Sombre')),
                     ),
                     ButtonSegment(
                       value: ThemeMode.system,
-                      tooltip: 'Suivre le thème de l’appareil',
+                      tooltip: context.tr('Suivre le thème de l’appareil'),
                       icon: Icon(Icons.settings_brightness_outlined),
-                      label: Text('Système'),
+                      label: Text(context.tr('Système')),
                     ),
                   ],
                   selected: {provider.mode},
@@ -72,9 +74,11 @@ class ThemeModeTile extends StatelessWidget {
                     final saved = await provider.setMode(mode);
                     if (!saved && context.mounted && provider.mode == mode) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
+                        SnackBar(
                           content: Text(
-                            'Thème appliqué, mais la préférence n’a pas pu être enregistrée.',
+                            context.tr(
+                              'Thème appliqué, mais la préférence n’a pas pu être enregistrée.',
+                            ),
                           ),
                         ),
                       );

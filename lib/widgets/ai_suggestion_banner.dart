@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -30,7 +32,7 @@ class AiSuggestionBanner extends StatelessWidget {
             Semantics(
               liveRegion: true,
               child: Text(
-                'Suggestion : ${result.category}',
+                '${context.tr('Suggestion')} : ${context.tr(result.category)}',
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(color: AppColors.ink),
               ),
@@ -38,8 +40,10 @@ class AiSuggestionBanner extends StatelessWidget {
             const SizedBox(height: kSpace4),
             Text(
               result.matchedKeyword == null
-                  ? 'Classification locale · aucune règle correspondante'
-                  : '${result.isUserRule ? "Règle personnelle" : "Règle locale"} · « ${result.matchedKeyword} »',
+                  ? context.tr(
+                      'Classification locale · aucune règle correspondante',
+                    )
+                  : '${result.isUserRule ? context.tr('Règle personnelle') : context.tr('Règle locale')} · « ${result.matchedKeyword} »',
               style: const TextStyle(color: AppColors.ink),
             ),
             const SizedBox(height: kSpace8),
@@ -53,12 +57,12 @@ class AiSuggestionBanner extends StatelessWidget {
                     foregroundColor: Colors.white,
                   ),
                   onPressed: onAccept,
-                  child: const Text('Appliquer'),
+                  child: Text(context.tr('Appliquer')),
                 ),
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: AppColors.ink),
                   onPressed: onChange,
-                  child: const Text('Changer'),
+                  child: Text(context.tr('Changer')),
                 ),
               ],
             ),

@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -63,10 +65,10 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
     const titles = FlTitlesData(show: false);
     final border = FlBorderData(show: false);
     final unit = switch (widget.stats.period.kind) {
-      PeriodKind.month => 'Jours du mois · tranches de 7 jours',
-      PeriodKind.year => 'Mois · de janvier à décembre',
-      PeriodKind.week => 'Jours de la semaine',
-      PeriodKind.custom => 'Intervalles de la période',
+      PeriodKind.month => context.tr('Jours du mois · tranches de 7 jours'),
+      PeriodKind.year => context.tr('Mois · de janvier à décembre'),
+      PeriodKind.week => context.tr('Jours de la semaine'),
+      PeriodKind.custom => context.tr('Intervalles de la période'),
     };
     return Card(
       child: Padding(
@@ -78,13 +80,18 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Évolution', style: theme.textTheme.titleLarge),
+                Text(
+                  context.tr('Évolution'),
+                  style: theme.textTheme.titleLarge,
+                ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     for (final mode in [false, true])
                       IconButton.filledTonal(
-                        tooltip: mode ? 'Histogramme' : 'Courbe',
+                        tooltip: mode
+                            ? context.tr('Histogramme')
+                            : context.tr('Courbe'),
                         isSelected: bars == mode,
                         style: IconButton.styleFrom(
                           backgroundColor: bars == mode

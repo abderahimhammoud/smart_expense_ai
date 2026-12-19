@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -67,15 +69,15 @@ class _StatsScreenState extends State<StatsScreen> {
             child: EmptyState(
               icon: Icons.bar_chart,
               message: all.isEmpty
-                  ? 'Aucune dépense enregistrée.'
-                  : 'Aucune dépense pour cette période.',
+                  ? context.tr('Aucune dépense enregistrée.')
+                  : context.tr('Aucune dépense pour cette période.'),
             ),
           )
         else ...[
           ExpenseTrendChart(stats: current),
           const SizedBox(height: kSpace20),
           Text(
-            'Dépenses par catégorie · ${current.categories.length}',
+            '${context.tr('Dépenses par catégorie')} · ${current.categories.length}',
             style: theme.textTheme.titleLarge,
           ),
           const SizedBox(height: kSpace8),
@@ -113,7 +115,7 @@ class _StatsScreenState extends State<StatsScreen> {
       ],
     );
     return Scaffold(
-      appBar: brandBar(context, 'Statistiques'),
+      appBar: brandBar(context, context.tr('Statistiques')),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
@@ -190,33 +192,35 @@ class _Analysis extends StatelessWidget {
     final main = current.categories.firstOrNull;
     final notes = [
       if (main != null)
-        'Premier poste · ${main.key} (${formatMad(main.value)}).',
+        '${context.tr('Premier poste')} · ${context.tr(main.key)} (${formatMad(main.value)}).',
       if (rows.isNotEmpty)
-        'De ${a.period.label} à ${current.period.label} · ${signedMad(current.total - a.total)}.',
+        '${context.tr('De')} ${context.month(a.period.label)} ${context.tr('à')} ${context.month(current.period.label)} · ${signedMad(current.total - a.total)}.',
       if (rows.isNotEmpty && changes.isEmpty)
-        'Vos dépenses sont stables entre ces deux périodes.',
+        context.tr('Vos dépenses sont stables entre ces deux périodes.'),
       for (final row in [
         changes.where((r) => r.delta > 0).firstOrNull,
         changes.where((r) => r.delta < 0).firstOrNull,
       ].nonNulls)
         if (row.amountA == 0)
-          'Nouveau poste par rapport à A · ${row.category}, ${formatMad(row.amountB)}.'
+          '${context.tr('Nouveau poste par rapport à A')} · ${context.tr(row.category)}, ${formatMad(row.amountB)}.'
         else
-          '${row.category} · ${signedMad(row.delta)} (${changeLabel(row.amountB, row.amountA)}).',
+          '${context.tr(row.category)} · ${signedMad(row.delta)} (${changeLabel(row.amountB, row.amountA)}).',
       if (budget.hasBudget)
-        'Budget de ${formatMad(budget.limit!)} · ${switch (budget.status) {
-          BudgetStatus.exceeded => "dépassé",
-          BudgetStatus.warning => "80 à 100 % utilisés",
-          BudgetStatus.ok => "moins de 80 % utilisés",
+        '${context.tr('Budget de')} ${formatMad(budget.limit!)} · ${switch (budget.status) {
+          BudgetStatus.exceeded => context.tr('dépassé'),
+          BudgetStatus.warning => context.tr('80 à 100 % utilisés'),
+          BudgetStatus.ok => context.tr('moins de 80 % utilisés'),
           BudgetStatus.none => "",
         }}.',
       if (projection != null)
-        'Estimation en fin de mois au rythme actuel · ${formatMad(projection!)}.',
+        '${context.tr('Estimation en fin de mois au rythme actuel')} · ${formatMad(projection!)}.',
       if (projection != null &&
           budget.hasBudget &&
           !budget.isExceeded &&
           projection! > budget.limit!)
-        'Le rythme actuel pourrait entraîner un dépassement du budget.',
+        context.tr(
+          'Le rythme actuel pourrait entraîner un dépassement du budget.',
+        ),
     ];
     return DecoratedBox(
       decoration: const BoxDecoration(
@@ -232,7 +236,7 @@ class _Analysis extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Analyse automatique',
+                context.tr('Analyse automatique'),
                 style: Theme.of(context).textTheme.titleLarge
                     ?.copyWith(color: AppColors.ink),
               ),

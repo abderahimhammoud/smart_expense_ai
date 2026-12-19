@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -24,22 +26,22 @@ class BudgetProgressCard extends StatelessWidget {
       BudgetStatus.ok => (
         colors.budgetSuccess,
         Icons.check_circle_outline,
-        'Budget maîtrisé',
+        context.tr('Budget maîtrisé'),
       ),
       BudgetStatus.warning => (
         colors.budgetWarning,
         Icons.warning_amber_rounded,
-        'Attention au budget',
+        context.tr('Attention au budget'),
       ),
       BudgetStatus.exceeded => (
         colors.error,
         Icons.error_outline,
-        'Budget dépassé',
+        context.tr('Budget dépassé'),
       ),
       BudgetStatus.none => (
         colors.onSurfaceVariant,
         Icons.account_balance_wallet_outlined,
-        'Aucun budget défini pour ce mois.',
+        context.tr('Aucun budget défini pour ce mois.'),
       ),
     };
     final styles = Theme.of(context).textTheme;
@@ -63,7 +65,7 @@ class BudgetProgressCard extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    'Progression du budget',
+                    context.tr('Progression du budget'),
                     style: styles.titleMedium,
                   ),
                 ),
@@ -108,9 +110,13 @@ class BudgetProgressCard extends StatelessWidget {
                 spacing: kSpace24,
                 runSpacing: kSpace8,
                 children: [
-                  _amount(styles, 'Dépensé', budgetInfo.spent),
+                  _amount(styles, context.tr('Dépensé'), budgetInfo.spent),
                   if (budgetInfo.hasBudget)
-                    _amount(styles, 'Budget mensuel', budgetInfo.limit!),
+                    _amount(
+                      styles,
+                      context.tr('Budget mensuel'),
+                      budgetInfo.limit!,
+                    ),
                 ],
               ),
               const SizedBox(height: kSpace16),
@@ -125,12 +131,12 @@ class BudgetProgressCard extends StatelessWidget {
             if (showAmounts && budgetInfo.hasBudget)
               Padding(
                 padding: const EdgeInsets.only(left: kSpace24 + kSpace8),
-                child: Text(_balanceLabel(), style: styles.bodyMedium),
+                child: Text(_balanceLabel(context), style: styles.bodyMedium),
               )
             else if (!budgetInfo.hasBudget && onSetBudget != null)
               OutlinedButton(
                 onPressed: onSetBudget,
-                child: const Text('Définir un budget'),
+                child: Text(context.tr('Définir un budget')),
               ),
           ],
         ),
@@ -151,9 +157,11 @@ class BudgetProgressCard extends StatelessWidget {
     );
   }
 
-  String _balanceLabel() {
+  String _balanceLabel(BuildContext context) {
     final amount = formatMad(budgetInfo.remaining!.abs())
         .replaceFirst(',00 MAD', ' MAD');
-    return budgetInfo.isExceeded ? 'Dépassement de $amount' : 'Reste $amount';
+    return budgetInfo.isExceeded
+        ? '${context.tr('Dépassement de')} $amount'
+        : '${context.tr('Reste')} $amount';
   }
 }

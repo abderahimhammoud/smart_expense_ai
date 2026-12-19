@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../services/budget_calc.dart';
@@ -26,7 +28,7 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
         ? styles.apply(bodyColor: foreground, displayColor: foreground)
         : styles;
     Widget amount(double? value, TextStyle? style) {
-      if (value == null) return Text('Non défini', style: style);
+      if (value == null) return Text(context.tr('Non défini'), style: style);
       if (_hidden) {
         return Text('••••', semanticsLabel: 'Montant masqué', style: style);
       }
@@ -78,12 +80,15 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
                 ),
                 const SizedBox(width: kSpace12),
                 Expanded(
-                  child: Text('Budget restant', style: text.titleMedium),
+                  child: Text(
+                    context.tr('Budget restant'),
+                    style: text.titleMedium,
+                  ),
                 ),
                 IconButton(
                   tooltip: _hidden
-                      ? 'Afficher les montants'
-                      : 'Masquer les montants',
+                      ? context.tr('Afficher les montants')
+                      : context.tr('Masquer les montants'),
                   onPressed: () => setState(() => _hidden = !_hidden),
                   icon: Icon(
                     _hidden
@@ -114,8 +119,8 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
               spacing: kSpace12,
               runSpacing: kSpace12,
               children: [
-                metric('Total dépensé', info.spent),
-                metric('Budget mensuel', info.limit),
+                metric(context.tr('Total dépensé'), info.spent),
+                metric(context.tr('Budget mensuel'), info.limit),
               ],
             ),
           ],

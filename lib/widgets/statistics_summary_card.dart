@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../services/statistics_period.dart';
@@ -17,12 +19,19 @@ class StatisticsSummaryCard extends StatelessWidget {
     final delta = stats.total - previous.total;
     final peak = stats.peak;
     final items = [
-      ('Transactions', '${stats.expenses.length}'),
-      ('Par jour · ${stats.elapsedDays} j', formatMad(stats.daily)),
-      ('Par transaction', formatMad(stats.average)),
-      if (stats.categories.isNotEmpty) ('En tête', stats.categories.first.key),
+      (context.tr('Transactions'), '${stats.expenses.length}'),
+      (
+        '${context.tr('Par jour')} · ${stats.elapsedDays} ${context.tr('j')}',
+        formatMad(stats.daily),
+      ),
+      (context.tr('Par transaction'), formatMad(stats.average)),
+      if (stats.categories.isNotEmpty)
+        (context.tr('En tête'), context.tr(stats.categories.first.key)),
       if (peak != null)
-        ('Pic du ${formatDate(peak.key)}', formatMad(peak.value)),
+        (
+          '${context.tr('Pic du')} ${formatDate(peak.key)}',
+          formatMad(peak.value),
+        ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -41,7 +50,7 @@ class StatisticsSummaryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Total dépensé'),
+                  Text(context.tr('Total dépensé')),
                   const SizedBox(height: kSpace4),
                   Reveal(
                     key: ValueKey((stats.period.start, stats.total)),
@@ -72,7 +81,9 @@ class StatisticsSummaryCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Text('Référence complète · ${previous.period.label}'),
+                  Text(
+                    '${context.tr('Référence complète')} · ${context.month(previous.period.label)}',
+                  ),
                 ],
               ),
             ),
@@ -122,7 +133,9 @@ class StatisticsSummaryCard extends StatelessWidget {
         ),
         const SizedBox(height: kSpace8),
         Text(
-          'Moyenne sur les jours calendaires écoulés, jours sans dépense inclus.',
+          context.tr(
+            'Moyenne sur les jours calendaires écoulés, jours sans dépense inclus.',
+          ),
           style: theme.textTheme.bodySmall,
         ),
       ],

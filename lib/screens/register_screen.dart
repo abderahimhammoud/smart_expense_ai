@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_motion.dart';
@@ -68,7 +70,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   String? _validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Veuillez saisir votre email.';
+      return context.tr('Veuillez saisir votre email.');
     }
 
     final emailRegex = RegExp(
@@ -76,7 +78,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
 
     if (!emailRegex.hasMatch(value.trim())) {
-      return 'Veuillez saisir un email valide.';
+      return context.tr('Veuillez saisir un email valide.');
     }
 
     return null;
@@ -88,7 +90,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Créer un compte')),
+      appBar: AppBar(title: Text(context.tr('Créer un compte'))),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -109,7 +111,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 20),
 
                     Text(
-                      'Rejoignez FinFloussi',
+                      context.tr('Rejoignez FinFloussi'),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold),
@@ -117,8 +119,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     const SizedBox(height: 8),
 
-                    const Text(
-                      'Créez votre compte personnel',
+                    Text(
+                      context.tr('Créez votre compte personnel'),
                       textAlign: TextAlign.center,
                     ),
 
@@ -129,14 +131,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _usernameController,
                       autocorrect: false,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Identifiant',
+                      decoration: InputDecoration(
+                        labelText: context.tr('Identifiant'),
                         prefixIcon: Icon(Icons.person_outline),
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().length < 3) {
-                          return 'Minimum 3 caractères.';
+                          return context.tr('Minimum 3 caractères.');
                         }
 
                         return null;
@@ -150,14 +152,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Nom',
+                      decoration: InputDecoration(
+                        labelText: context.tr('Nom'),
                         prefixIcon: Icon(Icons.badge_outlined),
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Veuillez saisir votre nom.';
+                          return context.tr('Veuillez saisir votre nom.');
                         }
 
                         return null;
@@ -172,8 +174,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       keyboardType: TextInputType.emailAddress,
                       autocorrect: false,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
+                      decoration: InputDecoration(
+                        labelText: context.tr('Email'),
                         hintText: 'exemple@email.com',
                         hintMaxLines: 2,
                         prefixIcon: Icon(Icons.email_outlined),
@@ -190,14 +192,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
-                        labelText: 'Mot de passe',
+                        labelText: context.tr('Mot de passe'),
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                         prefixIcon: const Icon(Icons.lock_outline),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           tooltip: _obscurePassword
-                              ? 'Afficher le mot de passe'
-                              : 'Masquer le mot de passe',
+                              ? context.tr('Afficher le mot de passe')
+                              : context.tr('Masquer le mot de passe'),
                           onPressed: () {
                             setState(() {
                               _obscurePassword = !_obscurePassword;
@@ -212,7 +214,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       validator: (value) {
                         if (value == null || value.length < 8) {
-                          return 'Minimum 8 caractères.';
+                          return context.tr('Minimum 8 caractères.');
                         }
 
                         return null;
@@ -230,7 +232,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         if (!auth.isLoading) _register();
                       },
                       decoration: InputDecoration(
-                        labelText: 'Confirmer',
+                        labelText: context.tr('Confirmer'),
                         prefixIcon:
                             MediaQuery.textScalerOf(context).scale(16) > 24
                             ? null
@@ -238,8 +240,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           tooltip: _obscureConfirmPassword
-                              ? 'Afficher le mot de passe'
-                              : 'Masquer le mot de passe',
+                              ? context.tr('Afficher le mot de passe')
+                              : context.tr('Masquer le mot de passe'),
                           onPressed: () {
                             setState(() {
                               _obscureConfirmPassword =
@@ -255,7 +257,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       validator: (value) {
                         if (value != _passwordController.text) {
-                          return 'Les mots de passe ne correspondent pas.';
+                          return context.tr(
+                            'Les mots de passe ne correspondent pas.',
+                          );
                         }
 
                         return null;
@@ -270,7 +274,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         onPressed: auth.isLoading ? null : _register,
                         child: auth.isLoading
                             ? AppMotion.reduced(context)
-                                  ? const Text('Chargement…')
+                                  ? Text(context.tr('Chargement…'))
                                   : const SizedBox(
                                       width: 22,
                                       height: 22,
@@ -279,7 +283,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                            : const Text('Créer mon compte'),
+                            : Text(context.tr('Créer mon compte')),
                       ),
                     ),
 

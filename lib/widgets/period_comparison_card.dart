@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -58,7 +60,7 @@ class PeriodComparisonCard extends StatelessWidget {
           ],
           const SizedBox(height: kSpace8),
           Text(
-            'Écart B − A · ${signedMad(second - first)} · $variation',
+            '${context.tr('Écart')} B − A · ${signedMad(second - first)} · $variation',
             style: theme.textTheme.bodySmall,
           ),
         ],
@@ -72,39 +74,44 @@ class PeriodComparisonCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Comparaison des périodes',
+              context.tr('Comparaison des périodes'),
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: kSpace16),
             if (b.period.kind == PeriodKind.month) ...[
               MonthSelector(
-                label: 'Période A',
+                label: context.tr('Période A'),
                 period: a.period,
                 onChanged: changeA,
               ),
               const SizedBox(height: kSpace12),
               MonthSelector(
-                label: 'Période B',
+                label: context.tr('Période B'),
                 period: b.period,
                 onChanged: changeB,
               ),
             ] else ...[
-              Text('A · ${a.period.label}'),
-              Text('B · ${b.period.label}'),
+              Text('A · ${context.month(a.period.label)}'),
+              Text('B · ${context.month(b.period.label)}'),
             ],
             const SizedBox(height: kSpace16),
             if (rows.isEmpty)
-              const Text('Aucune dépense à comparer pour ces périodes.')
+              Text(context.tr('Aucune dépense à comparer pour ces périodes.'))
             else ...[
-              pair('Total', a.total, b.total, changeLabel(b.total, a.total)),
+              pair(
+                context.tr('Total'),
+                a.total,
+                b.total,
+                changeLabel(b.total, a.total),
+              ),
               for (final row in rows) ...[
                 const Divider(height: kSpace32),
                 pair(
-                  row.category,
+                  context.tr(row.category),
                   row.amountA,
                   row.amountB,
                   row.deltaPct == null
-                      ? 'Sans référence'
+                      ? context.tr('Sans référence')
                       : '${row.deltaPct! > 0 ? "+" : ""}${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')} %',
                 ),
               ],

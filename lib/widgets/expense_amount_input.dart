@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -25,7 +27,7 @@ class ExpenseAmountInput extends StatelessWidget {
       decoration: InputDecoration(
         filled: true,
         fillColor: theme.colorScheme.surface,
-        labelText: 'Montant',
+        labelText: context.tr('Montant'),
         floatingLabelBehavior: FloatingLabelBehavior.always,
         labelStyle: theme.textTheme.titleMedium,
         hintText: '0,00',
@@ -60,8 +62,9 @@ class ExpenseAmountInput extends StatelessWidget {
         ),
         errorMaxLines: 8,
       ),
-      validator: (value) =>
-          Validators.validateAmount(value)?.replaceAll(' DH', ' MAD'),
+      validator: (value) => context
+          .validation(Validators.validateAmount(value))
+          ?.replaceAll(' DH', ' MAD'),
     );
   }
 }

@@ -1,3 +1,7 @@
+import '../language.dart';
+import 'cloud_card.dart';
+import '../services/cloud_session.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,8 +25,21 @@ import '../widgets/settings_budget_card.dart';
 import '../widgets/settings_rules_card.dart';
 import '../widgets/theme_mode_tile.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  String query = '';
+  final search = TextEditingController();
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,16 +61,115 @@ class SettingsScreen extends StatelessWidget {
     void open(Widget page) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => page));
+    final cloud = context.watch<CloudSession?>();
+
+    final language = context.watch<AppLanguage?>();
+    final rules = context.watch<RulesProvider?>();
+    final appearance = context.watch<ThemeProvider?>();
+    final coachSettings = context.watch<CoachSettingsProvider?>();
+    bool matches(List<String> labels) =>
+        query.isEmpty ||
+        labels.any((label) => label.toLowerCase().contains(query));
+    final account = matches([
+      context.tr('Compte'),
+      context.tr('Mon profil'),
+      context.tr('Se déconnecter'),
+    ]);
+    final preferences = matches([
+      context.tr('Préférences'),
+      context.tr('Langue de l’application'),
+      context.tr('Apparence'),
+      context.tr('Clair'),
+      context.tr('Sombre'),
+      context.tr('Système'),
+      ...AppLanguage.names.values,
+    ]);
+    final finance = matches([
+      context.tr('Gestion financière'),
+      context.tr('Budget mensuel'),
+      context.tr('Règles personnelles'),
+    ]);
     final personal = <Widget>[
-      if (auth != null && auth.isAuthenticated) _Account(auth: auth),
-      title('Gestion financière'),
-      const SettingsBudgetCard(),
-      if (context.watch<RulesProvider?>() != null) const SettingsRulesCard(),
-      if (context.watch<ThemeProvider?>() != null) const ThemeModeTile(),
+      if (account) ...[
+        if (cloud != null) const CloudCard(),
+        if (auth != null &&
+            auth.isAuthenticated &&
+            auth.userId != 'local' &&
+            cloud?.cached != true)
+          _Account(auth: auth),
+      ],
+      if (preferences && (language != null || appearance != null)) ...[
+        title(context.tr('Préférences')),
+        if (language != null)
+          Card(
+            child: SettingsAction(
+              icon: Icons.language_rounded,
+              title: context.tr('Langue de l’application'),
+              detail: AppLanguage.names[language.locale.languageCode]!,
+              onTap: () async {
+                FocusScope.of(context).unfocus();
+                final code = await showModalBottomSheet<String>(
+                  context: context,
+                  useSafeArea: true,
+                  showDragHandle: true,
+                  builder: (ctx) => SafeArea(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            title: Text(
+                              context.tr('Langue de l’application'),
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                          for (final item in AppLanguage.names.entries)
+                            ListTile(
+                              title: Text(item.value),
+                              selected:
+                                  language.locale.languageCode == item.key,
+                              trailing: language.locale.languageCode == item.key
+                                  ? const Icon(Icons.check_circle)
+                                  : null,
+                              onTap: () => Navigator.pop(ctx, item.key),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+                if (code == null || !context.mounted) return;
+                search.clear();
+                setState(() => query = '');
+                final saved = await language.select(code);
+                if (!saved && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        context.tr('Impossible d’enregistrer la langue.'),
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
+        if (appearance != null) const ThemeModeTile(),
+      ],
+      if (finance) ...[
+        title(context.tr('Gestion financière')),
+        const SettingsBudgetCard(),
+        if (rules != null) const SettingsRulesCard(),
+      ],
     ];
     final tools = <Widget>[
-      if (coach != null) ...[
-        title('Assistant intelligent'),
+      if (coach != null &&
+          matches([
+            context.tr('Assistant intelligent'),
+            context.tr('Coach budgétaire'),
+            context.tr('Charges et préférences'),
+          ])) ...[
+        title(context.tr('Assistant intelligent')),
         Card(
           color: AppColors.ai,
           child: Padding(
@@ -70,7 +186,7 @@ class SettingsScreen extends StatelessWidget {
                       color: AppColors.ink,
                     ),
                     Text(
-                      'Coach budgétaire',
+                      context.tr('Coach budgétaire'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: AppColors.ink,
                       ),
@@ -80,8 +196,8 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: kSpace8),
                 Text(
                   coach.online
-                      ? 'En ligne pour cette session'
-                      : 'Mode hors ligne',
+                      ? context.tr('En ligne pour cette session')
+                      : context.tr('Mode hors ligne'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: AppColors.ink,
                   ),
@@ -93,14 +209,14 @@ class SettingsScreen extends StatelessWidget {
                     foregroundColor: AppColors.surface,
                   ),
                   onPressed: () => open(const CoachScreen()),
-                  child: const Text('Ouvrir le Coach'),
+                  child: Text(context.tr('Ouvrir le Coach')),
                 ),
-                if (context.watch<CoachSettingsProvider?>() != null)
+                if (coachSettings != null)
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: AppColors.ink),
                     onPressed: () => open(const CoachSettingsScreen()),
-                    child: const Text(
-                      'Charges et préférences',
+                    child: Text(
+                      context.tr('Charges et préférences'),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -109,65 +225,95 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ],
-      if (photos || hasWallet) title('Scanner et Wallet'),
-      if (photos) const PhotoSettings(),
-      if (hasWallet)
+      if (matches([
+        context.tr('Scanner et Wallet'),
+        context.tr('Photo en dépense'),
+        context.tr('Capture des paiements Wallet'),
+      ])) ...[
+        if (photos || hasWallet) title(context.tr('Scanner et Wallet')),
+        if (photos) const PhotoSettings(),
+        if (hasWallet)
+          Card(
+            child: SettingsAction(
+              icon: Icons.wallet_outlined,
+              title: context.tr('Capture des paiements Wallet'),
+              tint: categoryBackgroundColor('Loisirs'),
+              detail: wallet.failed
+                  ? context.tr('Synchronisation impossible')
+                  : !wallet.granted
+                  ? context.tr('Accès aux notifications non accordé')
+                  : !wallet.enabled
+                  ? context.tr('Accès accordé · Capture désactivée')
+                  : wallet.paused
+                  ? context.tr('Capture en pause')
+                  : !wallet.connected
+                  ? context.tr('Accès accordé · Service déconnecté')
+                  : context.tr('Accès accordé · Capture active'),
+              onTap: () => open(const WalletCaptureScreen()),
+            ),
+          ),
+      ],
+      if (matches([
+        context.tr('Données et sécurité'),
+        context.tr('Données locales'),
+        context.tr('Alertes du Coach'),
+        context.tr('Sur cet appareil'),
+      ])) ...[
         Card(
-          child: SettingsAction(
-            icon: Icons.wallet_outlined,
-            title: 'Capture des paiements Wallet',
-            tint: categoryBackgroundColor('Loisirs'),
-            detail: wallet.failed
-                ? 'Synchronisation impossible'
-                : !wallet.granted
-                ? 'Accès aux notifications non accordé'
-                : !wallet.enabled
-                ? 'Accès accordé · Capture désactivée'
-                : wallet.paused
-                ? 'Capture en pause'
-                : !wallet.connected
-                ? 'Accès accordé · Service déconnecté'
-                : 'Accès accordé · Capture active',
-            onTap: () => open(const WalletCaptureScreen()),
+          child: ExpansionTile(
+            key: ValueKey(query.isNotEmpty),
+            leading: const Icon(Icons.shield_outlined),
+            title: Text(context.tr('Données et sécurité')),
+            initiallyExpanded: query.isNotEmpty,
+            children: [
+              SettingsAction(
+                icon: Icons.lock_outline,
+                title: context.tr('Données locales'),
+                detail: context.tr(
+                  'Les dépenses, budgets et règles restent disponibles hors ligne dans le profil actif.',
+                ),
+              ),
+              if (coach != null || photos || hasWallet)
+                SettingsAction(
+                  icon: Icons.devices_outlined,
+                  tint: AppColors.ai,
+                  title: context.tr('Sur cet appareil'),
+                  detail: context.tr(
+                    'Les préférences et historiques des outils disponibles peuvent être partagés entre les comptes de cet appareil. Gérez-les dans chaque outil.',
+                  ),
+                ),
+              if (coach != null)
+                SettingsAction(
+                  icon: Icons.notifications_none_rounded,
+                  tint: categoryBackgroundColor('Transport'),
+                  title: context.tr('Alertes du Coach'),
+                  detail: context.tr(
+                    'En cas de dépassement du budget du jour, le Coach peut afficher une alerte dans l’application une fois par jour.',
+                  ),
+                ),
+            ],
           ),
         ),
-      title('Données et sécurité'),
-      Card(
-        child: Column(
-          children: [
-            const SettingsAction(
-              icon: Icons.lock_outline,
-              title: 'Données locales',
-              detail: 'Vos dépenses, budgets et règles personnelles sont liés à votre compte sur cet appareil.',
-            ),
-            if (coach != null || photos || hasWallet)
-              SettingsAction(
-                icon: Icons.devices_outlined,
-                tint: AppColors.ai,
-                title: 'Sur cet appareil',
-                detail: 'Les préférences et historiques des outils disponibles peuvent être partagés entre les comptes de cet appareil. Gérez-les dans chaque outil.',
-              ),
-            if (coach != null)
-              SettingsAction(
-                icon: Icons.notifications_none_rounded,
-                tint: categoryBackgroundColor('Transport'),
-                title: 'Alertes du Coach',
-                detail: 'En cas de dépassement du budget du jour, le Coach peut afficher une alerte dans l’application une fois par jour.',
-              ),
-          ],
-        ),
-      ),
-      if (auth != null && auth.isAuthenticated)
+      ],
+      if (account &&
+          auth != null &&
+          auth.isAuthenticated &&
+          cloud?.cached != true)
         ConfirmAction(
-          label: 'Se déconnecter',
+          label: context.tr('Se déconnecter'),
           icon: Icons.logout,
-          question: 'Déconnexion',
-          detail: 'Fermer votre session sur cet appareil ? Votre compte et vos dépenses seront conservés.',
-          action: 'Se déconnecter',
+          question: context.tr('Déconnexion'),
+          detail: context.tr(
+            'Fermer votre session sur cet appareil ? Votre compte et vos dépenses seront conservés.',
+          ),
+          action: context.tr('Se déconnecter'),
           onConfirm: () async {
             if (auth.isLoading || !auth.isAuthenticated) return;
             final nav = Navigator.of(context);
             final messenger = ScaffoldMessenger.of(context);
+            final failure = context.tr(
+              'La session locale n’a pas pu être effacée. Elle pourrait se rouvrir au redémarrage.',
+            );
             messenger.clearSnackBars();
             // AuthDataSync vide les données du compte et AuthGate affiche LoginScreen.
             await auth.logout();
@@ -175,14 +321,10 @@ class SettingsScreen extends StatelessWidget {
             if (!auth.isAuthenticated && nav.mounted) {
               nav.popUntil((route) => route.isFirst);
             }
-            if (messenger.mounted && auth.errorMessage != null) {
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'La session locale n’a pas pu être effacée. Elle pourrait se rouvrir au redémarrage.',
-                  ),
-                ),
-              );
+            if (context.mounted &&
+                messenger.mounted &&
+                auth.errorMessage != null) {
+              messenger.showSnackBar(SnackBar(content: Text(failure)));
             }
           },
         ),
@@ -193,7 +335,7 @@ class SettingsScreen extends StatelessWidget {
       children: list,
     );
     return Scaffold(
-      appBar: brandBar(context, 'Paramètres'),
+      appBar: brandBar(context, context.tr('Paramètres')),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
@@ -209,16 +351,50 @@ class SettingsScreen extends StatelessWidget {
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: wide ? 1120 : 600),
-                  child: wide
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: stack(personal)),
-                            const SizedBox(width: kSpace24),
-                            Expanded(child: stack(tools)),
-                          ],
-                        )
-                      : stack([...personal, ...tools]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
+                    children: [
+                      if (language != null)
+                        TextField(
+                          controller: search,
+                          onChanged: (value) => setState(
+                            () => query = value.trim().toLowerCase(),
+                          ),
+                          decoration: InputDecoration(
+                            hintText: context.tr(
+                              'Rechercher dans les paramètres',
+                            ),
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: const Icon(Icons.close),
+                                    tooltip: context.tr('Effacer la recherche'),
+                                    onPressed: () {
+                                      search.clear();
+                                      setState(() => query = '');
+                                    },
+                                  ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(28),
+                            ),
+                          ),
+                        ),
+                      if (personal.isEmpty && tools.isEmpty)
+                        Center(child: Text(context.tr('Aucun résultat'))),
+                      wide && personal.isNotEmpty && tools.isNotEmpty
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: stack(personal)),
+                                const SizedBox(width: kSpace24),
+                                Expanded(child: stack(tools)),
+                              ],
+                            )
+                          : stack([...personal, ...tools]),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -277,7 +453,7 @@ class _Account extends StatelessWidget {
                         ? name
                         : username.isNotEmpty
                         ? username
-                        : 'Mon compte',
+                        : context.tr('Mon compte'),
                     style: theme.textTheme.titleLarge,
                   ),
                   if (email.isNotEmpty)

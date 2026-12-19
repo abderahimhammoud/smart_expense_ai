@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -31,20 +33,27 @@ class BudgetAlertBanner extends StatelessWidget {
         color = colors.budgetWarning;
         icon = Icons.warning_amber_rounded;
         if (remaining == 0) {
-          title = 'Budget entièrement consommé';
-          message = 'Vous avez utilisé 100 % de votre budget mensuel. Toute dépense supplémentaire entraînera un dépassement.';
+          title = context.tr('Budget entièrement consommé');
+          message = context.tr(
+            'Vous avez utilisé 100 % de votre budget mensuel. Toute dépense supplémentaire entraînera un dépassement.',
+          );
         } else {
           final percent = NumberFormat('0.##', 'fr').format(ratio * 100);
-          title = 'Attention !';
-          message =
-              'Vous avez utilisé $percent % de votre budget. Il vous reste ${formatMad(remaining)} pour ce mois.';
+          title = context.tr('Attention !');
+          message = context
+              .tr(
+                'Vous avez utilisé {percent} % de votre budget. Il vous reste {amount} pour ce mois.',
+              )
+              .replaceAll('{percent}', percent)
+              .replaceAll('{amount}', formatMad(remaining));
         }
       case BudgetStatus.exceeded:
         color = colors.error;
         icon = Icons.error_outline;
-        title = 'Budget dépassé !';
-        message =
-            'Vous avez dépassé votre budget mensuel de ${formatMad(remaining.abs())}.';
+        title = context.tr('Budget dépassé !');
+        message = context
+            .tr('Vous avez dépassé votre budget mensuel de {amount}.')
+            .replaceAll('{amount}', formatMad(remaining.abs()));
     }
 
     final theme = Theme.of(context);

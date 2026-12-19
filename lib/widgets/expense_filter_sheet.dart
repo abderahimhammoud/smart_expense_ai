@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -85,10 +87,13 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text('Filtres', style: theme.textTheme.headlineSmall),
+                  child: Text(
+                    context.tr('Filtres'),
+                    style: theme.textTheme.headlineSmall,
+                  ),
                 ),
                 IconButton(
-                  tooltip: 'Fermer',
+                  tooltip: context.tr('Fermer'),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -103,7 +108,10 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
               onChanged: (value) => setState(() => draft = value),
             ),
             const SizedBox(height: kSpace16),
-            Text('Montant (MAD)', style: theme.textTheme.titleMedium),
+            Text(
+              context.tr('Montant (MAD)'),
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: kSpace12),
             LayoutBuilder(
               builder: (context, bounds) {
@@ -111,8 +119,8 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                     bounds.maxWidth <
                     MediaQuery.textScalerOf(context).scale(260);
                 final fields = [
-                  field('Minimum', minimum),
-                  field('Maximum', maximum),
+                  field(context.tr('Minimum'), minimum),
+                  field(context.tr('Maximum'), maximum),
                 ];
                 if (vertical) {
                   return Column(spacing: kSpace12, children: fields);
@@ -136,13 +144,16 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                 ),
               ),
             const SizedBox(height: kSpace16),
-            Text('Ordre de tri', style: theme.textTheme.titleMedium),
+            Text(
+              context.tr('Ordre de tri'),
+              style: theme.textTheme.titleMedium,
+            ),
             Wrap(
               spacing: kSpace8,
               children: [
                 for (final sort in SortOrder.values)
                   ExpenseFilterChip(
-                    label: sort.label,
+                    label: context.tr(sort.label),
                     selected: draft.sort == sort,
                     onTap: () => setState(() => draft.sort = sort),
                   ),
@@ -163,12 +174,15 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
               onPressed: error != null
                   ? null
                   : () => Navigator.pop(context, preview),
-              child: const Text(
-                'Appliquer les filtres',
+              child: Text(
+                context.tr('Appliquer les filtres'),
                 textAlign: TextAlign.center,
               ),
             ),
-            TextButton(onPressed: _reset, child: const Text('Réinitialiser')),
+            TextButton(
+              onPressed: _reset,
+              child: Text(context.tr('Réinitialiser')),
+            ),
           ],
         ),
       ),

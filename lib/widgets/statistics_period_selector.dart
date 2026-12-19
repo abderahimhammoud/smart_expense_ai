@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../services/statistics_period.dart';
@@ -34,7 +36,7 @@ class MonthSelector extends StatelessWidget {
             child: Text(
               MediaQuery.textScalerOf(context).scale(14) > 18
                   ? '${date.month.toString().padLeft(2, "0")}/${date.year}'
-                  : monthLabel(monthKey(date)),
+                  : context.month(monthLabel(monthKey(date))),
             ),
           ),
       ],
@@ -69,26 +71,26 @@ class StatisticsPeriodSelector extends StatelessWidget {
         MediaQuery.sizeOf(context).width;
     final controls = [
       IconButton(
-        tooltip: 'Période précédente',
+        tooltip: context.tr('Période précédente'),
         onPressed: previous.start.isBefore(first)
             ? null
             : () => onChanged(previous),
         icon: const Icon(Icons.chevron_left),
       ),
       IconButton(
-        tooltip: 'Période suivante',
+        tooltip: context.tr('Période suivante'),
         onPressed: canAdvance ? () => onChanged(next) : null,
         icon: const Icon(Icons.chevron_right),
       ),
     ];
     final title = monthly
         ? MonthSelector(
-            label: 'Mois analysé',
+            label: context.tr('Mois analysé'),
             period: period,
             onChanged: onChanged,
           )
         : Text(
-            period.label,
+            context.month(period.label),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           );
@@ -100,9 +102,9 @@ class StatisticsPeriodSelector extends StatelessWidget {
           runSpacing: kSpace4,
           children: [
             for (final (kind, name) in [
-              (PeriodKind.week, 'Semaine'),
-              (PeriodKind.month, 'Mois'),
-              (PeriodKind.year, 'Année'),
+              (PeriodKind.week, context.tr('Semaine')),
+              (PeriodKind.month, context.tr('Mois')),
+              (PeriodKind.year, context.tr('Année')),
             ])
               ChoiceChip(
                 showCheckmark: false,
@@ -119,7 +121,7 @@ class StatisticsPeriodSelector extends StatelessWidget {
                     onChanged(StatisticsPeriod.calendar(kind, now)),
               ),
             IconButton(
-              tooltip: 'Période personnalisée',
+              tooltip: context.tr('Période personnalisée'),
               isSelected: period.kind == PeriodKind.custom,
               icon: const Icon(Icons.date_range_outlined),
               onPressed: () async {
@@ -127,10 +129,10 @@ class StatisticsPeriodSelector extends StatelessWidget {
                   context: context,
                   firstDate: DateTime(2020),
                   lastDate: now,
-                  helpText: 'Période personnalisée',
-                  saveText: 'Appliquer',
-                  cancelText: 'Annuler',
-                  confirmText: 'Valider',
+                  helpText: context.tr('Période personnalisée'),
+                  saveText: context.tr('Appliquer'),
+                  cancelText: context.tr('Annuler'),
+                  confirmText: context.tr('Valider'),
                 );
                 if (context.mounted && range != null) {
                   onChanged(StatisticsPeriod.custom(range));

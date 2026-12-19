@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
@@ -25,12 +27,12 @@ class ExpenseDetailsSheet extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Détails de la dépense',
+                  context.tr('Détails de la dépense'),
                   style: theme.textTheme.titleLarge,
                 ),
               ),
               IconButton(
-                tooltip: 'Fermer',
+                tooltip: context.tr('Fermer'),
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
@@ -64,10 +66,13 @@ class ExpenseDetailsSheet extends StatelessWidget {
           ),
           const Divider(height: kSpace32),
           for (final (label, value) in [
-            ('Catégorie', expense.category),
-            ('Date', formatDate(date)),
+            (context.tr('Catégorie'), context.tr(expense.category)),
+            (context.tr('Date'), formatDate(date)),
             if (date.hour != 0 || date.minute != 0)
-              ('Heure', TimeOfDay.fromDateTime(date).format(context)),
+              (
+                context.tr('Heure'),
+                TimeOfDay.fromDateTime(date).format(context),
+              ),
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: kSpace12),
@@ -91,7 +96,7 @@ class ExpenseDetailsSheet extends StatelessWidget {
           FilledButton.icon(
             onPressed: () => Navigator.pop(context, ExpenseAction.edit),
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Modifier'),
+            label: Text(context.tr('Modifier')),
           ),
           TextButton.icon(
             onPressed: () => Navigator.pop(context, ExpenseAction.delete),
@@ -99,7 +104,7 @@ class ExpenseDetailsSheet extends StatelessWidget {
               foregroundColor: theme.colorScheme.error,
             ),
             icon: const Icon(Icons.delete_outline),
-            label: const Text('Supprimer'),
+            label: Text(context.tr('Supprimer')),
           ),
         ],
       ),

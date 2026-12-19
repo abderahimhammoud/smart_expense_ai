@@ -1,5 +1,8 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
+import '../services/cloud_session.dart';
 
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/coach/models.dart';
@@ -23,8 +26,8 @@ class AiBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     kind == AiKind.cloud
-        ? 'OpenAI · Vérifiez les montants avant de décider.'
-        : 'Conseils automatiques (règles locales)',
+        ? context.tr('OpenAI · Vérifiez les montants avant de décider.')
+        : context.tr('Conseils automatiques (règles locales)'),
     style: Theme.of(context).textTheme.labelMedium,
   );
 }
@@ -53,7 +56,7 @@ class CoachCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Coach budgétaire',
+                    context.tr('Coach budgétaire'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
@@ -65,7 +68,7 @@ class CoachCard extends StatelessWidget {
             const AiBadge(AiKind.statistical),
             TextButton.icon(
               icon: const Icon(Icons.insights),
-              label: const Text('Ouvrir le coach'),
+              label: Text(context.tr('Ouvrir le coach')),
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const CoachScreen()),
@@ -96,7 +99,10 @@ class _Allowance extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(dailyText(a), style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          dailyText(a, translate: context.tr),
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         if (a.limit != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -210,7 +216,20 @@ class _ConversationState extends State<_Conversation> {
       return;
     }
     final id = coach.conversationId;
-    var code = '';
+    final session = context.read<CloudSession?>();
+    final token = session?.token;
+    if (session != null && token == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            session.signedIn
+                ? 'Le coach en ligne est réservé aux comptes Premium.'
+                : 'Connectez-vous dans Paramètres → Mon profil.',
+          ),
+        ),
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       animationStyle: AppMotion.overlay(context),
@@ -240,19 +259,6 @@ class _ConversationState extends State<_Conversation> {
                 const Text(
                   'Pour vous répondre, le serveur transmet à OpenAI votre question et le résumé du compte actif (budget, dépenses du mois et du jour, catégories, jours restants, projection et disponible quotidien hors charges fixes). Les charges partagées, le solde net, les reçus et les messages précédents restent sur cet appareil. Évitez les données sensibles. Vous pouvez annuler ou désactiver ce mode à tout moment. Des frais API peuvent s’appliquer.',
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 8,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: 'Code du serveur',
-                    helperMaxLines: 3,
-                    helperText: '8 chiffres affichés sur le PC',
-                  ),
-                  onChanged: (value) => update(() => code = value),
-                ),
               ],
             ),
             actions: [
@@ -261,9 +267,7 @@ class _ConversationState extends State<_Conversation> {
                 child: const Text('Annuler'),
               ),
               FilledButton(
-                onPressed: code.length == 8
-                    ? () => Navigator.pop(dialog, true)
-                    : null,
+                onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('Activer'),
               ),
             ],
@@ -272,7 +276,7 @@ class _ConversationState extends State<_Conversation> {
       ),
     );
     if (mounted && confirmed == true && coach.conversationId == id) {
-      coach.setOnline(code);
+      if (token == session?.token) coach.setOnline(token);
     }
   }
 

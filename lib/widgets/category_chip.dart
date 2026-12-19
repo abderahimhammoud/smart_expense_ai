@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -23,7 +25,7 @@ class CategoryChip extends StatelessWidget {
         ? colors.secondaryContainer
         : categoryBackgroundColor(name);
     return ExpenseFilterChip(
-      label: name,
+      label: context.tr(name),
       selected: selected,
       onTap: onTap,
       pastel: pastel,
