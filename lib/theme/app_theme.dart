@@ -37,7 +37,7 @@ abstract final class AppTheme {
     final edge = BorderSide(color: colors.outlineVariant);
     final controlEdge = dark
         ? const BorderSide(color: AppColors.darkControl)
-        : edge;
+        : BorderSide(color: colors.outline);
     const pill = StadiumBorder();
     const buttonSize = Size(48, 48);
     const buttonPadding = EdgeInsets.symmetric(

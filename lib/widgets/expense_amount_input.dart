@@ -11,7 +11,7 @@ class ExpenseAmountInput extends StatelessWidget {
     final theme = Theme.of(context);
     final border = OutlineInputBorder(
       borderRadius: AppRadii.card,
-      borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
+      borderSide: BorderSide(color: theme.colorScheme.outline),
     );
     return TextFormField(
       key: const ValueKey('expense-amount'),

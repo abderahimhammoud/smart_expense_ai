@@ -101,6 +101,7 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
             ),
             IgnorePointer(
               child: Semantics(
+                container: true,
                 liveRegion: true,
                 label: active == null
                     ? 'Total dépensé, $value'
@@ -204,7 +205,9 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                                     : value,
                                 minHeight: 7,
                                 borderRadius: AppRadii.small,
-                                color: categoryBackgroundColor(entry.key),
+                                color: colors.brightness == Brightness.dark
+                                    ? categoryBackgroundColor(entry.key)
+                                    : categoryColor(entry.key),
                                 backgroundColor: colors.surfaceContainerHighest,
                               ),
                             ),

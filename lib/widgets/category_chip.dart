@@ -59,7 +59,7 @@ class ExpenseFilterChip extends StatelessWidget {
       onSelected: (_) => onTap(),
       showCheckmark: false,
       side: BorderSide(
-        color: selected ? fill : theme.colorScheme.outlineVariant,
+        color: selected ? categoryForegroundColor : theme.colorScheme.outline,
       ),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       chipAnimationStyle: ChipAnimationStyle(

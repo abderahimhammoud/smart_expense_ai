@@ -104,6 +104,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       context: context,
       animationStyle: AppMotion.overlay(context),
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Supprimer cette dépense ?'),
         content: Text(expense.description),
         actions: [
@@ -334,6 +335,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       // Bouton pour ajouter une nouvelle dépense.
       floatingActionButton: widget.showAddButton
           ? FloatingActionButton(
+              tooltip: 'Ajouter une dépense',
               onPressed: () => _openAddForm(context),
               child: const Icon(Icons.add),
             )
