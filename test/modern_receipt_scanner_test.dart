@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:smart_expense_ai/services/cloud_session.dart';
+
 import 'package:smart_expense_ai/main.dart' show AuthDataSync;
 import 'package:smart_expense_ai/providers/auth_provider.dart';
 import 'package:smart_expense_ai/providers/budget_provider.dart';
@@ -27,6 +29,18 @@ import 'package:smart_expense_ai/services/storage_service.dart';
 import 'fixtures/photo_expense_fixtures.dart';
 import 'photo_ui_test.dart' show PreviewFiles;
 import 'photo_provider_test.dart' show Broken;
+
+class _Plan extends ChangeNotifier implements CloudSession {
+  @override
+  bool premium = false;
+  void change(bool value) {
+    premium = value;
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Store extends StorageService {
   final data = <String, String>{};
@@ -142,6 +156,30 @@ void main() {
     await t.tap(f);
     await t.pumpAndSettle();
   }
+
+  testWidgets('AI scan follows plan changes without a free promotion', (
+    t,
+  ) async {
+    await init();
+    final plan = _Plan();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CloudSession>(create: (_) => plan),
+          ChangeNotifierProvider.value(value: p),
+          ChangeNotifierProvider.value(value: expenses),
+        ],
+        child: const MaterialApp(home: PhotoExpenseScreen()),
+      ),
+    );
+    expect(find.text('Scanner IA · Premium'), findsNothing);
+    plan.change(true);
+    await t.pumpAndSettle();
+    expect(find.text('Scanner IA · Premium'), findsOneWidget);
+    plan.change(false);
+    await t.pumpAndSettle();
+    expect(find.text('Scanner IA · Premium'), findsNothing);
+  });
 
   const gallery = 'Importer une image', analyze = 'Analyser le ticket';
   testWidgets('Plateforme sans scanner, saisie manuelle accessible', (t) async {

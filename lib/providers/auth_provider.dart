@@ -13,6 +13,39 @@ class AuthProvider extends ChangeNotifier {
   String? _username;
   String? _name;
   String? _email;
+  String firstName = '', lastName = '';
+  int? age;
+  Uint8List? avatar;
+
+  Future<void> saveProfile(
+    String owner,
+    String first,
+    String last,
+    int years,
+    Uint8List? image,
+  ) async {
+    if (owner != userId ||
+        first.trim().isEmpty ||
+        last.trim().isEmpty ||
+        years < 1 ||
+        years > 120) {
+      throw ArgumentError();
+    }
+    await _userRepository.saveProfile(
+      owner,
+      first.trim(),
+      last.trim(),
+      years,
+      image,
+    );
+    if (owner != userId) return;
+    firstName = first.trim();
+    lastName = last.trim();
+    _name = '$firstName $lastName';
+    age = years;
+    avatar = image;
+    notifyListeners();
+  }
 
   bool _isLoading = false;
   bool _isInitialized = false;
@@ -192,6 +225,16 @@ class AuthProvider extends ChangeNotifier {
     _username = user['username'] as String?;
     _name = user['name'] as String?;
     _email = user['email'] as String?;
+    if (_userId?.startsWith('cloud:') == true && _name?.contains('@') == true) {
+      _email ??= _name;
+    }
+    final parts = _userId == 'local' || _name?.contains('@') == true
+        ? <String>[]
+        : (_name ?? '').trim().split(RegExp(r'\s+'));
+    firstName = user['first_name'] as String? ?? parts.firstOrNull ?? '';
+    lastName = user['last_name'] as String? ?? parts.skip(1).join(' ');
+    age = user['age'] as int?;
+    avatar = user['avatar'] as Uint8List?;
   }
 
   void _clearUser() {
@@ -199,6 +242,9 @@ class AuthProvider extends ChangeNotifier {
     _username = null;
     _name = null;
     _email = null;
+    firstName = lastName = '';
+    age = null;
+    avatar = null;
   }
 
   void clearError() {

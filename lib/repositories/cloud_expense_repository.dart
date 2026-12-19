@@ -70,9 +70,16 @@ class CloudExpenseRepository extends ExpenseRepository {
         where: 'id=?',
         whereArgs: [user],
       )).isNotEmpty) {
+        await tx.update(
+          'users',
+          {'email': email},
+          where: 'id=?',
+          whereArgs: [user],
+        );
         return;
       }
       await tx.insert('users', {
+        'email': email,
         'id': user,
         'username': user,
         'username_normalized': user,

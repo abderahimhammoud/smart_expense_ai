@@ -13,8 +13,10 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     this.fromProfile = false,
+    this.initialEmail = '',
     this.createAccount = false,
   });
+  final String initialEmail;
   final bool fromProfile;
   final bool createAccount;
 
@@ -25,7 +27,9 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _emailController = TextEditingController();
+  late final _emailController = TextEditingController(
+    text: widget.initialEmail,
+  );
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;

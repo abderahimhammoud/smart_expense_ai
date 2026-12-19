@@ -48,6 +48,28 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
+  testWidgets('theme labels keep contrast when switching from dark to light', (
+    t,
+  ) async {
+    await showTile(t, initial: ThemeMode.dark);
+    await t.tap(find.text('Clair'));
+    await t.pumpAndSettle();
+    final colors = AppTheme.light.colorScheme;
+    for (final label in ['Clair', 'Sombre', 'Système', 'Apparence']) {
+      final rich = t.widget<RichText>(
+        find.descendant(of: find.text(label), matching: find.byType(RichText)),
+      );
+      final ink = rich.text.style!.color!;
+      final background = label == 'Clair'
+          ? colors.secondaryContainer
+          : colors.surface;
+      expect(
+        contrast(ink, background),
+        greaterThanOrEqualTo(4.5),
+        reason: label,
+      );
+    }
+  });
   testWidgets(
     'Le total des statistiques reste lisible avec la couleur principale',
     (tester) async {

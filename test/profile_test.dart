@@ -17,6 +17,7 @@ import 'package:smart_expense_ai/repositories/cloud_expense_repository.dart';
 import 'package:smart_expense_ai/repositories/user_repository.dart';
 import 'package:smart_expense_ai/screens/cloud_card.dart';
 import 'package:smart_expense_ai/screens/login_screen.dart';
+import 'package:smart_expense_ai/screens/settings_screen.dart';
 import 'package:smart_expense_ai/services/cloud_session.dart';
 
 class _Profile extends AuthProvider {
@@ -61,7 +62,85 @@ class _Session extends ChangeNotifier implements CloudSession {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _LocalProfile extends AuthProvider {
+  @override
+  String get userId => 'local-member';
+  @override
+  String get name => 'Nora Amrani';
+  @override
+  bool get isAuthenticated => true;
+  @override
+  String get email => 'nora@example.org';
+}
+
+class _LocalSession extends _Session {
+  @override
+  bool get cached => false;
+  @override
+  bool get signedIn => false;
+}
+
 void main() {
+  testWidgets('local login shows a single profile with an upgrade path', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _LocalProfile()),
+          ChangeNotifierProvider<CloudSession>(create: (_) => _LocalSession()),
+          ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    expect(find.textContaining('Nora Amrani'), findsOneWidget);
+    await t.tap(find.text('Mon profil'));
+    await t.pumpAndSettle();
+    expect(find.text('Se connecter à un compte'), findsNothing);
+    expect(find.text('Connecté'), findsOneWidget);
+    await t.tap(find.text('Modifier le profil'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNWidgets(3));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Passer à Premium'));
+    await t.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('nora@example.org'), findsOneWidget);
+  });
+
+  test('personal details persist separately for each user', () async {
+    SharedPreferences.setMockInitialValues({});
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    final db = DatabaseHelper.forTesting(databasePath: ':memory:');
+    addTearDown(db.close);
+    final users = UserRepository(databaseHelper: db);
+    final auth = AuthProvider(userRepository: users);
+    await auth.local();
+    await auth.saveProfile(
+      'local',
+      'Nora',
+      'El Amrani',
+      28,
+      Uint8List.fromList([1, 2, 3]),
+    );
+    await CloudExpenseRepository(db)
+        .prepare('cloud:demo', 'demo@example.org', null);
+    await auth.activate('cloud:demo');
+    expect(auth.avatar, isNull);
+    expect(auth.age, isNull);
+    await auth.saveProfile('cloud:demo', 'Adam', 'Ali', 30, null);
+    await auth.activate('local');
+    expect(auth.firstName, 'Nora');
+    expect(auth.lastName, 'El Amrani');
+    expect(auth.age, 28);
+    expect(auth.avatar, [1, 2, 3]);
+    await auth.activate('cloud:demo');
+    expect(auth.name, 'Adam Ali');
+    expect(auth.email, 'demo@example.org');
+  });
   testWidgets('single sign-in form handles server rejection', (t) async {
     await t.pumpWidget(
       MultiProvider(

@@ -1,5 +1,17 @@
 // French source text with English and Arabic equivalents.
 const translations = <String, (String, String)>{
+  'Confidentialité': ('Privacy', 'الخصوصية'),
+  'Modifier le profil': ('Edit profile', 'تعديل الملف الشخصي'),
+  'Prénom': ('First name', 'الاسم الشخصي'),
+  'Nom de famille': ('Last name', 'اسم العائلة'),
+  'Âge': ('Age', 'العمر'),
+  'Choisir une photo': ('Choose photo', 'اختيار صورة'),
+  'Avatar par défaut': ('Default avatar', 'الصورة الافتراضية'),
+  'Image illisible': ('Cannot read image', 'تعذّرت قراءة الصورة'),
+  'Champ obligatoire': ('Required field', 'حقل مطلوب'),
+  'Âge entre 1 et 120 ans': ('Enter an age from 1 to 120', 'أدخل عمراً بين 1 و120'),
+  'Impossible d’enregistrer le profil.': ('Could not save profile.', 'تعذّر حفظ الملف الشخصي.'),
+  'Créez ou associez un compte en ligne pour activer Premium.': ('Create or link an online account to activate Premium.', 'أنشئ حساباً عبر الإنترنت أو اربطه لتفعيل Premium.'),
   'Paramètres': ('Settings', 'الإعدادات'),
   'Réglages': ('Settings', 'الإعدادات'),
   'Rechercher dans les paramètres': ('Search settings', 'البحث في الإعدادات'),

@@ -370,25 +370,20 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                 ),
               ] else ...[
                 if (!busy && r == null && message == null) const _Intro(),
-                if (!busy && r == null && available && p.scannerReady)
-                  if (premium)
-                    SwitchListTile(
-                      secondary: const Icon(Icons.auto_awesome),
-                      title: const Text('Scanner IA · Premium'),
-                      subtitle: const Text(
-                        'Une dépense par article, à vérifier avant l’ajout.',
-                      ),
-                      value: smart,
-                      onChanged: (v) => setState(() => smart = v),
-                    )
-                  else if (context.read<CloudSession?>() != null)
-                    const ListTile(
-                      leading: Icon(Icons.auto_awesome),
-                      title: Text('Scanner IA · Premium'),
-                      subtitle: Text(
-                        'Avec Premium, ajoutez plusieurs articles en une seule photo.',
-                      ),
+                if (premium &&
+                    !busy &&
+                    r == null &&
+                    available &&
+                    p.scannerReady)
+                  SwitchListTile(
+                    secondary: const Icon(Icons.auto_awesome),
+                    title: const Text('Scanner IA · Premium'),
+                    subtitle: const Text(
+                      'Une dépense par article, à vérifier avant l’ajout.',
                     ),
+                    value: smart,
+                    onChanged: (v) => setState(() => smart = v),
+                  ),
                 if (message != null)
                   Semantics(
                     liveRegion: true,
