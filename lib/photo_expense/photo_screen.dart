@@ -1,4 +1,5 @@
 import '../language.dart';
+import '../services/cloud_session.dart';
 
 import 'dart:async';
 
@@ -61,6 +62,8 @@ class _PhotoState extends State<PhotoExpenseScreen> {
   Expense? added;
   String? error;
   bool saving = false, zoom = false;
+  bool smart = false;
+  final selected = <String>{};
   int request = 0;
   Object? operation;
   bool get active => mounted && scanner?.scanSession == session;
@@ -145,18 +148,34 @@ class _PhotoState extends State<PhotoExpenseScreen> {
     final token = request;
     bool valid() => active && token == request;
     try {
-      final review = p.review(source, (path) async {
-        if (!valid()) return false;
-        final bytes = await readReceipt(p.picker, path);
-        if (!valid()) return false;
-        final c = Completer<bool>();
-        setState(() {
-          image = bytes;
-          decision = c;
-        });
-        top();
-        return c.future;
-      }, obtain: obtain);
+      final cloud = context.read<CloudSession?>();
+      final bearer = cloud?.token;
+      smart = smart && bearer != null;
+      final review = p.review(
+        source,
+        (path) async {
+          if (!valid()) return false;
+          final bytes = await readReceipt(p.picker, path);
+          if (!valid()) return false;
+          final c = Completer<bool>();
+          setState(() {
+            image = bytes;
+            decision = c;
+          });
+          top();
+          return c.future;
+        },
+        obtain: obtain,
+        analyze: !smart || bearer == null
+            ? null
+            : () async {
+                final bytes = await compute(receiptJpeg, image!);
+                if (!valid() || cloud?.token != bearer) {
+                  throw ScanFailure.online;
+                }
+                return cloud!.analyzeReceipt(bytes);
+              },
+      );
       operation = p.activeOperation;
       final r = await review;
       if (!valid()) {
@@ -165,6 +184,15 @@ class _PhotoState extends State<PhotoExpenseScreen> {
       }
       setState(() {
         result = r;
+        selected.clear();
+        final batch = r?.batch;
+        if (batch != null) {
+          selected.addAll(
+            batch.entries
+                .map((e) => e.id)
+                .where((id) => !batch.duplicates.contains(id)),
+          );
+        }
         if (r == null) image = null;
       });
       top();
@@ -223,6 +251,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
   Widget build(BuildContext context) {
     final p = context.watch<PhotoExpenseProvider?>();
     final available = p != null && p.enabled && !kIsWeb;
+    final premium = context.watch<CloudSession?>()?.premium ?? false;
     final current = added;
     final r = result;
     final busy = p?.busy ?? false;
@@ -233,6 +262,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
           ScanFailure.denied => 'Accès refusé. Vérifiez les autorisations dans les paramètres Android.',
           ScanFailure.unavailable => 'Appareil photo ou galerie indisponible.',
           ScanFailure.empty => 'Aucun texte détecté. Améliorez l’éclairage ou rapprochez le ticket.',
+          ScanFailure.online =>
+            'Analyse IA indisponible. Réessayez ou utilisez la lecture locale.',
+          ScanFailure.noItems =>
+            'Aucune dépense lisible. Essayez une autre photo.',
+          ScanFailure.unsupported => 'Devise inconnue ou non prise en charge. Vérifiez le ticket manuellement.',
           ScanFailure.failed =>
             'Image illisible ou analyse impossible. Essayez une autre image.',
           null => null,
@@ -336,6 +370,25 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                 ),
               ] else ...[
                 if (!busy && r == null && message == null) const _Intro(),
+                if (!busy && r == null && available && p.scannerReady)
+                  if (premium)
+                    SwitchListTile(
+                      secondary: const Icon(Icons.auto_awesome),
+                      title: const Text('Scanner IA · Premium'),
+                      subtitle: const Text(
+                        'Une dépense par article, à vérifier avant l’ajout.',
+                      ),
+                      value: smart,
+                      onChanged: (v) => setState(() => smart = v),
+                    )
+                  else if (context.read<CloudSession?>() != null)
+                    const ListTile(
+                      leading: Icon(Icons.auto_awesome),
+                      title: Text('Scanner IA · Premium'),
+                      subtitle: Text(
+                        'Avec Premium, ajoutez plusieurs articles en une seule photo.',
+                      ),
+                    ),
                 if (message != null)
                   Semantics(
                     liveRegion: true,
@@ -365,6 +418,10 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                   const SizedBox(height: kSpace12),
                 ],
                 if (preview) ...[
+                  if (smart)
+                    const Text(
+                      'En lançant l’analyse IA, vous envoyez la photo à notre serveur et à OpenAI. Masquez les données sensibles avant l’envoi.',
+                    ),
                   FilledButton.icon(
                     onPressed: () {
                       final c = decision;
@@ -374,7 +431,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                       top();
                     },
                     icon: const Icon(Icons.auto_awesome),
-                    label: const Text('Analyser le ticket'),
+                    label: Text(
+                      smart
+                          ? 'Envoyer et analyser avec l’IA'
+                          : 'Analyser le ticket',
+                    ),
                   ),
                   Wrap(
                     alignment: WrapAlignment.center,
@@ -418,28 +479,38 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                       child: const Text('Ignorer cette analyse'),
                     ),
                 ] else if (r != null) ...[
-                  _ResultCard(r),
-                  const SizedBox(height: kSpace12),
-                  if (p.quickSave(r))
-                    FilledButton(
-                      onPressed: () => submit(edit: false),
-                      child: const Text('Confirmer l’ajout'),
+                  if (r.batch != null) ...[
+                    _batchReview(r),
+                    if (image != null)
+                      _Preview(
+                        image!,
+                        zoom: zoom,
+                        onZoom: () => setState(() => zoom = !zoom),
+                      ),
+                  ] else ...[
+                    _ResultCard(r),
+                    const SizedBox(height: kSpace12),
+                    if (p.quickSave(r))
+                      FilledButton(
+                        onPressed: () => submit(edit: false),
+                        child: const Text('Confirmer l’ajout'),
+                      ),
+                    FilledButton.tonal(
+                      onPressed: () => submit(edit: true),
+                      child: const Text('Vérifier la dépense'),
                     ),
-                  FilledButton.tonal(
-                    onPressed: () => submit(edit: true),
-                    child: const Text('Vérifier la dépense'),
-                  ),
-                  TextButton(
-                    onPressed: reset,
-                    child: const Text('Changer de ticket'),
-                  ),
-                  ScanDetails(r),
-                  if (image != null)
-                    _Preview(
-                      image!,
-                      zoom: zoom,
-                      onZoom: () => setState(() => zoom = !zoom),
+                    TextButton(
+                      onPressed: reset,
+                      child: const Text('Changer de ticket'),
                     ),
+                    ScanDetails(r),
+                    if (image != null)
+                      _Preview(
+                        image!,
+                        zoom: zoom,
+                        onZoom: () => setState(() => zoom = !zoom),
+                      ),
+                  ],
                 ] else ...[
                   FilledButton.icon(
                     icon: const Icon(Icons.photo_camera_outlined),
@@ -481,6 +552,73 @@ class _PhotoState extends State<PhotoExpenseScreen> {
         ),
       ),
     );
+  }
+
+  Widget _batchReview(ScanResult r) {
+    final batch = r.batch!;
+    final sum = batch.entries
+        .where((e) => selected.contains(e.id))
+        .fold<double>(0, (a, e) => a + e.amountMad);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Vérifiez les dépenses',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        for (final warning in batch.warnings)
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(warning),
+          ),
+        for (final e in batch.entries)
+          CheckboxListTile(
+            value: selected.contains(e.id),
+            title: Text(e.description),
+            subtitle: Text(
+              '${e.category} · ${e.date.toIso8601String().split("T").first}\n${formatMad(e.amountMad)}${batch.duplicates.contains(e.id) ? " · Doublon probable" : ""}',
+            ),
+            onChanged: (v) => setState(() {
+              if (v == true) {
+                selected.add(e.id);
+              } else {
+                selected.remove(e.id);
+              }
+            }),
+          ),
+        FilledButton(
+          onPressed: selected.isEmpty ? null : () => saveBatch(r),
+          child: Text('Enregistrer (${selected.length}) · ${formatMad(sum)}'),
+        ),
+        TextButton(onPressed: reset, child: const Text('Changer de ticket')),
+      ],
+    );
+  }
+
+  Future<void> saveBatch(ScanResult r) async {
+    final p = scanner!;
+    if (saving || !active || !p.owns(r)) return;
+    setState(() => saving = true);
+    try {
+      await p.saveSelected(r, selected);
+      if (!mounted || !active) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Dépenses enregistrées : ${selected.length}')),
+      );
+      reset();
+    } catch (_) {
+      if (active) {
+        final saved = !p.owns(r);
+        if (saved) reset();
+        setState(
+          () => error = saved
+              ? 'Dépenses enregistrées, historique de scan incomplet.'
+              : 'Ajout impossible. Réessayez.',
+        );
+      }
+    } finally {
+      if (active) setState(() => saving = false);
+    }
   }
 
   Widget _manual(BuildContext context) => TextButton(

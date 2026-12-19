@@ -12,11 +12,23 @@ import 'package:smart_expense_ai/photo_expense/extraction.dart';
 import 'package:smart_expense_ai/photo_expense/ocr.dart';
 import 'package:smart_expense_ai/wallet_capture/capture_provider.dart';
 
+part 'smart_scan.dart';
+
 enum ScanStatus { autoSaved, needsReview, confirmed }
 
 enum ScanSource { camera, gallery }
 
-enum ScanFailure { denied, unavailable, empty, failed }
+enum ScanFailure {
+  denied,
+  unavailable,
+  empty,
+  failed,
+  online,
+  unsupported,
+  noItems,
+}
+
+typedef ReceiptAnalysis = Future<Map<String, dynamic>> Function();
 
 class ScanMeta {
   ScanMeta(
@@ -119,8 +131,10 @@ class ScanResult {
     this.extraction,
     this.text,
     this.duplicate,
-    this.path,
-  );
+    this.path, {
+    this.batch,
+  });
+  final SmartBatch? batch;
   final Expense expense;
   final ScanMeta meta;
   final ExtractionResult extraction;
@@ -335,6 +349,7 @@ class PhotoExpenseProvider extends ChangeNotifier {
     ScanSource source, {
     Future<String?> Function()? obtain,
     Future<bool> Function(String)? preview,
+    ReceiptAnalysis? analyze,
   }) async {
     if (!enabled || busy || _disposed || !_ready) return null;
     final session = _session;
@@ -362,70 +377,83 @@ class PhotoExpenseProvider extends ChangeNotifier {
       if (!active()) return null;
       if (preview != null && !await preview(path)) return null;
       if (!active()) return null;
-      final input = await ocr.recognize(path);
-      if (!active()) return null;
-      if (input.rows.isEmpty) throw ScanFailure.empty;
-      final now = clock();
-      final r = ReceiptExtractor().extract(input, now);
-      final rate = r.currency == 'MAD' ? 1.0 : rates[r.currency];
-      final amount = rate == null || r.ambiguous
-          ? 0.0
-          : double.parse(((r.amount ?? 0) * rate).toStringAsFixed(2));
-      final name = r.merchant ?? r.description ?? '';
-      final category = classify(r.classificationText, rules.rules).category;
-      final e = Expense(
-        id: 'scan-${DateTime.now().microsecondsSinceEpoch}',
-        description: name,
-        amountMad: amount,
-        date: r.date,
-        category: category,
-      );
-      final key = scanKey(e);
-      final duplicate =
-          _history.values.any((v) => v.key == key) ||
-          expenses.all.any(
-            (x) =>
-                _day(x.date) == _day(e.date) &&
-                (x.amountMad - amount).abs() <= .010001 &&
-                similar(x.description, name),
-          );
-      final save = shouldSave(
-        r.confidence,
-        amount,
-        r.currency,
-        duplicate: duplicate,
-        autoSave:
-            autoSave &&
-            name.trim().length >= 3 &&
-            name.length <= 100 &&
-            !r.date.isAfter(DateTime(now.year, now.month, now.day)),
-      );
-      final automatic = save && preview == null && _account == null;
-      final meta = ScanMeta(
-        e.id,
-        automatic ? ScanStatus.autoSaved : ScanStatus.needsReview,
-        r.confidence,
-        r.documentType,
-        source,
-        now,
-        key,
-      );
-      final result = ScanResult(
-        e,
-        meta,
-        r,
-        input.rows.map((l) => l.text).join('\n'),
-        duplicate,
-        path,
-      );
-      _owners[result] = operation;
-      if (save) _quick[result] = true;
-      if (automatic) {
-        await _add(result, e);
+      if (analyze != null) {
+        try {
+          final data = await analyze();
+          if (!active()) return null;
+          reviewed = _smartResult(data, source, path);
+          _owners[reviewed] = operation;
+        } on ScanFailure {
+          rethrow;
+        } catch (_) {
+          throw ScanFailure.online;
+        }
       } else {
-        reviewed = result;
+        final input = await ocr.recognize(path);
+        if (!active()) return null;
+        if (input.rows.isEmpty) throw ScanFailure.empty;
+        final now = clock();
+        final r = ReceiptExtractor().extract(input, now);
+        final rate = r.currency == 'MAD' ? 1.0 : rates[r.currency];
+        final amount = rate == null || r.ambiguous
+            ? 0.0
+            : double.parse(((r.amount ?? 0) * rate).toStringAsFixed(2));
+        final name = r.merchant ?? r.description ?? '';
+        final category = classify(r.classificationText, rules.rules).category;
+        final e = Expense(
+          id: 'scan-${DateTime.now().microsecondsSinceEpoch}',
+          description: name,
+          amountMad: amount,
+          date: r.date,
+          category: category,
+        );
+        final key = scanKey(e);
+        final duplicate =
+            _history.values.any((v) => v.key == key) ||
+            expenses.all.any(
+              (x) =>
+                  _day(x.date) == _day(e.date) &&
+                  (x.amountMad - amount).abs() <= .010001 &&
+                  similar(x.description, name),
+            );
+        final save = shouldSave(
+          r.confidence,
+          amount,
+          r.currency,
+          duplicate: duplicate,
+          autoSave:
+              autoSave &&
+              name.trim().length >= 3 &&
+              name.length <= 100 &&
+              !r.date.isAfter(DateTime(now.year, now.month, now.day)),
+        );
+        final automatic = save && preview == null && _account == null;
+        final meta = ScanMeta(
+          e.id,
+          automatic ? ScanStatus.autoSaved : ScanStatus.needsReview,
+          r.confidence,
+          r.documentType,
+          source,
+          now,
+          key,
+        );
+        final result = ScanResult(
+          e,
+          meta,
+          r,
+          input.rows.map((l) => l.text).join('\n'),
+          duplicate,
+          path,
+        );
+        _owners[result] = operation;
+        if (save) _quick[result] = true;
+        if (automatic) {
+          await _add(result, e);
+        } else {
+          reviewed = result;
+        }
+        if (automatic && active()) return result;
       }
-      if (automatic && active()) return result;
     } on ScanFailure catch (f) {
       if (active()) error = f;
     } catch (_) {
@@ -483,6 +511,11 @@ class PhotoExpenseProvider extends ChangeNotifier {
     if (_valid(session)) notifyListeners();
   }
 
+  Future<void> _publishBatch() {
+    notifyListeners();
+    return _persist();
+  }
+
   void _discardAnalysis() {
     _operation = null;
     busy = false;
@@ -510,6 +543,7 @@ extension ReceiptFlow on PhotoExpenseProvider {
     ScanSource source,
     Future<bool> Function(String) preview, {
     Future<String?> Function()? obtain,
-  }) => _scan(source, preview: preview, obtain: obtain);
+    ReceiptAnalysis? analyze,
+  }) => _scan(source, preview: preview, obtain: obtain, analyze: analyze);
   void discardAnalysis() => _discardAnalysis();
 }
