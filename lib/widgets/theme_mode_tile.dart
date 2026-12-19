@@ -22,11 +22,15 @@ class ThemeModeTile extends StatelessWidget {
               child: Text('Apparence', style: styles.titleLarge),
             ),
             const SizedBox(height: kSpace4),
-            Text(switch (provider.mode) {
-              ThemeMode.system => 'Suit le thème de l’appareil',
-              ThemeMode.light => 'Thème clair sélectionné',
-              ThemeMode.dark => 'Thème sombre sélectionné',
-            }, style: styles.bodySmall),
+            Reveal(
+              key: ValueKey(provider.mode),
+              distance: 3,
+              child: Text(switch (provider.mode) {
+                ThemeMode.system => 'Suit le thème de l’appareil',
+                ThemeMode.light => 'Thème clair sélectionné',
+                ThemeMode.dark => 'Thème sombre sélectionné',
+              }, style: styles.bodySmall),
+            ),
             const SizedBox(height: kSpace16),
             LayoutBuilder(
               builder: (context, constraints) {

@@ -63,7 +63,10 @@ class ExpenseFilterChip extends StatelessWidget {
       ),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       chipAnimationStyle: ChipAnimationStyle(
-        selectAnimation: AnimationStyle(duration: AppMotion.duration(context)),
+        selectAnimation: AnimationStyle(
+          duration: AppMotion.duration(context, AppMotion.fast),
+          curve: AppMotion.enter,
+        ),
       ),
       label: Row(
         mainAxisSize: MainAxisSize.min,

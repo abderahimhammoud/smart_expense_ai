@@ -168,6 +168,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
   void _markCategoryManual() {
     Scrollable.ensureVisible(
       _gridKey.currentContext!,
+      curve: AppMotion.enter,
       duration: AppMotion.duration(context),
     );
     if (!_categoryManual) {
@@ -223,6 +224,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       setState(() => _submitted = true);
       Scrollable.ensureVisible(
         invalid.first.context,
+        curve: AppMotion.enter,
         duration: AppMotion.duration(context),
         alignment: .15,
       );
@@ -300,13 +302,11 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       );
       return;
     }
+    AppMotion.feedback(context, confirm: true);
     Navigator.pop(context);
     messenger.showSnackBar(
       const SnackBar(content: Text('Dépense enregistrée')),
-      snackBarAnimationStyle: AnimationStyle(
-        duration: AppMotion.duration(context),
-        reverseDuration: AppMotion.duration(context),
-      ),
+      snackBarAnimationStyle: AppMotion.overlay(context),
     );
   }
 
@@ -354,22 +354,26 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Description',
                     hintText: 'Ex. Courses du marché',
+                    hintMaxLines: 3,
                     prefixIcon: Icon(Icons.edit_note_rounded),
                     errorMaxLines: 8,
                   ),
                   validator: Validators.validateDescription,
                 ),
                 AnimatedSize(
+                  curve: AppMotion.enter,
                   duration: AppMotion.duration(context),
                   alignment: Alignment.topCenter,
                   child: _result == null
                       ? const SizedBox.shrink()
                       : Padding(
                           padding: const EdgeInsets.only(top: kSpace12),
-                          child: AiSuggestionBanner(
-                            result: _result!,
-                            onAccept: _acceptSuggestion,
-                            onChange: _markCategoryManual,
+                          child: Reveal(
+                            child: AiSuggestionBanner(
+                              result: _result!,
+                              onAccept: _acceptSuggestion,
+                              onChange: _markCategoryManual,
+                            ),
                           ),
                         ),
                 ),
@@ -404,7 +408,11 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                         prefixIcon: const Icon(Icons.calendar_today),
                         errorText: field.errorText,
                       ),
-                      child: Text(formatDate(_selectedDate)),
+                      child: Reveal(
+                        key: ValueKey(_selectedDate),
+                        distance: 3,
+                        child: Text(formatDate(_selectedDate)),
+                      ),
                     ),
                   ),
                 ),

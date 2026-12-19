@@ -33,10 +33,7 @@ class _ConfirmActionState extends State<ConfirmAction> {
     try {
       final yes = await showDialog<bool>(
         context: context,
-        animationStyle: AnimationStyle(
-          duration: AppMotion.duration(context),
-          reverseDuration: AppMotion.duration(context),
-        ),
+        animationStyle: AppMotion.overlay(context),
         builder: (ctx) => AlertDialog(
           scrollable: true,
           title: Text(widget.question),
@@ -147,19 +144,16 @@ class SettingsAction extends StatelessWidget {
 }
 
 Future<void> openSettingsSheet(BuildContext context, Widget child) async {
-  final duration = AppMotion.duration(context);
   await showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    sheetAnimationStyle: AnimationStyle(
-      duration: duration,
-      reverseDuration: duration,
-    ),
+    sheetAnimationStyle: AppMotion.overlay(context),
     builder: (ctx) => SafeArea(
       top: false,
       child: AnimatedPadding(
+        curve: AppMotion.enter,
         duration: AppMotion.duration(ctx),
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: SingleChildScrollView(

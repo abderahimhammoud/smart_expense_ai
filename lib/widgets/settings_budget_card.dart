@@ -40,10 +40,9 @@ class SettingsBudgetCard extends StatelessWidget {
               style: theme.textTheme.bodyMedium?.copyWith(color: c.onPrimary),
             ),
             const SizedBox(height: kSpace16),
-            AnimatedSwitcher(
-              duration: AppMotion.duration(context),
+            Reveal(
+              key: ValueKey(amount),
               child: Align(
-                key: ValueKey(amount),
                 alignment: Alignment.centerLeft,
                 child: Semantics(
                   liveRegion: true,

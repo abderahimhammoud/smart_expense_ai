@@ -90,6 +90,7 @@ class _Preview extends StatelessWidget {
       child: Stack(
         children: [
           AnimatedContainer(
+            curve: AppMotion.change,
             duration: AppMotion.duration(context),
             height: MediaQuery.sizeOf(context).height * (zoom ? 0.74 : 0.36),
             width: double.infinity,
@@ -133,10 +134,7 @@ class _ResultCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       liveRegion: true,
-      child: TweenAnimationBuilder<double>(
-        duration: AppMotion.duration(context),
-        tween: Tween(begin: 0, end: 1),
-        builder: (_, v, child) => Opacity(opacity: v, child: child),
+      child: Reveal(
         child: Card(
           child: Padding(
             padding: const EdgeInsets.all(kSpace20),

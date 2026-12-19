@@ -28,10 +28,8 @@ class CoachBubble extends StatelessWidget {
           widthFactor: user ? 0.82 : 0.94,
           child: Align(
             alignment: user ? Alignment.centerRight : Alignment.centerLeft,
-            child: TweenAnimationBuilder<double>(
-              duration: AppMotion.duration(context),
-              tween: Tween(begin: 0, end: 1),
-              builder: (context, v, child) => Opacity(opacity: v, child: child),
+            child: Reveal(
+              enabled: user || latest,
               child: Container(
                 margin: const EdgeInsets.only(top: kSpace12),
                 padding: const EdgeInsets.all(kSpace16),

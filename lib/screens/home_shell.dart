@@ -22,14 +22,14 @@ class _HomeShellState extends State<HomeShell>
     duration: AppMotion.standard,
   );
   late final _slide = Tween(
-    begin: const Offset(0, .025),
+    begin: const Offset(0, .009),
     end: Offset.zero,
-  ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_entry);
+  ).chain(CurveTween(curve: AppMotion.enter)).animate(_entry);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (AppMotion.reduced(context)) {
       _entry.value = 1;
     } else if (_entry.isDismissed) {
       _entry.forward();
@@ -62,8 +62,9 @@ class _HomeShellState extends State<HomeShell>
     if (focus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       focus?.unfocus();
     }
+    AppMotion.feedback(context);
     setState(() => _index = index);
-    if (!MediaQuery.disableAnimationsOf(context)) _entry.forward(from: 0);
+    if (!AppMotion.reduced(context)) _entry.forward(from: 0);
   }
 
   @override
@@ -71,9 +72,14 @@ class _HomeShellState extends State<HomeShell>
     return Scaffold(
       body: SlideTransition(
         position: _slide,
-        child: FadeTransition(
-          opacity: _entry,
-          child: IndexedStack(index: _index, children: _screens),
+        child: RepaintBoundary(
+          child: IndexedStack(
+            index: _index,
+            children: [
+              for (final (index, screen) in _screens.indexed)
+                TickerMode(enabled: index == _index, child: screen),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: ModernBottomNav(

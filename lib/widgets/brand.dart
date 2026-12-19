@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+export '../theme/app_motion.dart' show Reveal;
+
 const gold = Color(0xFFFFB21A);
 const cyan = Color(0xFF53E6FF);
 
@@ -62,28 +64,6 @@ AppBar brandBar(BuildContext context, String title, {List<Widget>? actions}) {
 EdgeInsets pageInsets(BuildContext context, {double bottom = 24}) {
   final side = math.max(16.0, (MediaQuery.sizeOf(context).width - 760) / 2);
   return EdgeInsets.fromLTRB(side, 8, side, bottom);
-}
-
-class Reveal extends StatelessWidget {
-  const Reveal({super.key, required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 360),
-      tween: Tween(begin: 0, end: 1),
-      curve: Curves.easeOutCubic,
-      child: child,
-      builder: (_, t, content) => Opacity(
-        opacity: .45 + .55 * t,
-        child: Transform.translate(
-          offset: Offset(0, 14 * (1 - t)),
-          child: content,
-        ),
-      ),
-    );
-  }
 }
 
 class _FinFloussiBackdrop extends CustomPainter {

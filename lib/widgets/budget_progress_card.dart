@@ -87,10 +87,12 @@ class BudgetProgressCard extends StatelessWidget {
                 excludeSemantics: true,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: ratio!.clamp(0.0, 1.0)),
-                  duration: AppMotion.duration(context, AppMotion.slow),
+                  duration: AppMotion.duration(context, AppMotion.progress),
                   curve: Curves.easeOut,
                   builder: (context, value, child) => LinearProgressIndicator(
-                    value: value,
+                    value: AppMotion.reduced(context)
+                        ? ratio.clamp(0.0, 1.0)
+                        : value,
                     color: color,
                     backgroundColor: color.withValues(alpha: 0.15),
                     minHeight: 8,

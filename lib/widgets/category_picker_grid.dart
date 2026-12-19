@@ -52,8 +52,12 @@ class CategoryPickerGrid extends StatelessWidget {
                   borderRadius: AppRadii.field,
                   child: InkWell(
                     borderRadius: AppRadii.field,
-                    onTap: () => onChanged(name),
+                    onTap: () {
+                      if (selected != name) AppMotion.feedback(context);
+                      onChanged(name);
+                    },
                     child: AnimatedContainer(
+                      curve: AppMotion.enter,
                       duration: AppMotion.duration(context),
                       width: width,
                       decoration: BoxDecoration(
@@ -75,9 +79,21 @@ class CategoryPickerGrid extends StatelessWidget {
                             alignment: Alignment.center,
                             children: [
                               Center(
-                                child: Icon(
-                                  categoryIcon(name),
-                                  color: categoryForegroundColor,
+                                child: AnimatedScale(
+                                  scale:
+                                      selected == name &&
+                                          !AppMotion.reduced(context)
+                                      ? 1.08
+                                      : 1,
+                                  curve: AppMotion.enter,
+                                  duration: AppMotion.duration(
+                                    context,
+                                    AppMotion.fast,
+                                  ),
+                                  child: Icon(
+                                    categoryIcon(name),
+                                    color: categoryForegroundColor,
+                                  ),
                                 ),
                               ),
                               if (selected == name)

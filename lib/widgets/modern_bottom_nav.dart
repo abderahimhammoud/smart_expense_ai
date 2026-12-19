@@ -23,7 +23,7 @@ class ModernBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final motion = !MediaQuery.disableAnimationsOf(context);
+    final motion = !AppMotion.reduced(context);
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.all(kSpace8),
@@ -73,7 +73,10 @@ class ModernBottomNav extends StatelessWidget {
                                 splashColor: motion
                                     ? null
                                     : AppColors.transparent,
-                                onPressed: onAdd,
+                                onPressed: () {
+                                  AppMotion.feedback(context, confirm: true);
+                                  onAdd();
+                                },
                                 child: const Icon(Icons.add, size: 28),
                               ),
                             ),
@@ -104,7 +107,7 @@ class ModernBottomNav extends StatelessWidget {
     final theme = NavigationBarTheme.of(context);
     final colors = Theme.of(context).colorScheme;
     final states = <WidgetState>{if (active) WidgetState.selected};
-    final reduce = MediaQuery.disableAnimationsOf(context);
+    final reduce = AppMotion.reduced(context);
     return Semantics(
       label: name,
       selected: active,
@@ -122,18 +125,25 @@ class ModernBottomNav extends StatelessWidget {
               children: [
                 AnimatedContainer(
                   duration: AppMotion.duration(context),
-                  curve: Curves.easeOutCubic,
+                  curve: AppMotion.enter,
                   width: active ? 48 : 32,
                   height: kSpace32,
-                  decoration: ShapeDecoration(
-                    color: active
-                        ? theme.indicatorColor ?? colors.secondaryContainer
-                        : AppColors.transparent,
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Icon(
-                    active ? activeIcon : icon,
-                    color: theme.iconTheme?.resolve(states)?.color,
+                  // Synchroniser l’encre et son fond, seule la largeur est interpolée.
+                  decoration: active
+                      ? ShapeDecoration(
+                          color:
+                              theme.indicatorColor ?? colors.secondaryContainer,
+                          shape: const StadiumBorder(),
+                        )
+                      : null,
+                  child: AnimatedScale(
+                    scale: active && !reduce ? 1.08 : 1,
+                    duration: AppMotion.duration(context, AppMotion.fast),
+                    curve: AppMotion.enter,
+                    child: Icon(
+                      active ? activeIcon : icon,
+                      color: theme.iconTheme?.resolve(states)?.color,
+                    ),
                   ),
                 ),
                 if (labels) ...[

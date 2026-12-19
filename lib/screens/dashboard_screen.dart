@@ -81,10 +81,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final margin = wide
         ? ((width - 1080) / 2).clamp(kSpace24, double.infinity)
         : pageInsets(context).left;
-    final overview = FinancialOverviewCard(key: _overviewKey, info: budget);
+    final overview = Reveal(
+      duration: AppMotion.emphasis,
+      child: FinancialOverviewCard(key: _overviewKey, info: budget),
+    );
     final controls = Column(
       children: [
-        BudgetProgressCard(budgetInfo: budget, showAmounts: false),
+        Reveal(
+          child: BudgetProgressCard(budgetInfo: budget, showAmounts: false),
+        ),
         const SizedBox(height: kSpace8),
         QuickActions(
           onExpenses: widget.onSeeAll,
@@ -211,10 +216,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 )
               else
                 for (final expense in recent.take(5))
-                  ExpenseTile(
+                  Reveal(
                     key: ValueKey(expense.id),
-                    expense: expense,
-                    pastel: true,
+                    child: ExpenseTile(expense: expense, pastel: true),
                   ),
               if (widget.reserveFabSpace) const SizedBox(height: 96),
             ],
@@ -251,11 +255,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onPressed: () => _changeMonth(-1),
               ),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: AppMotion.duration(context),
+                child: Reveal(
+                  key: ValueKey(_month),
+                  duration: AppMotion.fast,
                   child: Text(
                     monthLabel(_month),
-                    key: ValueKey(_month),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium,
                   ),

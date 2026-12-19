@@ -30,6 +30,7 @@ class PeriodComparisonCard extends StatelessWidget {
     Widget pair(String title, double first, double second, String variation) {
       final peak = math.max(first, second);
       return Column(
+        key: ValueKey(title),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(title, style: theme.textTheme.titleMedium),
@@ -40,12 +41,19 @@ class PeriodComparisonCard extends StatelessWidget {
             const SizedBox(height: kSpace8),
             Text('$name · ${formatMad(amount)}'),
             const SizedBox(height: kSpace4),
-            LinearProgressIndicator(
-              value: peak == 0 ? 0 : amount / peak,
-              color: color,
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              minHeight: 7,
-              borderRadius: AppRadii.small,
+            TweenAnimationBuilder<double>(
+              duration: AppMotion.duration(context, AppMotion.progress),
+              curve: AppMotion.enter,
+              tween: Tween(begin: 0, end: peak == 0 ? 0 : amount / peak),
+              builder: (_, value, _) => LinearProgressIndicator(
+                value: AppMotion.reduced(context)
+                    ? (peak == 0 ? 0 : amount / peak)
+                    : value,
+                color: color,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                minHeight: 7,
+                borderRadius: AppRadii.small,
+              ),
             ),
           ],
           const SizedBox(height: kSpace8),

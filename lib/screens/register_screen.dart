@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../theme/app_motion.dart';
+
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
@@ -167,6 +170,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Email',
                         hintText: 'exemple@email.com',
+                        hintMaxLines: 2,
                         prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
                       ),
@@ -220,8 +224,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         if (!auth.isLoading) _register();
                       },
                       decoration: InputDecoration(
-                        labelText: 'Confirmer le password',
-                        prefixIcon: const Icon(Icons.lock_reset_outlined),
+                        labelText: 'Confirmer',
+                        prefixIcon:
+                            MediaQuery.textScalerOf(context).scale(16) > 24
+                            ? null
+                            : const Icon(Icons.lock_reset_outlined),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           tooltip: _obscureConfirmPassword
@@ -256,13 +263,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: ElevatedButton(
                         onPressed: auth.isLoading ? null : _register,
                         child: auth.isLoading
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
+                            ? AppMotion.reduced(context)
+                                  ? const Text('Chargement…')
+                                  : const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        semanticsLabel: 'Chargement',
+                                        strokeWidth: 2,
+                                      ),
+                                    )
                             : const Text('Créer mon compte'),
                       ),
                     ),
