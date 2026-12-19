@@ -60,6 +60,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
   String? error;
   bool saving = false, zoom = false;
   int request = 0;
+  Object? operation;
   bool get active => mounted && scanner?.scanSession == session;
   @override
   void initState() {
@@ -68,12 +69,8 @@ class _PhotoState extends State<PhotoExpenseScreen> {
     session = p?.scanSession;
     if (p != null) {
       p.addListener(sessionChanged);
-      if (widget.recovery != null && p.picker is AndroidPicker) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (active) {
-            run(widget.recovery!, obtain: (p.picker as AndroidPicker).recover);
-          }
-        });
+      if (widget.recovery != null) {
+        error = 'Impossible de reprendre cette importation. Veuillez sélectionner à nouveau votre ticket.';
       }
     }
   }
@@ -82,6 +79,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
     if (!active && mounted) {
       request++;
       decline();
+      final r = result;
+      if (r != null && !saving) unawaited(scanner!.finish(r, null));
+      image = null;
+      result = null;
+      added = null;
     }
   }
 
@@ -94,6 +96,13 @@ class _PhotoState extends State<PhotoExpenseScreen> {
   @override
   void dispose() {
     scanner?.removeListener(sessionChanged);
+    final p = scanner;
+    if (p != null && operation != null && p.activeOperation == operation) {
+      // Ne pas notifier pendant le démontage, ni annuler un nouveau choix.
+      scheduleMicrotask(() {
+        if (p.activeOperation == operation) p.discardAnalysis();
+      });
+    }
     decline();
     final r = result;
     if (r != null && !saving) unawaited(scanner!.finish(r, null));
@@ -109,7 +118,9 @@ class _PhotoState extends State<PhotoExpenseScreen> {
     final p = scanner!;
     request++;
     decline();
-    if (p.busy) p.discardAnalysis();
+    if (operation != null && p.activeOperation == operation) {
+      p.discardAnalysis();
+    }
     final r = result;
     if (r != null) unawaited(p.finish(r, null));
     setState(() {
@@ -132,7 +143,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
     final token = request;
     bool valid() => active && token == request;
     try {
-      final r = await p.review(source, (path) async {
+      final review = p.review(source, (path) async {
         if (!valid()) return false;
         final bytes = await readReceipt(p.picker, path);
         if (!valid()) return false;
@@ -144,6 +155,8 @@ class _PhotoState extends State<PhotoExpenseScreen> {
         top();
         return c.future;
       }, obtain: obtain);
+      operation = p.activeOperation;
+      final r = await review;
       if (!valid()) {
         if (r != null) await p.finish(r, null);
         return;
@@ -320,7 +333,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                   ],
                 ),
               ] else ...[
-                if (!busy && r == null) const _Intro(),
+                if (!busy && r == null && message == null) const _Intro(),
                 if (message != null)
                   Semantics(
                     liveRegion: true,
