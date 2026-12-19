@@ -7,6 +7,7 @@ import '../providers/expense_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/category_style.dart';
 import '../widgets/settings_action.dart';
+import '../widgets/expense_date_picker.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +23,7 @@ import 'package:smart_expense_ai/widgets/brand.dart';
 part 'receipt_cards.dart';
 
 class PhotoDraft extends ExpenseDraft {
-  PhotoDraft(this.result) : super(result.expense);
+  PhotoDraft(this.result, {DateTime? date}) : super(result.expense.copyWith(date: date));
   final ScanResult result;
 }
 
@@ -30,7 +31,7 @@ class ScanButton extends StatelessWidget {
   const ScanButton({super.key});
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'Scanner',
+    tooltip: context.tr('Scanner'),
     icon: const Icon(Icons.document_scanner_outlined),
     onPressed: () => openScanner(context),
   );
@@ -59,6 +60,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
   Completer<bool>? decision;
   Uint8List? image;
   ScanResult? result;
+  DateTime? correctedDate;
   Expense? added;
   String? error;
   bool saving = false, zoom = false;
@@ -184,6 +186,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
       }
       setState(() {
         result = r;
+        correctedDate = null;
         selected.clear();
         final batch = r?.batch;
         if (batch != null) {
@@ -206,6 +209,18 @@ class _PhotoState extends State<PhotoExpenseScreen> {
     }
   }
 
+  Future<void> changeDate(ScanResult r, Expense entry) async {
+    final date = await pickExpenseDate(context, correctedDate ?? entry.date);
+    if (date == null || !active || result != r || !scanner!.owns(r)) return;
+    setState(() {
+      if (r.batch == null) {
+        correctedDate = date;
+      } else {
+        scanner!.changeBatchDate(r, entry, date);
+      }
+    });
+  }
+
   Future<void> submit({required bool edit}) async {
     final r = result;
     final p = scanner!;
@@ -216,9 +231,9 @@ class _PhotoState extends State<PhotoExpenseScreen> {
           ? await Navigator.pushNamed<Expense>(
               context,
               Routes.form,
-              arguments: PhotoDraft(r),
+              arguments: PhotoDraft(r, date: correctedDate),
             )
-          : r.expense;
+          : r.expense.copyWith(date: correctedDate);
       if (!active || expense == null) {
         if (!active) await p.finish(r, null);
         return;
@@ -251,7 +266,8 @@ class _PhotoState extends State<PhotoExpenseScreen> {
   Widget build(BuildContext context) {
     final p = context.watch<PhotoExpenseProvider?>();
     final available = p != null && p.enabled && !kIsWeb;
-    final premium = context.watch<CloudSession?>()?.premium ?? false;
+    final cloud = context.watch<CloudSession?>();
+    final premium = cloud != null && cloud.signedIn && cloud.premium;
     final current = added;
     final r = result;
     final busy = p?.busy ?? false;
@@ -274,11 +290,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
     return Scaffold(
       appBar: brandBar(
         context,
-        'Scanner un ticket',
+        context.tr('Scanner un ticket'),
         actions: [
           if (available && active && p.scannerReady && !busy && !saving)
             IconButton(
-              tooltip: 'Historique des scans',
+              tooltip: context.tr('Historique des scans'),
               icon: const Icon(Icons.history_rounded),
               onPressed: () => Navigator.push(
                 context,
@@ -295,16 +311,20 @@ class _PhotoState extends State<PhotoExpenseScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!active)
-                const Text('Session terminée')
+                Text(context.tr('Session terminée'))
               else if (!available) ...[
                 const _Intro(),
-                const Text(
-                  'Le scanner de tickets est disponible sur Android. Vous pouvez saisir votre dépense manuellement.',
+                Text(
+                  context.tr(
+                    'Le scanner de tickets est disponible sur Android. Vous pouvez saisir votre dépense manuellement.',
+                  ),
                 ),
                 _manual(context),
               ] else if (!p.scannerReady) ...[
-                const Text(
-                  'Scanner indisponible. Vérifiez le chargement du compte.',
+                Text(
+                  context.tr(
+                    'Scanner indisponible. Vérifiez le chargement du compte.',
+                  ),
                 ),
                 _manual(context),
               ] else if (current != null) ...[
@@ -320,10 +340,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                             size: 44,
                           ),
                           Text(
-                            'Dépense ajoutée',
+                            context.tr('Dépense ajoutée'),
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           Text(current.description),
+                          Text(formatDate(current.date)),
                           Text(
                             formatMad(current.amountMad),
                             style: Theme.of(context).textTheme.headlineSmall,
@@ -335,7 +356,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                 ),
                 FilledButton(
                   onPressed: reset,
-                  child: const Text('Scanner un autre ticket'),
+                  child: Text(context.tr('Scanner un autre ticket')),
                 ),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -347,7 +368,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                           reset();
                         }
                       },
-                      child: const Text('Annuler'),
+                      child: Text(context.tr('Annuler')),
                     ),
                     TextButton(
                       onPressed: () {
@@ -360,11 +381,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                           );
                         }
                       },
-                      child: const Text('Modifier'),
+                      child: Text(context.tr('Modifier')),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Terminer'),
+                      child: Text(context.tr('Terminer')),
                     ),
                   ],
                 ),
@@ -377,9 +398,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                     p.scannerReady)
                   SwitchListTile(
                     secondary: const Icon(Icons.auto_awesome),
-                    title: const Text('Scanner IA · Premium'),
-                    subtitle: const Text(
-                      'Une dépense par article, à vérifier avant l’ajout.',
+                    title: Text(context.tr('Scanner IA · Premium')),
+                    subtitle: Text(
+                      context.tr(
+                        'Une dépense par article, à vérifier avant l’ajout.',
+                      ),
                     ),
                     value: smart,
                     onChanged: (v) => setState(() => smart = v),
@@ -391,7 +414,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(kSpace16),
                         child: Text(
-                          message,
+                          context.tr(message),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
@@ -402,7 +425,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                 if (p.error == ScanFailure.denied)
                   TextButton(
                     onPressed: settings,
-                    child: const Text('Ouvrir les paramètres'),
+                    child: Text(context.tr('Ouvrir les paramètres')),
                   ),
                 if (image != null && r == null) ...[
                   _Preview(
@@ -414,8 +437,10 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                 ],
                 if (preview) ...[
                   if (smart)
-                    const Text(
-                      'En lançant l’analyse IA, vous envoyez la photo à notre serveur et à OpenAI. Masquez les données sensibles avant l’envoi.',
+                    Text(
+                      context.tr(
+                        'En lançant l’analyse IA, vous envoyez la photo à notre serveur et à OpenAI. Masquez les données sensibles avant l’envoi.',
+                      ),
                     ),
                   FilledButton.icon(
                     onPressed: () {
@@ -428,8 +453,8 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                     icon: const Icon(Icons.auto_awesome),
                     label: Text(
                       smart
-                          ? 'Envoyer et analyser avec l’IA'
-                          : 'Analyser le ticket',
+                          ? context.tr('Envoyer et analyser avec l’IA')
+                          : context.tr('Analyser le ticket'),
                     ),
                   ),
                   Wrap(
@@ -440,18 +465,18 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                           reset();
                           run(ScanSource.camera);
                         },
-                        child: const Text('Reprendre la photo'),
+                        child: Text(context.tr('Reprendre la photo')),
                       ),
                       TextButton(
                         onPressed: () {
                           reset();
                           run(ScanSource.gallery);
                         },
-                        child: const Text('Changer d’image'),
+                        child: Text(context.tr('Changer d’image')),
                       ),
                       TextButton(
                         onPressed: reset,
-                        child: const Text('Annuler'),
+                        child: Text(context.tr('Annuler')),
                       ),
                     ],
                   ),
@@ -462,16 +487,16 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                     liveRegion: true,
                     child: Text(
                       saving
-                          ? 'Validation en cours…'
+                          ? context.tr('Validation en cours…')
                           : image == null
-                          ? 'Préparation de l’image…'
-                          : 'Analyse du ticket…',
+                          ? context.tr('Préparation de l’image…')
+                          : context.tr('Analyse du ticket…'),
                     ),
                   ),
                   if (!saving && image != null)
                     TextButton(
                       onPressed: reset,
-                      child: const Text('Ignorer cette analyse'),
+                      child: Text(context.tr('Ignorer cette analyse')),
                     ),
                 ] else if (r != null) ...[
                   if (r.batch != null) ...[
@@ -483,20 +508,20 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                         onZoom: () => setState(() => zoom = !zoom),
                       ),
                   ] else ...[
-                    _ResultCard(r),
+                    _ResultCard(r, correctedDate, () => changeDate(r, r.expense)),
                     const SizedBox(height: kSpace12),
                     if (p.quickSave(r))
                       FilledButton(
                         onPressed: () => submit(edit: false),
-                        child: const Text('Confirmer l’ajout'),
+                        child: Text(context.tr('Confirmer l’ajout')),
                       ),
                     FilledButton.tonal(
                       onPressed: () => submit(edit: true),
-                      child: const Text('Vérifier la dépense'),
+                      child: Text(context.tr('Vérifier la dépense')),
                     ),
                     TextButton(
                       onPressed: reset,
-                      child: const Text('Changer de ticket'),
+                      child: Text(context.tr('Changer de ticket')),
                     ),
                     ScanDetails(r),
                     if (image != null)
@@ -509,21 +534,21 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                 ] else ...[
                   FilledButton.icon(
                     icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Prendre une photo'),
+                    label: Text(context.tr('Prendre une photo')),
                     onPressed: () => run(ScanSource.camera),
                   ),
                   const SizedBox(height: kSpace12),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.photo_library_outlined),
-                    label: const Text('Importer une image'),
+                    label: Text(context.tr('Importer une image')),
                     onPressed: () => run(ScanSource.gallery),
                   ),
                   _manual(context),
-                  const _Tips(),
+                  _Tips(smart: premium && smart),
                   if (kDebugMode)
                     ExpansionTile(
                       expansionAnimationStyle: AppMotion.overlay(context),
-                      title: const Text('Utiliser un reçu de démo'),
+                      title: Text(context.tr('Utiliser un reçu de démo')),
                       children: [
                         for (final name in [
                           'marche',
@@ -558,20 +583,25 @@ class _PhotoState extends State<PhotoExpenseScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Vérifiez les dépenses',
+          context.tr('Vérifiez les dépenses'),
           style: Theme.of(context).textTheme.titleLarge,
         ),
         for (final warning in batch.warnings)
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: Text(warning),
+            title: Text(fillMessage(context.tr(warning.key), warning.args)),
           ),
         for (final e in batch.entries)
           CheckboxListTile(
             value: selected.contains(e.id),
+            secondary: IconButton(
+              tooltip: context.tr('Choisir la date'),
+              icon: const Icon(Icons.edit_calendar_outlined),
+              onPressed: () => changeDate(r, e),
+            ),
             title: Text(e.description),
             subtitle: Text(
-              '${e.category} · ${e.date.toIso8601String().split("T").first}\n${formatMad(e.amountMad)}${batch.duplicates.contains(e.id) ? " · Doublon probable" : ""}',
+              '${context.tr(e.category)} · ${formatDate(e.date)}\n${formatMad(e.amountMad)}${batch.duplicates.contains(e.id) ? " · ${context.tr("Doublon probable")}" : ""}',
             ),
             onChanged: (v) => setState(() {
               if (v == true) {
@@ -583,9 +613,17 @@ class _PhotoState extends State<PhotoExpenseScreen> {
           ),
         FilledButton(
           onPressed: selected.isEmpty ? null : () => saveBatch(r),
-          child: Text('Enregistrer (${selected.length}) · ${formatMad(sum)}'),
+          child: Text(
+            fillMessage(context.tr('Enregistrer ({0}) · {1}'), [
+              selected.length,
+              formatMad(sum),
+            ]),
+          ),
         ),
-        TextButton(onPressed: reset, child: const Text('Changer de ticket')),
+        TextButton(
+          onPressed: reset,
+          child: Text(context.tr('Changer de ticket')),
+        ),
       ],
     );
   }
@@ -598,7 +636,13 @@ class _PhotoState extends State<PhotoExpenseScreen> {
       await p.saveSelected(r, selected);
       if (!mounted || !active) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Dépenses enregistrées : ${selected.length}')),
+        SnackBar(
+          content: Text(
+            fillMessage(context.tr('Dépenses enregistrées : {0}'), [
+              selected.length,
+            ]),
+          ),
+        ),
       );
       reset();
     } catch (_) {
@@ -618,7 +662,7 @@ class _PhotoState extends State<PhotoExpenseScreen> {
 
   Widget _manual(BuildContext context) => TextButton(
     onPressed: () => Navigator.pushNamed(context, Routes.form),
-    child: const Text('Ajouter une dépense manuellement'),
+    child: Text(context.tr('Ajouter une dépense manuellement')),
   );
   Future<void> settings() async {
     try {
@@ -647,22 +691,33 @@ class ScanDetails extends StatelessWidget {
         if (result.duplicate)
           Card(
             color: Theme.of(context).colorScheme.errorContainer,
-            child: const ListTile(
+            child: ListTile(
               leading: Icon(Icons.copy),
-              title: Text('Doublon probable'),
+              title: Text(context.tr('Doublon probable')),
             ),
           ),
-        const Text('Lecture : modèle local ML Kit'),
+        Text(context.tr('Lecture : modèle local ML Kit')),
 
         const SizedBox(height: 12),
-        Text('Indice de lecture : ${(r.confidence * 100).round()} %'),
+        Text(
+          fillMessage(context.tr('Indice de lecture : {0} %'), [
+            (r.confidence * 100).round(),
+          ]),
+        ),
         LinearProgressIndicator(value: r.confidence),
         if (r.currency != 'MAD' && result.expense.amountMad > 0)
-          Text('${r.amount ?? "?"} ${r.currency} · taux indicatif'),
-        for (final note in r.notes) Text(note),
+          Text(
+            '${r.amount ?? "?"} ${r.currency} · ${context.tr('Taux indicatif')}',
+          ),
+        for (final note in r.notes)
+          Text(
+            note.startsWith('Autre prix : ')
+                ? '${context.tr("Autre prix")} : ${note.substring(13)}'
+                : context.tr(note),
+          ),
         ExpansionTile(
           expansionAnimationStyle: AppMotion.overlay(context),
-          title: const Text('Texte lu'),
+          title: Text(context.tr('Texte lu')),
           children: [SelectableText(result.text)],
         ),
         const SizedBox(height: 14),
@@ -677,11 +732,11 @@ class ScanBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Chip(
     visualDensity: VisualDensity.compact,
-    label: const Text('Scan'),
+    label: Text(context.tr('Scan')),
     avatar: meta.status == ScanStatus.confirmed
         ? null
-        : const Tooltip(
-            message: 'À vérifier',
+        : Tooltip(
+            message: context.tr('À vérifier'),
             child: Icon(Icons.circle, size: 10, color: AppColors.warning),
           ),
   );
@@ -702,7 +757,9 @@ class PhotoSettings extends StatelessWidget {
       animationStyle: AppMotion.overlay(context),
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        title: Text('Taux indicatif · 1 $code en MAD'),
+        title: Text(
+          fillMessage(context.tr('Taux indicatif · 1 {0} en MAD'), [code]),
+        ),
         content: Form(
           key: form,
           child: TextFormField(

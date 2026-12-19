@@ -1,5 +1,245 @@
 // French source text with English and Arabic equivalents.
 const translations = <String, (String, String)>{
+  'Suivez vos dépenses et voyez combien il vous reste chaque mois.': (
+    'Track your spending and see how much you have left each month.',
+    'تتبّع مصاريفك واعرف كم يتبقى لك كل شهر.',
+  ),
+  'Premiers pas': ('Getting started', 'الخطوات الأولى'),
+  'Ajoutez une dépense pour voir combien il vous reste.': (
+    'Add an expense to see how much you have left.',
+    'أضف مصروفًا لمعرفة المبلغ المتبقي لك.',
+  ),
+  'Fixez une limite pour ce mois ou commencez par une dépense.': (
+    'Set a spending limit for this month or start with an expense.',
+    'حدّد سقفًا لمصاريف هذا الشهر أو ابدأ بإضافة مصروف.',
+  ),
+  'Ajouter ma première dépense': ('Add my first expense', 'إضافة أول مصروف لي'),
+  'Ensuite, utilisez le bouton + en bas de l’écran.': (
+    'Next time, use the + button at the bottom of the screen.',
+    'في المرة المقبلة، استخدم زر + أسفل الشاشة.',
+  ),
+  'Passer le guide': ('Skip guide', 'تخطّي الدليل'),
+  'Vos dépenses en bref': ('Spending summary', 'ملخص المصاريف'),
+  'Catégorie la plus chère': ('Where you spent the most', 'الفئة التي أنفقت عليها أكثر'),
+  'Autant que le mois dernier': ('Same as last month', 'نفس مبلغ الشهر الماضي'),
+  '{0} de plus que le mois dernier': ('{0} more than last month', 'أكثر من الشهر الماضي بمبلغ {0}'),
+  '{0} de moins que le mois dernier': ('{0} less than last month', 'أقل من الشهر الماضي بمبلغ {0}'),
+  'Testez Premium sur ce compte pour 29 MAD simulés. Aucun débit réel.': (
+    'Try Premium on this account with a simulated 29 MAD payment. No charge.',
+    'جرّب Premium على هذا الحساب بمحاكاة دفع 29 درهمًا دون خصم أي مبلغ.',
+  ),
+  'La démo à 29 MAD change le statut de ce profil uniquement. Aucun débit réel.': (
+    'The 29 MAD demo only changes this profile’s status. No charge.',
+    'تغيّر تجربة الدفع بمبلغ 29 درهمًا حالة هذا الملف فقط دون خصم أي مبلغ.',
+  ),
+  'Avec un compte Premium connecté': ('When signed in to Premium', 'عند تسجيل الدخول بحساب Premium'),
+  'Budget du jour dépassé. Consultez le coach.': (
+    'You’ve exceeded today’s budget. Check the coach for advice.',
+    'تجاوزت ميزانية اليوم. راجع نصائح المدرب.',
+  ),
+  'Montant masqué': ('Amount hidden', 'المبلغ مخفي'),
+  'Détails de {0}': ('Details for {0}', 'تفاصيل {0}'),
+  'Recherche · {0}': ('Search · {0}', 'البحث · {0}'),
+  'Échelle de 0 à {0}': ('Scale from 0 to {0}', 'المقياس من 0 إلى {0}'),
+  'Budget consommé à {0}': ('Budget used: {0}', 'الميزانية المستخدمة: {0}'),
+  'Compte créé. Connectez-vous pour continuer.': (
+    'Account created. Sign in to continue.',
+    'تم إنشاء الحساب. سجّل الدخول للمتابعة.',
+  ),
+  'Adresse e-mail ou mot de passe incorrect. Vérifiez les identifiants du compte FinFloussi.':
+      (
+        'Incorrect email or password. Check your FinFloussi credentials.',
+        'البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقّق من بيانات حساب FinFloussi.',
+      ),
+  'Serveur inaccessible. Vérifiez le Wi-Fi, le serveur du PC et la configuration de l’application.':
+      (
+        'Cannot reach the server. Check Wi-Fi, the PC server and your app configuration.',
+        'تعذّر الوصول إلى الخادم. تحقّق من شبكة واي فاي وخادم الحاسوب وإعدادات التطبيق.',
+      ),
+  'Impossible d’ouvrir le compte. Vérifiez le serveur et réessayez.': (
+    'Cannot open account. Check the server and try again.',
+    'تعذّر فتح الحساب. تحقّق من الخادم وحاول مجدداً.',
+  ),
+  'Reconnectez-vous pour synchroniser': (
+    'Sign in again to sync',
+    'أعد تسجيل الدخول للمزامنة',
+  ),
+  'Serveur Cloud non configuré.': (
+    'Cloud server not configured.',
+    'لم يتم إعداد الخادم السحابي.',
+  ),
+  'Cet e-mail est déjà utilisé. Connectez-vous à votre compte.': (
+    'This email is already registered. Sign in to your account.',
+    'هذا البريد الإلكتروني مسجّل مسبقاً. سجّل الدخول إلى حسابك.',
+  ),
+  'Redémarrez le serveur Wi-Fi avec la dernière version.': (
+    'Restart the Wi-Fi server using the latest version.',
+    'أعد تشغيل خادم واي فاي باستخدام أحدث إصدار.',
+  ),
+  'Identifiants incorrects ou session expirée.': (
+    'Incorrect credentials or expired session.',
+    'بيانات الدخول غير صحيحة أو انتهت الجلسة.',
+  ),
+  'Trop de demandes. Réessayez dans une minute.': (
+    'Too many requests. Try again in a minute.',
+    'طلبات كثيرة. حاول بعد دقيقة.',
+  ),
+  'Déconnectez-vous avant de changer de compte.': (
+    'Sign out before switching accounts.',
+    'سجّل الخروج قبل تبديل الحساب.',
+  ),
+  'Synchronisation en attente': ('Sync pending', 'بانتظار المزامنة'),
+  'Données sur cet appareil': (
+    'Data stored on this device',
+    'البيانات على هذا الجهاز',
+  ),
+  'Vérifiez le statut du compte et réessayez.': (
+    'Check account status and try again.',
+    'تحقّق من حالة الحساب وحاول مجدداً.',
+  ),
+  'Paiement non confirmé. Actualisez votre profil.': (
+    'Payment unconfirmed. Refresh your profile.',
+    'لم يتأكد الدفع. حدّث ملفك الشخصي.',
+  ),
+  'Premium activé · données sur cet appareil': (
+    'Premium active · Data on this device',
+    'تم تفعيل Premium · البيانات على هذا الجهاز',
+  ),
+  'Vérification du compte…': ('Checking account…', 'جارٍ التحقّق من الحساب…'),
+  'Synchronisation…': ('Syncing…', 'جارٍ إجراء المزامنة…'),
+  'Sauvegarde à jour': ('Backup up to date', 'النسخة الاحتياطية محدّثة'),
+  'Modifications en attente': ('Pending changes', 'تغييرات معلّقة'),
+  'Reconnectez-vous pour vérifier votre compte': (
+    'Sign in again to verify your account',
+    'أعد تسجيل الدخول للتحقق من حسابك',
+  ),
+  'Hors ligne · dernier statut connu': (
+    'Offline · Last known status',
+    'دون اتصال · آخر حالة معروفة',
+  ),
+  'Simulation indisponible. Lancez wifi.cmd -DemoPayments sur le PC.': (
+    'Simulation unavailable. Run wifi.cmd -DemoPayments on the PC.',
+    'المحاكاة غير متاحة. شغّل wifi.cmd -DemoPayments على الحاسوب.',
+  ),
+  'Abonnement Premium requis.': (
+    'Premium subscription required.',
+    'يلزم اشتراك Premium.',
+  ),
+  'Ajouter une application': ('Add an app', 'إضافة تطبيق'),
+  'Nom de package invalide': ('Invalid package name', 'اسم الحزمة غير صالح'),
+  'Service : {0} · En attente : {1}': (
+    'Service: {0} · Pending: {1}',
+    'الخدمة: {0} · قيد الانتظار: {1}',
+  ),
+  'Synchronisation impossible. Réessayez.': (
+    'Sync failed. Try again.',
+    'تعذّرت المزامنة. حاول مجدداً.',
+  ),
+  'Accès aux notifications': ('Notification access', 'الوصول إلى الإشعارات'),
+  'Android accorde un accès étendu. En capture normale, seules les applications autorisées sont lues. Le mode apprentissage est séparé et temporaire. La file locale conserve les messages jusqu’à la synchronisation, sept jours maximum. Ensuite seuls les champs extraits restent. Aucun envoi réseau.':
+      (
+        'Android grants broad access. Normal capture reads only allowed apps. Learning mode is separate and temporary. Messages stay in a local queue until sync, for up to seven days. Only extracted fields remain afterward. Nothing is sent over the network.',
+        'يمنح أندرويد صلاحيات واسعة. يقرأ الالتقاط العادي إشعارات التطبيقات المسموح بها فقط. وضع التعلّم منفصل ومؤقت. تبقى الرسائل محلياً حتى المزامنة لمدة أقصاها سبعة أيام، ثم تُحفظ الحقول المستخرجة فقط. لا تُرسل أي بيانات عبر الشبكة.',
+      ),
+  'Continuer': ('Continue', 'متابعة'),
+  'Ouvrez les paramètres de notifications Android.': (
+    'Open Android notification settings.',
+    'افتح إعدادات الإشعارات في أندرويد.',
+  ),
+  'Android 13 et versions ultérieures : pour une installation hors magasin, « Autoriser les paramètres restreints » peut être nécessaire dans les informations de l’application. Vérifiez sa provenance.':
+      (
+        'On Android 13 or later, apps installed outside the store may require “Allow restricted settings” in app info. Verify the app’s source first.',
+        'في أندرويد 13 والإصدارات الأحدث، قد تتطلب التطبيقات المثبتة من خارج المتجر تفعيل «السماح بالإعدادات المحظورة» من معلومات التطبيق. تحقّق من مصدر التطبيق أولاً.',
+      ),
+  'Activer la capture': ('Enable capture', 'تفعيل الالتقاط'),
+  'Mettre en pause': ('Pause capture', 'إيقاف الالتقاط مؤقتاً'),
+  'Ajouter automatiquement': ('Add automatically', 'إضافة تلقائية'),
+  'Uniquement les paiements en MAD.': (
+    'Only payments in MAD.',
+    'المدفوعات بالدرهم المغربي فقط.',
+  ),
+  'Paiements capturés': ('Captured payments', 'المدفوعات الملتقطة'),
+  'Synchronisation terminée.': ('Sync complete.', 'اكتملت المزامنة.'),
+  'Synchroniser maintenant': ('Sync now', 'المزامنة الآن'),
+  'Applications autorisées': ('Allowed apps', 'التطبيقات المسموح بها'),
+  'Ajouter par nom de package': ('Add by package name', 'إضافة باسم الحزمة'),
+  'Mode apprentissage (5 min)': (
+    'Learning mode (5 min)',
+    'وضع التعلّم (5 دقائق)',
+  ),
+  'Taux indicatifs': ('Indicative rates', 'أسعار صرف تقريبية'),
+  'Taux indicatif · à vérifier': (
+    'Indicative rate · Check before saving',
+    'سعر تقريبي · تحقّق منه قبل الحفظ',
+  ),
+  'Si les notifications arrivent en retard, vérifiez l’optimisation de la batterie pour FinFloussi.': (
+    'If notifications arrive late, check battery optimization for FinFloussi.',
+    'إذا تأخرت الإشعارات، تحقّق من إعدادات تحسين البطارية لتطبيق FinFloussi.',
+  ),
+  'Supprimer les données capturées': (
+    'Delete captured data',
+    'حذف البيانات الملتقطة',
+  ),
+  'Supprimer les données capturées ?': (
+    'Delete captured data?',
+    'حذف البيانات الملتقطة؟',
+  ),
+  'La file, l’apprentissage et l’historique seront effacés. Les dépenses déjà créées seront conservées.':
+      (
+        'The queue, learning data and history will be cleared. Existing expenses will be kept.',
+        'سيُمسح سجل الالتقاط وقائمة الانتظار وبيانات التعلّم. ستبقى النفقات المسجّلة محفوظة.',
+      ),
+  'Accès accordé': ('Access granted', 'تم منح الإذن'),
+  'Accès non accordé': ('Access not granted', 'لم يُمنح الإذن'),
+  'actif': ('active', 'نشطة'),
+  'inactif': ('inactive', 'غير نشطة'),
+  'déconnecté': ('disconnected', 'غير متصلة'),
+  "Autoriser l'accès aux notifications": (
+    'Allow notification access',
+    'السماح بالوصول إلى الإشعارات',
+  ),
+  'Extrait par règles locales': (
+    'Extracted using local rules',
+    'تم الاستخراج بقواعد محلية',
+  ),
+  'Aucun paiement capturé.': (
+    'No captured payments.',
+    'لا توجد مدفوعات ملتقطة.',
+  ),
+  'Opération impossible. Vérifiez le montant et réessayez.': (
+    'Could not complete the action. Check the amount and try again.',
+    'تعذّر إتمام العملية. تحقّق من المبلغ وحاول مجدداً.',
+  ),
+  'Ajouté': ('Added', 'تمت الإضافة'),
+  'Ajouté · Vérifié': ('Added · Verified', 'تمت الإضافة والتحقّق'),
+  'Refusé': ('Rejected', 'مرفوض'),
+  'Doublon': ('Duplicate', 'مكرّر'),
+  'Paiement': ('Payment', 'دفع'),
+  'Remboursement': ('Refund', 'استرداد'),
+  'Retrait': ('Withdrawal', 'سحب'),
+  'Accepter crée une dépense positive.': (
+    'Accepting creates a positive expense.',
+    'سيؤدي القبول إلى إنشاء مصروف بمبلغ موجب.',
+  ),
+  'Accepter': ('Accept', 'قبول'),
+  'Refuser': ('Reject', 'رفض'),
+  'Uniquement sur votre propre téléphone. Ne partagez jamais de captures d’écran.':
+      (
+        'Only use this on your own phone. Never share screenshots.',
+        'استخدم هذا الوضع على هاتفك فقط. لا تشارك لقطات الشاشة أبداً.',
+      ),
+  'Pendant cinq minutes, les notifications de toutes les applications peuvent apparaître ici. Le tampon temporaire est effacé à l’arrêt ou en quittant cet écran.':
+      (
+        'For five minutes, notifications from all apps may appear here. Temporary data is cleared when you stop or leave this screen.',
+        'قد تظهر هنا إشعارات جميع التطبيقات لمدة خمس دقائق. تُمسح البيانات المؤقتة عند الإيقاف أو مغادرة الصفحة.',
+      ),
+  'Ajouter ce package à la liste': (
+    'Allow this package',
+    'إضافة هذه الحزمة إلى القائمة',
+  ),
+  'Arrêter et effacer': ('Stop and clear', 'إيقاف ومسح'),
+  'Démarrer pendant 5 min': ('Start for 5 minutes', 'بدء لمدة 5 دقائق'),
+  'Service indisponible.': ('Service unavailable.', 'الخدمة غير متاحة.'),
   'Confidentialité': ('Privacy', 'الخصوصية'),
   'Modifier le profil': ('Edit profile', 'تعديل الملف الشخصي'),
   'Prénom': ('First name', 'الاسم الشخصي'),
@@ -9,9 +249,35 @@ const translations = <String, (String, String)>{
   'Avatar par défaut': ('Default avatar', 'الصورة الافتراضية'),
   'Image illisible': ('Cannot read image', 'تعذّرت قراءة الصورة'),
   'Champ obligatoire': ('Required field', 'حقل مطلوب'),
-  'Âge entre 1 et 120 ans': ('Enter an age from 1 to 120', 'أدخل عمراً بين 1 و120'),
-  'Impossible d’enregistrer le profil.': ('Could not save profile.', 'تعذّر حفظ الملف الشخصي.'),
-  'Créez ou associez un compte en ligne pour activer Premium.': ('Create or link an online account to activate Premium.', 'أنشئ حساباً عبر الإنترنت أو اربطه لتفعيل Premium.'),
+  'Âge entre 1 et 120 ans': (
+    'Enter an age from 1 to 120',
+    'أدخل عمراً بين 1 و120',
+  ),
+  'Impossible d’enregistrer le profil.': (
+    'Could not save profile.',
+    'تعذّر حفظ الملف الشخصي.',
+  ),
+  'Premium · Démo': ('Premium · Demo', 'Premium · تجريبي'),
+  'Les services en ligne nécessitent un compte Premium connecté.': (
+    'Online services require a signed-in Premium account.',
+    'تتطلب الخدمات عبر الإنترنت تسجيل الدخول بحساب Premium.',
+  ),
+  'Démo sur cet appareil uniquement. Les services en ligne restent verrouillés.':
+      (
+        'Demo on this device only. Online services stay locked.',
+        'تجربة على هذا الجهاز فقط. تبقى الخدمات عبر الإنترنت مقفلة.',
+      ),
+  'Code de paiement': ('Payment code', 'رمز الدفع'),
+  'Code de démo': ('Demo code', 'الرمز التجريبي'),
+  'Code incorrect. Saisissez': ('Incorrect code. Enter', 'رمز غير صحيح. أدخل'),
+  'Premium activé. Aucun débit réel.': (
+    'Premium activated. No money was charged.',
+    'تم تفعيل Premium دون خصم أي مبلغ.',
+  ),
+  'Impossible d’enregistrer le paiement simulé.': (
+    'Could not save the simulated payment.',
+    'تعذّر حفظ الدفع التجريبي.',
+  ),
   'Paramètres': ('Settings', 'الإعدادات'),
   'Réglages': ('Settings', 'الإعدادات'),
   'Rechercher dans les paramètres': ('Search settings', 'البحث في الإعدادات'),
@@ -262,6 +528,8 @@ const translations = <String, (String, String)>{
     'هل تريد حذف هذه النفقة؟',
   ),
   'Description': ('Description', 'الوصف'),
+  'Note (facultative)': ('Note (optional)', 'ملاحظة (اختيارية)'),
+  'La description ne peut pas dépasser 100 caractères': ('Use 100 characters or fewer', 'استخدم 100 حرف على الأكثر'),
   'Ex. Courses du marché': ('e.g. Groceries', 'مثال مشتريات السوق'),
   'Date': ('Date', 'التاريخ'),
   'Heure': ('Time', 'الوقت'),
@@ -481,11 +749,10 @@ const translations = <String, (String, String)>{
     'Average over elapsed days, including days with no spending.',
     'متوسط الأيام المنقضية، بما فيها الأيام دون نفقات.',
   ),
-  'Simulation uniquement. Aucun débit réel. Une confirmation active Premium sur ce compte.':
-      (
-        'Simulation only. No money will be charged. Confirm to activate Premium on this account.',
-        'محاكاة فقط. لن يتم خصم أي مبلغ. التأكيد يفعّل Premium لهذا الحساب.',
-      ),
+  'Simulation uniquement. Aucun débit réel.': (
+    'Simulation only. No money will be charged.',
+    'محاكاة فقط. لن يتم خصم أي مبلغ.',
+  ),
   'Synchronisation, sauvegarde, restauration et coach en ligne.': (
     'Sync, backup, restore and online coaching.',
     'المزامنة والنسخ الاحتياطي والاستعادة والمدرب عبر الإنترنت.',
@@ -637,4 +904,477 @@ const translations = <String, (String, String)>{
     'Today: ≈ {amount} MAD available',
     'المتاح اليوم ≈ {amount} درهم',
   ),
+  'Budget du jour dépassé': ('Daily budget exceeded', 'تجاوزت ميزانية اليوم'),
+  'Moins de 30 % disponibles': ('Less than 30% left', 'تبقى أقل من 30٪'),
+  'Part du budget quotidien utilisée': (
+    'Daily budget used',
+    'النسبة المستخدمة من ميزانية اليوم',
+  ),
+  'Nouvelle conversation ?': ('Start a new conversation?', 'بدء محادثة جديدة؟'),
+  'Les messages temporaires et le brouillon seront effacés. Toute réponse en attente sera ignorée. Vos charges et préférences seront conservées.':
+      (
+        'Your temporary messages and draft will be cleared. Pending replies will be ignored. Your fixed expenses and preferences will be kept.',
+        'ستُمسح الرسائل المؤقتة والمسودة وسيتم تجاهل أي رد قيد الانتظار. ستبقى مصاريفك الثابتة وتفضيلاتك محفوظة.',
+      ),
+  'Effacer les messages': ('Clear messages', 'مسح الرسائل'),
+  'Le coach en ligne est réservé aux comptes Premium.': (
+    'The online coach is available to Premium accounts only.',
+    'المدرب عبر الإنترنت متاح فقط لحسابات Premium.',
+  ),
+  'Connectez-vous dans Paramètres → Mon profil.': (
+    'Sign in from Settings → My profile.',
+    'سجّل الدخول من الإعدادات ← ملفي الشخصي.',
+  ),
+  'Activer OpenAI ?': ('Enable OpenAI?', 'تفعيل OpenAI؟'),
+  'Pour vous répondre, le serveur transmet à OpenAI votre question et le résumé du compte actif (budget, dépenses du mois et du jour, catégories, jours restants, projection et disponible quotidien hors charges fixes). Les charges partagées, le solde net, les reçus et les messages précédents restent sur cet appareil. Évitez les données sensibles. Vous pouvez annuler ou désactiver ce mode à tout moment. Des frais API peuvent s’appliquer.':
+      (
+        'To answer you, the server sends OpenAI your question and a summary of the active account (budget, monthly and daily spending, categories, days left, forecast and daily allowance excluding fixed expenses). Shared expenses, net balance, receipts and previous messages stay on this device. Avoid sensitive information. You can cancel or turn this mode off at any time. API charges may apply.',
+        'لإعداد الرد، يرسل الخادم إلى OpenAI سؤالك وملخص الحساب الحالي (الميزانية ونفقات الشهر واليوم والفئات والأيام المتبقية والتوقعات والمبلغ اليومي المتاح باستثناء المصاريف الثابتة). تبقى المصاريف المشتركة والرصيد الصافي والإيصالات والرسائل السابقة على هذا الجهاز. تجنّب المعلومات الحساسة. يمكنك الإلغاء أو تعطيل هذا الوضع في أي وقت. قد تُفرض رسوم على استخدام واجهة البرمجة.',
+      ),
+  'Activer': ('Enable', 'تفعيل'),
+  'Coach FinFloussi': ('FinFloussi Coach', 'مدرب FinFloussi'),
+  'Nouvelle conversation': ('New conversation', 'محادثة جديدة'),
+  'Derniers messages': ('Latest messages', 'أحدث الرسائل'),
+  'Hors ligne · Sur cet appareil': (
+    'Offline · On this device',
+    'دون اتصال · على هذا الجهاز',
+  ),
+  'Coach en ligne · OpenAI': (
+    'Online coach · OpenAI',
+    'المدرب عبر الإنترنت · OpenAI',
+  ),
+  'Bonjour !': ('Hello!', 'مرحباً!'),
+  'Aucune dépense ce mois-ci. Simulez un achat ou vérifiez votre budget.': (
+    'No expenses this month. Try a purchase simulation or check your budget.',
+    'لا توجد نفقات هذا الشهر. جرّب محاكاة عملية شراء أو راجع ميزانيتك.',
+  ),
+  'Explorez vos dépenses, testez un achat ou estimez votre fin de mois.': (
+    'Explore your spending, try a purchase or see your month-end forecast.',
+    'راجع نفقاتك أو جرّب عملية شراء أو اطّلع على توقعات نهاية الشهر.',
+  ),
+  'Questions suggérées': ('Suggested questions', 'أسئلة مقترحة'),
+  'Chaque envoi partage la question et le résumé du mois avec OpenAI via le serveur.':
+      (
+        'Each message sends your question and monthly summary to OpenAI through the server.',
+        'عند كل إرسال، يشارك الخادم سؤالك وملخص الشهر مع OpenAI.',
+      ),
+  'Vos questions restent sur cet appareil.': (
+    'Your questions stay on this device.',
+    'تبقى أسئلتك على هذا الجهاز.',
+  ),
+  'Conversation temporaire · 20 derniers messages': (
+    'Temporary chat · Last 20 messages',
+    'محادثة مؤقتة · آخر 20 رسالة',
+  ),
+  'En attente de la réponse d’OpenAI…': (
+    'Waiting for OpenAI to respond…',
+    'بانتظار رد OpenAI…',
+  ),
+  'En ligne autorisé': ('Online mode enabled', 'الاتصال بالإنترنت مفعّل'),
+  'Hors ligne': ('Offline', 'دون اتصال'),
+  'Vous': ('You', 'أنت'),
+  'OpenAI · Vérifiez les montants': (
+    'OpenAI · Check the amounts',
+    'OpenAI · تحقّق من المبالغ',
+  ),
+  'Analyse locale': ('Local analysis', 'تحليل محلي'),
+  'Copier la réponse': ('Copy reply', 'نسخ الرد'),
+  'Réponse copiée': ('Reply copied', 'تم نسخ الرد'),
+  'Votre question': ('Your question', 'سؤالك'),
+  'Envoyer': ('Send', 'إرسال'),
+  'Charge fixe': ('Fixed expense', 'مصروف ثابت'),
+  'Indiquez un montant positif': (
+    'Enter a positive amount',
+    'أدخل مبلغاً موجباً',
+  ),
+  'Réglages du Coach': ('Coach settings', 'إعدادات المدرب'),
+  'Les charges, leur suivi, les préférences de conseils et le suivi des alertes quotidiennes sont partagés entre les comptes.':
+      (
+        'Fixed expenses, payment tracking, advice preferences and daily alert history are shared across accounts on this device.',
+        'تتشارك الحسابات على هذا الجهاز المصاريف الثابتة وتتبع دفعها وتفضيلات النصائح وسجل التنبيهات اليومية.',
+      ),
+  'Charges fixes': ('Fixed expenses', 'المصاريف الثابتة'),
+  'Une dépense contenant le nom de la charge suffit à la reconnaître. Cochez les autres charges déjà payées ce mois-ci.':
+      (
+        'An expense that includes the name of a fixed expense counts as payment. Check any others already paid this month.',
+        'يُحتسب المصروف مدفوعاً إذا ورد اسمه في إحدى النفقات. حدّد المصاريف الأخرى التي دفعتها هذا الشهر.',
+      ),
+  'Modifier {0}': ('Edit {0}', 'تعديل {0}'),
+  'Supprimer {0}': ('Delete {0}', 'حذف {0}'),
+  'Supprimer la charge ?': ('Delete fixed expense?', 'حذف المصروف الثابت؟'),
+  'La charge « {0} » et son suivi seront retirés du Coach. Vos dépenses resteront intactes.':
+      (
+        '“{0}” and its payment history will be removed from the coach. Your recorded expenses will be kept.',
+        'سيُحذف «{0}» وسجل دفعه من المدرب. ستبقى نفقاتك المسجّلة محفوظة.',
+      ),
+  'Ajouter une charge': ('Add fixed expense', 'إضافة مصروف ثابت'),
+  'Questions en ligne via OpenAI. Désactivez le mode en ligne depuis le coach.':
+      (
+        'Questions go to OpenAI. You can turn off online mode in the coach.',
+        'تُرسل الأسئلة إلى OpenAI. يمكنك تعطيل الاتصال من صفحة المدرب.',
+      ),
+  'Mode hors ligne · Les conseils et les calculs restent sur cet appareil.': (
+    'Offline · Advice and calculations stay on this device.',
+    'دون اتصال · تبقى النصائح والحسابات على هذا الجهاز.',
+  ),
+  'Effacer les données du coach': ('Clear coach data', 'مسح بيانات المدرب'),
+  'Effacer les données du coach ?': ('Clear coach data?', 'مسح بيانات المدرب؟'),
+  'Les charges, les préférences et les messages de cet appareil seront supprimés. Vos dépenses et budgets seront conservés.':
+      (
+        'Fixed expenses, preferences and messages will be deleted from this device. Your expenses and budgets will be kept.',
+        'ستُحذف المصاريف الثابتة والتفضيلات والرسائل من هذا الجهاز. ستبقى نفقاتك وميزانياتك محفوظة.',
+      ),
+  'Indiquez un nom': ('Enter a name', 'أدخل اسماً'),
+  'Mon mois en détail': ('My month in detail', 'تفاصيل الشهر'),
+  'Dépenses enregistrées · {0}': (
+    'Recorded expenses · {0}',
+    'النفقات المسجّلة · {0}',
+  ),
+  'Budget mensuel · {0}': ('Monthly budget · {0}', 'الميزانية الشهرية · {0}'),
+  'Définir le budget dans les paramètres': (
+    'Set a budget in settings',
+    'حدّد الميزانية في الإعدادات',
+  ),
+  'Budget restant après charges : {0}': (
+    'Budget left after fixed expenses: {0}',
+    'المتبقي بعد المصاريف الثابتة: {0}',
+  ),
+  'Jours restants : {0}': ('Days left: {0}', 'الأيام المتبقية: {0}'),
+  'Charges fixes restantes : {0}': (
+    'Remaining fixed expenses: {0}',
+    'المصاريف الثابتة المتبقية: {0}',
+  ),
+  'Aucune dépense ce mois-ci.': (
+    'No expenses this month.',
+    'لا توجد نفقات هذا الشهر.',
+  ),
+  'Projection de fin de mois : {0}': (
+    'Month-end forecast: {0}',
+    'توقعات نهاية الشهر: {0}',
+  ),
+  'Conseils': ('Tips', 'نصائح'),
+  'Aucun conseil pour le moment.': ('No tips yet.', 'لا توجد نصائح حالياً.'),
+  'Économie estimée : {0}': ('Estimated savings: {0}', 'التوفير المتوقع: {0}'),
+  'Puis-je me permettre… ?': ('Can I afford it?', 'هل أستطيع تحمّل التكلفة؟'),
+  'Montant de l’achat': ('Purchase amount', 'مبلغ الشراء'),
+  'Saisissez un montant positif.': (
+    'Enter a positive amount.',
+    'أدخل مبلغاً موجباً.',
+  ),
+  'Plus tard (3 jours)': ('Later (3 days)', 'لاحقاً (3 أيام)'),
+  'Ignorer': ('Dismiss', 'تجاهل'),
+  'Historique des scans': ('Scan history', 'سجل المسح'),
+  'Le scanner de tickets est disponible sur Android. Vous pouvez saisir votre dépense manuellement.':
+      (
+        'Receipt scanning is available on Android. You can enter your expense manually.',
+        'مسح الإيصالات متاح على أندرويد. يمكنك إضافة المصروف يدوياً.',
+      ),
+  'Scanner indisponible. Vérifiez le chargement du compte.': (
+    'Scanner unavailable. Check that your account has loaded.',
+    'الماسح غير متاح. تأكد من تحميل حسابك.',
+  ),
+  'Dépense ajoutée': ('Expense added', 'تمت إضافة المصروف'),
+  'Scanner un autre ticket': ('Scan another receipt', 'مسح إيصال آخر'),
+  'Terminer': ('Done', 'تم'),
+  'Scanner IA · Premium': ('AI scanner · Premium', 'الماسح الذكي · Premium'),
+  'Une dépense par article, à vérifier avant l’ajout.': (
+    'One expense per item. Review before saving.',
+    'مصروف لكل صنف. راجع البيانات قبل الحفظ.',
+  ),
+  'Ouvrir les paramètres': ('Open settings', 'فتح الإعدادات'),
+  'En lançant l’analyse IA, vous envoyez la photo à notre serveur et à OpenAI. Masquez les données sensibles avant l’envoi.':
+      (
+        'Starting AI analysis sends the photo to our server and OpenAI. Hide sensitive information before sending.',
+        'عند بدء التحليل الذكي، تُرسل الصورة إلى خادمنا وإلى OpenAI. أخفِ المعلومات الحساسة قبل الإرسال.',
+      ),
+  'Envoyer et analyser avec l’IA': (
+    'Send for AI analysis',
+    'إرسال للتحليل الذكي',
+  ),
+  'Analyser le ticket': ('Analyze receipt', 'تحليل الإيصال'),
+  'Reprendre la photo': ('Retake photo', 'إعادة التقاط الصورة'),
+  'Changer d’image': ('Choose another image', 'اختيار صورة أخرى'),
+  'Validation en cours…': ('Confirming…', 'جارٍ التأكيد…'),
+  'Préparation de l’image…': ('Preparing image…', 'جارٍ تجهيز الصورة…'),
+  'Analyse du ticket…': ('Analyzing receipt…', 'جارٍ تحليل الإيصال…'),
+  'Ignorer cette analyse': ('Discard analysis', 'تجاهل التحليل'),
+  'Confirmer l’ajout': ('Confirm addition', 'تأكيد الإضافة'),
+  'Changer de ticket': ('Change receipt', 'تغيير الإيصال'),
+  'Prendre une photo': ('Take a photo', 'التقاط صورة'),
+  'Importer une image': ('Import image', 'استيراد صورة'),
+  'Utiliser un reçu de démo': ('Use a demo receipt', 'استخدام إيصال تجريبي'),
+  'Vérifiez les dépenses': ('Review expenses', 'مراجعة النفقات'),
+  'Enregistrer ({0}) · {1}': ('Save ({0}) · {1}', 'حفظ ({0}) · {1}'),
+  'Dépenses enregistrées : {0}': (
+    'Expenses saved: {0}',
+    'النفقات المحفوظة: {0}',
+  ),
+  'Ajouter une dépense manuellement': (
+    'Add an expense manually',
+    'إضافة مصروف يدوياً',
+  ),
+  'Doublon probable': ('Possible duplicate', 'مصروف مكرّر محتمل'),
+  'Lecture : modèle local ML Kit': (
+    'Read on device with ML Kit',
+    'قراءة محلية باستخدام ML Kit',
+  ),
+  'Indice de lecture : {0} %': (
+    'Reading confidence: {0}%',
+    'مستوى الثقة في القراءة: {0}٪',
+  ),
+  'Texte lu': ('Recognized text', 'النص المقروء'),
+  'Scan': ('Scan', 'مسح'),
+  'Taux indicatif · 1 {0} en MAD': (
+    'Indicative rate · 1 {0} in MAD',
+    'سعر تقريبي · 1 {0} بالدرهم',
+  ),
+  'Impossible de reprendre cette importation. Veuillez sélectionner à nouveau votre ticket.':
+      (
+        'Could not resume this import. Select your receipt again.',
+        'تعذّر استئناف الاستيراد. اختر الإيصال مجدداً.',
+      ),
+  'Lecture impossible. Choisissez une autre image.': (
+    'Could not read this image. Choose another one.',
+    'تعذّرت قراءة الصورة. اختر صورة أخرى.',
+  ),
+  'Enregistrement incomplet. Vérifiez vos dépenses avant de réessayer.': (
+    'Save incomplete. Check your expenses before retrying.',
+    'لم يكتمل الحفظ. راجع نفقاتك قبل المحاولة مجدداً.',
+  ),
+  'Accès refusé. Vérifiez les autorisations dans les paramètres Android.': (
+    'Access denied. Check permissions in Android settings.',
+    'تم رفض الوصول. تحقّق من الأذونات في إعدادات أندرويد.',
+  ),
+  'Appareil photo ou galerie indisponible.': (
+    'Camera or gallery unavailable.',
+    'الكاميرا أو معرض الصور غير متاح.',
+  ),
+  'Aucun texte détecté. Améliorez l’éclairage ou rapprochez le ticket.': (
+    'No text detected. Improve the lighting or move closer.',
+    'لم يتم العثور على نص. حسّن الإضاءة أو اقترب من الإيصال.',
+  ),
+  'Analyse IA indisponible. Réessayez ou utilisez la lecture locale.': (
+    'AI analysis unavailable. Try again or scan on this device.',
+    'التحليل الذكي غير متاح. حاول مجدداً أو استخدم المسح المحلي.',
+  ),
+  'Aucune dépense lisible. Essayez une autre photo.': (
+    'No readable expenses. Try another photo.',
+    'لم نتمكن من قراءة أي مصروف. جرّب صورة أخرى.',
+  ),
+  'Devise inconnue ou non prise en charge. Vérifiez le ticket manuellement.': (
+    'Unknown or unsupported currency. Check the receipt manually.',
+    'العملة غير معروفة أو غير مدعومة. راجع الإيصال يدوياً.',
+  ),
+  'Image illisible ou analyse impossible. Essayez une autre image.': (
+    'Could not read or analyze this image. Try another one.',
+    'تعذّرت قراءة الصورة أو تحليلها. جرّب صورة أخرى.',
+  ),
+  'Dépenses enregistrées, historique de scan incomplet.': (
+    'Expenses saved. Scan history is incomplete.',
+    'تم حفظ النفقات. سجل المسح غير مكتمل.',
+  ),
+  'Ajout impossible. Réessayez.': (
+    'Could not add expenses. Try again.',
+    'تعذّرت إضافة النفقات. حاول مجدداً.',
+  ),
+  'Ouvrez les paramètres Android puis Applications et FinFloussi.': (
+    'Open Android settings, then Apps and FinFloussi.',
+    'افتح إعدادات أندرويد ثم التطبيقات ثم FinFloussi.',
+  ),
+  'Du ticket à la dépense': (
+    'From receipt to expense',
+    'من الإيصال إلى المصروف',
+  ),
+  'Photographiez un reçu, une étiquette ou un paiement. Vérifiez les informations avant l’ajout.':
+      (
+        'Photograph a receipt, price tag or payment. Review the details before adding.',
+        'صوّر إيصالاً أو بطاقة سعر أو عملية دفع. راجع التفاصيل قبل الإضافة.',
+      ),
+  'Pour une lecture précise': ('For a clearer scan', 'لقراءة أوضح'),
+  'Posez le ticket à plat, en pleine lumière.': (
+    'Lay the receipt flat in good light.',
+    'ضع الإيصال على سطح مستوٍ بإضاءة جيدة.',
+  ),
+  'Cadrez le total et vérifiez la netteté.': (
+    'Include the total and make sure the image is sharp.',
+    'تأكّد من ظهور المجموع ووضوح الصورة.',
+  ),
+  'La lecture reste sur cet appareil.': (
+    'Scanning stays on this device.',
+    'تتم القراءة على هذا الجهاز.',
+  ),
+  'Aperçu du ticket': ('Receipt preview', 'معاينة الإيصال'),
+  'Aperçu indisponible': ('Preview unavailable', 'المعاينة غير متاحة'),
+  'Résultat de la lecture': ('Scan result', 'نتيجة المسح'),
+  'Montant à préciser': ('Confirm the amount', 'حدّد المبلغ'),
+  'Total non détecté': ('Total not detected', 'لم يتم العثور على المجموع'),
+  'Devise à préciser': ('Confirm the currency', 'حدّد العملة'),
+  'Conversion indicative · {0}': (
+    'Estimated conversion · {0}',
+    'تحويل تقريبي · {0}',
+  ),
+  'Commerçant non détecté': ('Merchant not detected', 'لم يتم تحديد التاجر'),
+  'Date non détectée': ('Date not detected', 'لم يتم العثور على التاريخ'),
+  'Catégorie suggérée · {0}': (
+    'Suggested category · {0}',
+    'الفئة المقترحة · {0}',
+  ),
+  'Aucun scan enregistré': ('No saved scans', 'لا توجد عمليات مسح محفوظة'),
+  'Miniature du ticket': ('Receipt thumbnail', 'صورة مصغّرة للإيصال'),
+  'Réduire': ('Zoom out', 'تصغير'),
+  'Agrandir': ('Zoom in', 'تكبير'),
+  'Confirmé': ('Confirmed', 'مؤكّد'),
+  'Date absente ou invalide, date du jour utilisée.': (
+    'Date missing or invalid. Today’s date was used.',
+    'التاريخ مفقود أو غير صالح. تم استخدام تاريخ اليوم.',
+  ),
+  'Plusieurs devises. Saisissez le montant en MAD.': (
+    'Multiple currencies. Enter the amount in MAD.',
+    'عملات متعددة. أدخل المبلغ بالدرهم.',
+  ),
+  'Devise non convertie. Saisissez le montant en MAD.': (
+    'Currency not converted. Enter the amount in MAD.',
+    'لم تُحوّل العملة. أدخل المبلغ بالدرهم.',
+  ),
+  'Devise non détectée. Vérifiez le montant en MAD.': (
+    'Currency not detected. Check the amount in MAD.',
+    'لم يتم تحديد العملة. تحقّق من المبلغ بالدرهم.',
+  ),
+  'Autre prix': ('Other price', 'سعر آخر'),
+  'Plusieurs montants possibles.': (
+    'Several amounts detected.',
+    'تم العثور على عدة مبالغ محتملة.',
+  ),
+  'Montant introuvable.': ('Amount not found.', 'لم يتم العثور على المبلغ.'),
+  'Date absente ou invalide. La date du jour est proposée.': (
+    'Date missing or invalid. Today’s date is suggested.',
+    'التاريخ مفقود أو غير صالح. نقترح تاريخ اليوم.',
+  ),
+  'Total imprimé : {0} {1}. Les lignes totalisent {2} {1}. Vérifiez les montants.':
+      (
+        'Printed total: {0} {1}. Items add up to {2} {1}. Check the amounts.',
+        'المجموع المطبوع: {0} {1}. مجموع الأصناف: {2} {1}. راجع المبالغ.',
+      ),
+  'Taux indicatif : 1 {0} ≈ {1} MAD': (
+    'Indicative rate: 1 {0} ≈ {1} MAD',
+    'سعر تقريبي: 1 {0} ≈ {1} درهم',
+  ),
+  'Combien puis-je dépenser aujourd’hui ?': (
+    'How much can I spend today?',
+    'كم يمكنني أن أنفق اليوم؟',
+  ),
+  'Puis-je me permettre 150 MAD ?': (
+    'Can I afford 150 MAD?',
+    'هل أستطيع إنفاق 150 درهم؟',
+  ),
+  'Où va mon argent ?': ('Where does my money go?', 'أين تذهب أموالي؟'),
+  'État du budget': ('Budget status', 'حالة الميزانية'),
+  'Des conseils ?': ('Any tips?', 'هل لديك نصائح؟'),
+  'Possible': ('Affordable', 'في حدود الميزانية'),
+  'Budget serré': ('Tight budget', 'الميزانية محدودة'),
+  'Déconseillé': ('Not recommended', 'غير مستحسن'),
+  'Sans budget': ('No budget', 'دون ميزانية'),
+  '{0} · Solde du jour après achat : {1}. {2}': (
+    '{0} · Today’s balance after purchase: {1}. {2}',
+    '{0} · رصيد اليوم بعد الشراء: {1}. {2}',
+  ),
+  'Dernier jour du mois.': (
+    'Last day of the month.',
+    'اليوم آخر يوم من الشهر.',
+  ),
+  'Cela fait passer votre budget quotidien de {0} à {1} MAD pour les {2} prochains jours.':
+      (
+        'Your daily budget changes from {0} to {1} MAD for the next {2} days.',
+        'ستتغير ميزانيتك اليومية من {0} إلى {1} درهم للأيام المتبقية وعددها {2}.',
+      ),
+  'Précisez le montant de l’achat.': (
+    'Enter the purchase amount.',
+    'حدّد مبلغ الشراء.',
+  ),
+  'Reste après charges : {0} pour {1} jours.': (
+    'After fixed expenses, you have {0} left for {1} days.',
+    'المتبقي بعد المصاريف الثابتة: {0} لمدة {1} يوم.',
+  ),
+  'Projection de fin de mois : {0}.': (
+    'Month-end forecast: {0}.',
+    'توقعات نهاية الشهر: {0}.',
+  ),
+  'Choisissez une question parmi les suggestions.': (
+    'Choose one of the suggested questions.',
+    'اختر أحد الأسئلة المقترحة.',
+  ),
+  'Accès Cloud expiré. Reconnectez-vous dans les paramètres.': (
+    'Cloud session expired. Sign in again in Settings.',
+    'انتهت الجلسة السحابية. سجّل الدخول مجدداً من الإعدادات.',
+  ),
+  'Limite de requêtes atteinte.': (
+    'Request limit reached.',
+    'بلغت الحد الأقصى للطلبات.',
+  ),
+  'Délai de réponse dépassé.': ('The request timed out.', 'انتهت مهلة الرد.'),
+  'Réponse distante illisible.': (
+    'The server response could not be read.',
+    'تعذّرت قراءة رد الخادم.',
+  ),
+  'Serveur indisponible.': ('Server unavailable.', 'الخادم غير متاح.'),
+  'Impossible d’obtenir une réponse distante.': (
+    'Could not get an online reply.',
+    'تعذّر الحصول على رد عبر الإنترنت.',
+  ),
+  'Réponse locale pour cette question.': (
+    'This reply was generated on your device.',
+    'تم إعداد هذا الرد على جهازك.',
+  ),
+  'Budget déjà atteint.': ('You’ve reached your budget.', 'بلغت حد الميزانية.'),
+  'Au rythme actuel vous dépasserez votre budget vers le {0}.': (
+    'At this pace you’ll exceed your budget around {0}.',
+    'بهذا المعدّل ستتجاوز الميزانية حوالي {0}.',
+  ),
+  '{0} Il faut économiser {1} par jour.': (
+    '{0} Aim to save {1} per day.',
+    '{0} حاول توفير {1} يومياً.',
+  ),
+  '{0} en hausse de {1} % sur la même période. Visez le niveau du mois dernier.':
+      (
+        '{0} is up {1}% over the same period. Aim for last month’s level.',
+        'ارتفع الإنفاق على {0} بنسبة {1}٪ مقارنة بالفترة نفسها. حاول العودة إلى مستوى الشهر الماضي.',
+      ),
+  '{0} : {1} petites dépenses = {2}. Essayez d’en éviter 30 %.': (
+    '{0}: {1} small purchases total {2}. Try cutting them by 30%.',
+    '{0}: مجموع {1} مشتريات صغيرة هو {2}. حاول تقليلها بنسبة 30٪.',
+  ),
+  '{0} représente {1} % des dépenses. Examinez les achats facultatifs.': (
+    '{0} accounts for {1}% of spending. Review optional purchases.',
+    'تمثّل فئة {0} نسبة {1}٪ من النفقات. راجع المشتريات غير الضرورية.',
+  ),
+  '{0} : vérifiez cette dépense inhabituelle de {1}.': (
+    '{0}: check this unusual expense of {1}.',
+    '{0}: راجع هذا المصروف غير المعتاد بقيمة {1}.',
+  ),
+  'Prévoyez un plafond pour le week-end, vos dépenses y sont plus élevées.': (
+    'You spend more on weekends. Set a weekend limit.',
+    'تنفق أكثر في نهاية الأسبوع. حدّد سقفاً للإنفاق خلالها.',
+  ),
+  'Bravo, {0} économisés sur les trois derniers jours !': (
+    'Well done! You saved {0} over the last three days.',
+    'أحسنت! وفّرت {0} خلال الأيام الثلاثة الماضية.',
+  ),
+  'Définissez votre budget dans les paramètres.': (
+    'Set your budget in Settings.',
+    'حدّد ميزانيتك في الإعدادات.',
+  ),
+  'Projection (MAD)': ('Forecast (MAD)', 'التوقعات (درهم)'),
+  'Budget (MAD)': ('Budget (MAD)', 'الميزانية (درهم)'),
+  'Avant (MAD)': ('Before (MAD)', 'سابقاً (درهم)'),
+  'Maintenant (MAD)': ('Now (MAD)', 'حالياً (درهم)'),
+  'Jours': ('Days', 'الأيام'),
+  'Total (MAD)': ('Total (MAD)', 'المجموع (درهم)'),
+  'Achats': ('Purchases', 'المشتريات'),
+  'Catégorie (MAD)': ('Category (MAD)', 'الفئة (درهم)'),
+  'Médiane (MAD)': ('Median (MAD)', 'الوسيط (درهم)'),
+  'Maximum (MAD)': ('Maximum (MAD)', 'الحد الأقصى (درهم)'),
+  'Week-end (MAD/j)': ('Weekend (MAD/day)', 'نهاية الأسبوع (درهم/يوم)'),
+  'Semaine (MAD/j)': ('Weekdays (MAD/day)', 'أيام العمل (درهم/يوم)'),
+  'Écart (MAD)': ('Difference (MAD)', 'الفرق (درهم)'),
+  'Jours restants': ('Days left', 'الأيام المتبقية'),
 };

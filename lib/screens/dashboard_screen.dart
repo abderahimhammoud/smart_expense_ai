@@ -2,8 +2,16 @@ import '../language.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../coach/coach_screen.dart';
+import '../coach/allowance.dart';
+import '../coach/provider.dart';
+import '../photo_expense/photo_provider.dart';
+import '../photo_expense/photo_screen.dart';
+import '../routes.dart';
+import '../services/cloud_session.dart';
+import 'cloud_card.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/expense_provider.dart';
@@ -13,20 +21,96 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/brand.dart';
 import '../widgets/budget_alert_banner.dart';
-import '../widgets/budget_progress_card.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/expense_donut_chart.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/financial_overview_card.dart';
 import '../widgets/quick_actions.dart';
-import '../widgets/section_header.dart';
+
+class _FirstSteps extends StatelessWidget {
+  const _FirstSteps({
+    required this.limit,
+    required this.onBudget,
+    required this.onDismiss,
+  });
+
+  final double? limit;
+  final VoidCallback onBudget;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasBudget = limit != null;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.tr('Premiers pas'),
+              style: theme.textTheme.headlineSmall,
+            ),
+            const SizedBox(height: kSpace8),
+            Text(
+              context.tr(
+                hasBudget
+                    ? 'Ajoutez une dépense pour voir combien il vous reste.'
+                    : 'Fixez une limite pour ce mois ou commencez par une dépense.',
+              ),
+            ),
+            const SizedBox(height: kSpace20),
+            if (limit != null)
+              Text(
+                '${context.tr("Budget mensuel")} · ${formatMad(limit!)}',
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+            OutlinedButton.icon(
+              onPressed: onBudget,
+              icon: Icon(
+                hasBudget ? Icons.check_circle_outline : Icons.savings_outlined,
+              ),
+              label: Text(
+                context.tr(
+                  hasBudget ? 'Modifier le budget' : 'Définir le budget',
+                ),
+              ),
+            ),
+            const SizedBox(height: kSpace8),
+            FilledButton.icon(
+              onPressed: () => Navigator.pushNamed(context, Routes.form),
+              icon: const Icon(Icons.add),
+              label: Text(context.tr('Ajouter ma première dépense')),
+            ),
+            if (context.watch<PhotoExpenseProvider?>()?.scannerReady == true)
+              TextButton.icon(
+                onPressed: () => openScanner(context),
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: Text(context.tr('Scanner un ticket')),
+              ),
+            const SizedBox(height: kSpace12),
+            Text(
+              context.tr('Ensuite, utilisez le bouton + en bas de l’écran.'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+            TextButton(
+              onPressed: onDismiss,
+              child: Text(context.tr('Passer le guide')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Displays the monthly financial dashboard using live provider data.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     this.onSeeAll,
-    this.onStats,
     this.onBudget,
     this.reserveFabSpace = false,
     this.today,
@@ -34,7 +118,6 @@ class DashboardScreen extends StatefulWidget {
 
   final bool reserveFabSpace;
   final VoidCallback? onSeeAll;
-  final VoidCallback? onStats;
   final VoidCallback? onBudget;
   final DateTime? today;
 
@@ -45,7 +128,35 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   // Conserver le masquage lors du passage à deux colonnes.
   final _overviewKey = GlobalKey();
-  final _chartKey = GlobalKey();
+  String? _guideOwner;
+  bool _guideVisible = false;
+
+  Future<void> _loadGuide(String owner) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted &&
+        owner == _guideOwner &&
+        prefs.getBool('started:$owner') != true) {
+      setState(() => _guideVisible = true);
+    }
+  }
+
+  Future<void> _finishGuide(String owner) async {
+    if (!mounted || owner != _guideOwner || !_guideVisible) return;
+    setState(() => _guideVisible = false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('started:$owner', true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final owner = context.watch<ExpenseProvider>().userId;
+    if (_guideOwner == owner) return;
+    _guideOwner = owner;
+    _guideVisible = false;
+    if (owner != null) _loadGuide(owner);
+  }
+
   DateTime get _today => widget.today ?? DateTime.now();
   late DateTime _selected = DateTime(_today.year, _today.month);
   String get _month => monthKey(_selected);
@@ -62,8 +173,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final expenses = context.watch<ExpenseProvider>();
     final entries = expenses.expensesOfMonth(_month);
     final total = StatsService.total(entries);
-    final budget = context.watch<BudgetProvider>().infoFor(_month, total);
-    final categories = StatsService.topCategories(entries, entries.length);
+    final budgets = context.watch<BudgetProvider>();
+    final budget = budgets.infoFor(_month, total);
+    final current = _month == monthKey(_today);
+    final owner = expenses.userId;
+    final ready =
+        _guideVisible &&
+        owner != null &&
+        budgets.userId == owner &&
+        expenses.loaded &&
+        budgets.loaded;
+    final started =
+        ready &&
+        (expenses.all.isNotEmpty ||
+            budgets.all.any((b) => b.month != monthKey(_today)));
+    if (started) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _finishGuide(owner));
+    }
+    final guide = ready && !started && current && widget.onBudget != null;
+
     final previous = expenses.expensesOfMonth(
       monthKey(DateTime(_selected.year, _selected.month - 1)),
     );
@@ -83,87 +211,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final margin = wide
         ? ((width - 1080) / 2).clamp(kSpace24, double.infinity)
         : pageInsets(context).left;
+    final coach = context.watch<CoachProvider?>();
+    final showToday =
+        current &&
+        expenses.userId == budgets.userId &&
+        (coach == null || DateUtils.isSameDay(coach.context.now, _today));
+    final allowance = showToday && budget.hasBudget
+        ? coach?.info ??
+              AllowanceCalculator.calculate(
+                now: _today,
+                expenses: entries,
+                limit: budget.limit,
+              )
+        : null;
     final overview = Reveal(
       duration: AppMotion.emphasis,
-      child: FinancialOverviewCard(key: _overviewKey, info: budget),
+      child: FinancialOverviewCard(
+        key: _overviewKey,
+        info: budget,
+        daily: allowance == null || allowance.limit != budget.limit
+            ? null
+            : dailyText(allowance, translate: context.tr),
+      ),
     );
-    final controls = Column(
-      children: [
-        Reveal(
-          child: BudgetProgressCard(budgetInfo: budget, showAmounts: false),
-        ),
-        const SizedBox(height: kSpace8),
-        QuickActions(
-          onExpenses: widget.onSeeAll,
-          onStats: widget.onStats,
-          onBudget: _month == monthKey(_today) ? widget.onBudget : null,
-        ),
-      ],
-    );
-    final chart = Column(
-      key: _chartKey,
-      children: [
-        SectionHeader(context.tr('Catégories principales')),
-        ExpenseDonutChart(
-          key: ValueKey(_month),
-          categories: categories,
-          total: total,
-        ),
-      ],
-    );
-    final insights = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(context.tr('Analyse automatique')),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(kSpace16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (categories.isEmpty)
-                  Text(
-                    context.tr(
-                      'Ajoutez une dépense pour consulter votre analyse.',
-                    ),
-                  )
-                else ...[
-                  Row(
-                    children: [
-                      const Icon(Icons.insights_rounded),
-                      const SizedBox(width: kSpace8),
-                      Expanded(
-                        child: Text(
-                          context.tr('Premier poste de dépenses'),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: kSpace8),
-                  Text(
-                    '${context.tr(categories.first.key)} · ${formatMad(categories.first.value)}',
-                  ),
-                  if (previous.isNotEmpty) ...[
-                    const Divider(height: kSpace24),
-                    Text(
-                      '${context.tr('Mois précédent')} · ${formatMad(previousTotal)}',
-                    ),
-                    Text(
-                      '${context.tr('Écart')} · ${formatMad(total - previousTotal)}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                ],
-                if (projection != null)
-                  _buildProjectionCard(projection, budget.limit),
-              ],
+    final controls = QuickActions(onBudget: current ? widget.onBudget : null);
+    final tip = showToday
+        ? coach?.localizedTips(context.appLocale).firstOrNull
+        : null;
+    final difference = total - previousTotal;
+    final insights = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.tr('Vos dépenses en bref'),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-          ),
+            if (previous.isNotEmpty) ...[
+              const SizedBox(height: kSpace8),
+              Text(
+                difference == 0
+                    ? context.tr('Autant que le mois dernier')
+                    : fillMessage(
+                        context.tr(
+                          difference > 0
+                              ? '{0} de plus que le mois dernier'
+                              : '{0} de moins que le mois dernier',
+                        ),
+                        [formatMad(difference.abs())],
+                      ),
+              ),
+            ],
+            if (projection != null)
+              _buildProjectionCard(projection, budget.limit),
+          ],
         ),
-        BudgetAlertBanner(budgetInfo: budget),
-        CoachCard(month: _month),
-      ],
+      ),
     );
 
     return Scaffold(
@@ -172,6 +277,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
         name == null || name.isEmpty
             ? context.tr('Tableau de bord')
             : '${context.tr('Bonjour')}, $name',
+        actions: [
+          if (context.read<CloudSession?>() != null)
+            IconButton(
+              tooltip: context.tr('Mon profil'),
+              icon: const Icon(Icons.account_circle_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+              ),
+            ),
+        ],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(margin, kSpace8, margin, kSpace24),
@@ -181,53 +297,77 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               _buildMonthSelector(context),
               const SizedBox(height: kSpace12),
-              if (wide) ...[
+              if (guide)
+                _FirstSteps(
+                  limit: budget.limit,
+                  onBudget: widget.onBudget!,
+                  onDismiss: () => _finishGuide(owner),
+                )
+              else if (wide) ...[
                 _columns(overview, controls),
-                _columns(chart, insights),
               ] else ...[
                 overview,
                 controls,
-                chart,
-                insights,
               ],
-              const SizedBox(height: kSpace16),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      context.tr('Dernières dépenses'),
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  if (recent.isNotEmpty && widget.onSeeAll != null)
-                    Tooltip(
-                      message: context.tr('Voir toutes les dépenses'),
-                      child: TextButton.icon(
-                        onPressed: widget.onSeeAll,
-                        icon: const Icon(Icons.chevron_right),
-                        iconAlignment: IconAlignment.end,
-                        label: Text(context.tr('Voir tout')),
+              BudgetAlertBanner(budgetInfo: budget),
+              if (!guide) ...[
+                const SizedBox(height: kSpace16),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        context.tr('Dernières dépenses'),
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: kSpace8),
-              if (recent.isEmpty)
-                Card(
-                  child: EmptyState(
-                    icon: Icons.receipt_long,
-                    message: context.tr('Aucune dépense pour ce mois.'),
+                    if (recent.isNotEmpty && widget.onSeeAll != null)
+                      Tooltip(
+                        message: context.tr('Voir toutes les dépenses'),
+                        child: TextButton.icon(
+                          onPressed: widget.onSeeAll,
+                          icon: const Icon(Icons.chevron_right),
+                          iconAlignment: IconAlignment.end,
+                          label: Text(context.tr('Voir tout')),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: kSpace8),
+                if (recent.isEmpty)
+                  Card(
+                    child: EmptyState(
+                      icon: Icons.receipt_long,
+                      message: context.tr('Aucune dépense pour ce mois.'),
+                    ),
+                  )
+                else
+                  for (final expense in recent.take(5))
+                    Reveal(
+                      key: ValueKey(expense.id),
+                      child: ExpenseTile(expense: expense, pastel: true),
+                    ),
+                if (tip != null && entries.isNotEmpty)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.lightbulb_outline),
+                      title: Text(tip.text),
+                      subtitle: Text(context.tr('Ouvrir le coach')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const CoachScreen(),
+                        ),
+                      ),
+                    ),
                   ),
-                )
-              else
-                for (final expense in recent.take(5))
-                  Reveal(
-                    key: ValueKey(expense.id),
-                    child: ExpenseTile(expense: expense, pastel: true),
-                  ),
+                if (entries.isNotEmpty &&
+                    (previous.isNotEmpty || projection != null))
+                  insights,
+              ],
               if (widget.reserveFabSpace) const SizedBox(height: 96),
             ],
           ),

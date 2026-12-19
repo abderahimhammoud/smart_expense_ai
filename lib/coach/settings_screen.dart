@@ -1,3 +1,4 @@
+import '../language.dart';
 import '../widgets/settings_action.dart';
 import '../theme/app_motion.dart';
 
@@ -23,7 +24,7 @@ class CoachSettingsScreen extends StatelessWidget {
       context: context,
       animationStyle: AppMotion.overlay(context),
       builder: (dialog) => AlertDialog(
-        title: const Text('Charge fixe'),
+        title: Text(context.tr('Charge fixe')),
         scrollable: true,
         content: Form(
           key: form,
@@ -32,15 +33,16 @@ class CoachSettingsScreen extends StatelessWidget {
             children: [
               TextFormField(
                 initialValue: name,
-                decoration: const InputDecoration(labelText: 'Nom'),
-                validator: (s) =>
-                    normalize(s ?? '').isEmpty ? 'Indiquez un nom' : null,
+                decoration: InputDecoration(labelText: context.tr('Nom')),
+                validator: (s) => normalize(s ?? '').isEmpty
+                    ? context.tr('Indiquez un nom')
+                    : null,
                 onChanged: (s) => name = s.trim(),
               ),
               TextFormField(
                 initialValue: amount,
-                decoration: const InputDecoration(
-                  labelText: 'Montant',
+                decoration: InputDecoration(
+                  labelText: context.tr('Montant'),
                   suffixText: 'MAD',
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
@@ -51,7 +53,7 @@ class CoachSettingsScreen extends StatelessWidget {
                   final n = double.tryParse(amount);
                   return n != null && n.isFinite && n > 0
                       ? null
-                      : 'Indiquez un montant positif';
+                      : context.tr('Indiquez un montant positif');
                 },
               ),
             ],
@@ -60,7 +62,7 @@ class CoachSettingsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
-            child: const Text('Annuler'),
+            child: Text(context.tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
@@ -76,7 +78,7 @@ class CoachSettingsScreen extends StatelessWidget {
                 );
               }
             },
-            child: const Text('Enregistrer'),
+            child: Text(context.tr('Enregistrer')),
           ),
         ],
       ),
@@ -90,11 +92,11 @@ class CoachSettingsScreen extends StatelessWidget {
     final coach = context.watch<CoachProvider>();
     final month = monthKey(coach.context.now);
     return Scaffold(
-      appBar: brandBar(context, 'Réglages du Coach'),
+      appBar: brandBar(context, context.tr('Réglages du Coach')),
       body: ListView(
         padding: pageInsets(context),
         children: [
-          const Card(
+          Card(
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Column(
@@ -103,20 +105,27 @@ class CoachSettingsScreen extends StatelessWidget {
                   Icon(Icons.devices_rounded),
                   SizedBox(height: 8),
                   Text(
-                    'Sur cet appareil',
+                    context.tr('Sur cet appareil'),
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    'Les charges, leur suivi, les préférences de conseils et le suivi des alertes quotidiennes sont partagés entre les comptes.',
+                    context.tr(
+                      'Les charges, leur suivi, les préférences de conseils et le suivi des alertes quotidiennes sont partagés entre les comptes.',
+                    ),
                   ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 20),
-          Text('Charges fixes', style: Theme.of(context).textTheme.titleLarge),
-          const Text(
-            'Une dépense contenant le nom de la charge suffit à la reconnaître. Cochez les autres charges déjà payées ce mois-ci.',
+          Text(
+            context.tr('Charges fixes'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          Text(
+            context.tr(
+              'Une dépense contenant le nom de la charge suffit à la reconnaître. Cochez les autres charges déjà payées ce mois-ci.',
+            ),
           ),
           const SizedBox(height: 16),
           for (final c in settings.costs)
@@ -133,17 +142,25 @@ class CoachSettingsScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       IconButton(
-                        tooltip: 'Modifier ${c.name}',
+                        tooltip: fillMessage(context.tr('Modifier {0}'), [
+                          c.name,
+                        ]),
                         onPressed: () => _edit(context, c),
                         icon: const Icon(Icons.edit_outlined),
                       ),
                       ConfirmAction(
                         compact: true,
-                        label: 'Supprimer ${c.name}',
-                        question: 'Supprimer la charge ?',
-                        detail:
-                            'La charge « ${c.name} » et son suivi seront retirés du Coach. Vos dépenses resteront intactes.',
-                        action: 'Supprimer',
+                        label: fillMessage(context.tr('Supprimer {0}'), [
+                          c.name,
+                        ]),
+                        question: context.tr('Supprimer la charge ?'),
+                        detail: fillMessage(
+                          context.tr(
+                            'La charge « {0} » et son suivi seront retirés du Coach. Vos dépenses resteront intactes.',
+                          ),
+                          [c.name],
+                        ),
+                        action: context.tr('Supprimer'),
                         onConfirm: () => settings.remove(c.id),
                       ),
                     ],
@@ -154,25 +171,31 @@ class CoachSettingsScreen extends StatelessWidget {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             icon: const Icon(Icons.add),
-            label: const Text('Ajouter une charge'),
+            label: Text(context.tr('Ajouter une charge')),
             onPressed: () => _edit(context),
           ),
           const Divider(height: 32),
           Text(
-            'Confidentialité',
+            context.tr('Confidentialité'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
           Text(
             coach.online
-                ? 'Questions en ligne via OpenAI. Désactivez le mode en ligne depuis le coach.'
-                : 'Mode hors ligne · Les conseils et les calculs restent sur cet appareil.',
+                ? context.tr(
+                    'Questions en ligne via OpenAI. Désactivez le mode en ligne depuis le coach.',
+                  )
+                : context.tr(
+                    'Mode hors ligne · Les conseils et les calculs restent sur cet appareil.',
+                  ),
           ),
           ConfirmAction(
-            label: 'Effacer les données du coach',
-            question: 'Effacer les données du coach ?',
-            detail: 'Les charges, les préférences et les messages de cet appareil seront supprimés. Vos dépenses et budgets seront conservés.',
-            action: 'Effacer',
+            label: context.tr('Effacer les données du coach'),
+            question: context.tr('Effacer les données du coach ?'),
+            detail: context.tr(
+              'Les charges, les préférences et les messages de cet appareil seront supprimés. Vos dépenses et budgets seront conservés.',
+            ),
+            action: context.tr('Effacer'),
             onConfirm: coach.clear,
           ),
         ],

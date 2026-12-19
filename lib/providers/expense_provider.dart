@@ -49,10 +49,13 @@ class ExpenseProvider extends ChangeNotifier {
   List<Expense> get all => List.unmodifiable(_items);
 
   String? get userId => _userId;
+  bool _loaded = true;
+  bool get loaded => _loaded;
 
   // Charger les dépenses d'un utilisateur
   Future<void> loadForUser(String userId) async {
     final generation = ++_loadGeneration;
+    _loaded = false;
 
     _userId = userId;
 
@@ -70,6 +73,7 @@ class ExpenseProvider extends ChangeNotifier {
       _items
         ..clear()
         ..addAll(expenses);
+      _loaded = true;
 
       notifyListeners();
     } catch (e) {

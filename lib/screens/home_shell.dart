@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:smart_expense_ai/routes.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
 import 'package:smart_expense_ai/widgets/modern_bottom_nav.dart';
+import 'package:smart_expense_ai/widgets/settings_budget_card.dart';
 import 'package:smart_expense_ai/screens/dashboard_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_screen.dart';
 import 'package:smart_expense_ai/screens/stats_screen.dart';
@@ -48,8 +49,7 @@ class _HomeShellState extends State<HomeShell>
   late final List<Widget> _screens = [
     DashboardScreen(
       onSeeAll: () => _selectTab(1),
-      onStats: () => _selectTab(2),
-      onBudget: () => _selectTab(3),
+      onBudget: () => openMonthlyBudget(context),
     ),
     const ExpensesScreen(showAddButton: false),
     const StatsScreen(),

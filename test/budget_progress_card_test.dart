@@ -168,12 +168,12 @@ void main() {
     expenses.delete(expense.id);
     await tester.pumpAndSettle();
     expect(bar(tester).value, 0);
-    final categories = find.text('Catégories principales');
-    await tester.scrollUntilVisible(categories, 100);
+    final recent = find.text('Dernières dépenses');
+    await tester.scrollUntilVisible(recent, 100);
     await tester.pumpAndSettle();
     expect(
       tester.getTopLeft(find.byType(BudgetProgressCard)).dy,
-      lessThan(tester.getTopLeft(categories).dy),
+      lessThan(tester.getTopLeft(recent).dy),
     );
     expect(tester.takeException(), isNull);
   });

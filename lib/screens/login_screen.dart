@@ -180,10 +180,24 @@ class _LoginScreenState extends State<LoginScreen> {
                               'Votre compte commence avec la formule gratuite.',
                             )
                           : context.tr(
-                              'Une seule connexion pour les comptes gratuits et Premium.',
+                              'Suivez vos dépenses et voyez combien il vous reste chaque mois.',
                             ),
                       textAlign: TextAlign.center,
                     ),
+                    if (!widget.fromProfile && !_register) ...[
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : auth.local,
+                        icon: const Icon(Icons.phone_android),
+                        label: Text(context.tr('Continuer sans compte')),
+                      ),
+                      Text(
+                        context.tr('Vos données restent sur cet appareil.'),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const Divider(height: 24),
+                    ],
                     const SizedBox(height: 24),
                     // Email
                     TextFormField(
@@ -272,7 +286,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
-                            _error!,
+                            context.tr(_error!),
                             style: TextStyle(color: colors.error),
                           ),
                         ),
@@ -317,14 +331,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               : context.tr('Créer un compte gratuit'),
                         ),
                       ),
-                    if (!widget.fromProfile && !_register) ...[
-                      const Divider(height: 28),
-                      OutlinedButton.icon(
-                        onPressed: busy ? null : auth.local,
-                        icon: const Icon(Icons.phone_android),
-                        label: Text(context.tr('Continuer sans compte')),
-                      ),
-                    ],
                   ],
                 ),
               ),

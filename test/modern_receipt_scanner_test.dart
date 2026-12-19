@@ -32,6 +32,8 @@ import 'photo_provider_test.dart' show Broken;
 
 class _Plan extends ChangeNotifier implements CloudSession {
   @override
+  bool get signedIn => true;
+  @override
   bool premium = false;
   void change(bool value) {
     premium = value;
@@ -182,6 +184,44 @@ void main() {
   });
 
   const gallery = 'Importer une image', analyze = 'Analyser le ticket';
+  testWidgets('Change a receipt date before quick save and after saving', (
+    t,
+  ) async {
+    await init();
+    await open(t);
+    await tap(t, gallery);
+    await tap(t, analyze);
+    await tap(t, '12/12/2026');
+    await tap(t, '10');
+    await tap(t, 'Valider');
+    await tap(t, 'Confirmer l’ajout');
+    expect(expenses.all.single.date, DateTime(2026, 12, 10));
+    await tap(t, 'Modifier');
+    await tap(t, '10/12/2026');
+    await tap(t, '9');
+    await tap(t, 'Valider');
+    await tap(t, 'Enregistrer les modifications');
+    expect(expenses.all.single.date, DateTime(2026, 12, 9));
+  });
+
+  testWidgets(
+    'Review keeps the corrected date when the calendar is cancelled',
+    (t) async {
+      await init();
+      await open(t);
+      await tap(t, gallery);
+      await tap(t, analyze);
+      await tap(t, '12/12/2026');
+      await tap(t, '10');
+      await tap(t, 'Valider');
+      await tap(t, '10/12/2026');
+      await tap(t, 'Annuler');
+      await tap(t, 'Vérifier la dépense');
+      expect(find.text('10/12/2026'), findsWidgets);
+      await tap(t, 'Enregistrer');
+      expect(expenses.all.single.date, DateTime(2026, 12, 10));
+    },
+  );
   testWidgets('Plateforme sans scanner, saisie manuelle accessible', (t) async {
     await t.pumpWidget(
       const MaterialApp(

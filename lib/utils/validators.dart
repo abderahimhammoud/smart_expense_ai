@@ -1,17 +1,6 @@
 class Validators {
   static String? validateDescription(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'La description est obligatoire';
-    }
-
-    // Les espaces de bord ne comptent pas, car ils sont retirés à l'enregistrement.
-    final length = value.trim().length;
-
-    if (length < 3) {
-      return 'La description doit contenir au moins 3 caractères';
-    }
-
-    if (length > 100) {
+    if (value != null && value.trim().length > 100) {
       return 'La description ne peut pas dépasser 100 caractères';
     }
 

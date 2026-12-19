@@ -106,8 +106,17 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Passer à Premium'));
     await t.pumpAndSettle();
-    expect(find.byType(LoginScreen), findsOneWidget);
-    expect(find.text('nora@example.org'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.textContaining('424242'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), '111111');
+    await t.tap(find.text('Simuler le paiement'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Code incorrect'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), '424242');
+    await t.tap(find.text('Simuler le paiement'));
+    await t.pumpAndSettle();
+    expect(find.text('Premium · Démo'), findsOneWidget);
+    expect(find.text('Passer à Premium'), findsNothing);
   });
 
   test('personal details persist separately for each user', () async {
@@ -175,7 +184,14 @@ void main() {
     for (final confirm in [false, true]) {
       await t.tap(find.text('Passer à Premium'));
       await t.pumpAndSettle();
-      expect(find.textContaining('Aucun débit réel'), findsOneWidget);
+      expect(
+        find.widgetWithText(
+          AlertDialog,
+          'Simulation uniquement. Aucun débit réel.',
+        ),
+        findsOneWidget,
+      );
+      if (confirm) await t.enterText(find.byType(TextFormField), '424242');
       await t.tap(find.text(confirm ? 'Simuler le paiement' : 'Annuler'));
       await t.pumpAndSettle();
       expect(session.premium, confirm);
@@ -246,7 +262,24 @@ void main() {
       }),
     );
     addTearDown(session.dispose);
+    await auth.local();
+    await session.simulatePayment();
+    expect(session.premium, isTrue);
+    expect(session.token, isNull);
+    expect(paths, isEmpty);
+    final restored = CloudSession(
+      auth,
+      CloudExpenseRepository(db),
+      ExpenseProvider(),
+      BudgetProvider(),
+      RulesProvider(),
+      null,
+    );
+    addTearDown(restored.dispose);
+    await restored.loadDemoPayments();
+    expect(restored.premium, isTrue);
     await session.connect('demo@example.org', 'test', (_) async => false);
+    expect(session.premium, isFalse);
     expect(session.signedIn, true);
     expect(session.token, isNull);
     await session.sync();

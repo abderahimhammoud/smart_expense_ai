@@ -38,14 +38,23 @@ class CloudSession extends ChangeNotifier {
   String? _token;
   String? _owner;
   bool _premium = false;
+  SharedPreferences? _preferences;
+  Future<void> loadDemoPayments() async {
+    _preferences = await SharedPreferences.getInstance();
+    notifyListeners();
+  }
+
   bool _needsConsent = false;
   bool get signedIn => _owner == auth.userId && _token != null;
-  bool get premium => signedIn && _premium;
-  bool get needsConsent => premium && _needsConsent;
+  bool get premium => cached
+      ? signedIn && _premium
+      : auth.userId != null &&
+            _preferences?.getBool('demoPremium:${auth.userId}') == true;
+  bool get needsConsent => signedIn && premium && _needsConsent;
   bool busy = false;
   String status = 'Reconnectez-vous pour synchroniser';
   // Only the online coach needs access to a bearer outside this class.
-  String? get token => premium ? _token : null;
+  String? get token => signedIn && premium ? _token : null;
   bool get cached => auth.userId?.startsWith('cloud:') == true;
 
   Future<void> _flush() =>
@@ -184,13 +193,22 @@ class CloudSession extends ChangeNotifier {
   }
 
   Future<void> simulatePayment() async {
-    if (!signedIn || busy || premium) {
+    final user = auth.userId;
+    if (user == null || (cached && !signedIn) || busy || premium) {
       throw StateError('Vérifiez le statut du compte et réessayez.');
     }
-    final bearer = _token!;
     busy = true;
     notifyListeners();
     try {
+      if (!cached) {
+        final prefs = _preferences ??= await SharedPreferences.getInstance();
+        if (auth.userId != user ||
+            !await prefs.setBool('demoPremium:$user', true)) {
+          throw StateError('Impossible d’enregistrer le paiement simulé.');
+        }
+        return;
+      }
+      final bearer = _token!;
       final receipt = await _post('demo-payment', {
         'amountMad': 29,
         'method': 'demo-card',

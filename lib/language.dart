@@ -55,18 +55,27 @@ class LanguageDelegate extends LocalizationsDelegate<AppLocale> {
 class AppLocale {
   const AppLocale(this.code);
   final String code;
-}
-
-extension AppStrings on BuildContext {
-  String? validation(String? value) => value == null ? null : tr(value);
-  String month(String label) => label.split(' ').map(tr).join(' ');
   String tr(String french) {
     final entry = translations[french];
     if (entry == null) return french;
-    return switch (Localizations.of<AppLocale>(this, AppLocale)?.code) {
+    return switch (code) {
       'en' => entry.$1,
       'ar' => entry.$2,
       _ => french,
     };
   }
+}
+
+String fillMessage(String template, List<Object?> values) =>
+    template.replaceAllMapped(
+      RegExp(r'\{(\d+)\}'),
+      (m) => values[int.parse(m[1]!)].toString(),
+    );
+
+extension AppStrings on BuildContext {
+  String? validation(String? value) => value == null ? null : tr(value);
+  String month(String label) => label.split(' ').map(tr).join(' ');
+  AppLocale get appLocale =>
+      Localizations.of<AppLocale>(this, AppLocale) ?? const AppLocale('fr');
+  String tr(String french) => appLocale.tr(french);
 }

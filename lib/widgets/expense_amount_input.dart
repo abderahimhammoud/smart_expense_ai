@@ -6,8 +6,13 @@ import '../theme/app_theme.dart';
 import '../utils/validators.dart';
 
 class ExpenseAmountInput extends StatelessWidget {
-  const ExpenseAmountInput({super.key, required this.controller});
+  const ExpenseAmountInput({
+    super.key,
+    required this.controller,
+    this.autofocus = false,
+  });
   final TextEditingController controller;
+  final bool autofocus;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -18,8 +23,9 @@ class ExpenseAmountInput extends StatelessWidget {
     return TextFormField(
       key: const ValueKey('expense-amount'),
       controller: controller,
+      autofocus: autofocus,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
+      textInputAction: TextInputAction.done,
       style: theme.textTheme.displaySmall?.copyWith(
         fontSize: 36,
         fontWeight: FontWeight.bold,

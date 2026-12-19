@@ -49,6 +49,8 @@ class BudgetProvider extends ChangeNotifier {
   List<Budget> get all => List.unmodifiable(_items);
 
   String? get userId => _userId;
+  bool _loaded = true;
+  bool get loaded => _loaded;
 
   Budget? _findBudget(String monthKey) {
     try {
@@ -61,6 +63,7 @@ class BudgetProvider extends ChangeNotifier {
   // Charger les budgets d'un utilisateur
   Future<void> loadForUser(String userId) async {
     final generation = ++_loadGeneration;
+    _loaded = false;
 
     _userId = userId;
 
@@ -77,6 +80,7 @@ class BudgetProvider extends ChangeNotifier {
       _items
         ..clear()
         ..addAll(budgets);
+      _loaded = true;
 
       notifyListeners();
     } catch (e) {

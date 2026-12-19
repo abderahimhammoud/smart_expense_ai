@@ -9,6 +9,19 @@ import '../utils/formatters.dart';
 import '../utils/validators.dart';
 import 'settings_action.dart';
 
+Future<void> openMonthlyBudget(BuildContext context) {
+  final month = monthKey(DateTime.now());
+  final provider = context.read<BudgetProvider>();
+  return openSettingsSheet(
+    context,
+    _BudgetEditor(
+      month: month,
+      amount: provider.infoFor(month, 0).limit,
+      provider: provider,
+    ),
+  );
+}
+
 class SettingsBudgetCard extends StatelessWidget {
   const SettingsBudgetCard({super.key});
   @override
@@ -24,7 +37,7 @@ class SettingsBudgetCard extends StatelessWidget {
               child: Icon(Icons.account_balance_wallet_outlined),
             ),
             title: Text(context.tr('Budget mensuel')),
-            subtitle: Text(context.tr(monthLabel(month))),
+            subtitle: Text(context.month(monthLabel(month))),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -36,10 +49,7 @@ class SettingsBudgetCard extends StatelessWidget {
             ),
           ),
           TextButton(
-            onPressed: () => openSettingsSheet(
-              context,
-              _BudgetEditor(month: month, amount: amount, provider: provider),
-            ),
+            onPressed: () => openMonthlyBudget(context),
             child: Text(
               amount == null
                   ? context.tr('Définir le budget')

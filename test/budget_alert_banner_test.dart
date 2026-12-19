@@ -187,7 +187,7 @@ void main() {
     expenses.delete(expense.id);
     await tester.pumpAndSettle();
     expect(tester.getSize(banner).height, 0);
-    await tester.scrollUntilVisible(find.text('Catégories principales'), 100);
+    await tester.scrollUntilVisible(find.text('Dernières dépenses'), 100);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
