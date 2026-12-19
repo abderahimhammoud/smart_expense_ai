@@ -56,7 +56,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = Theme.of(context);
     Widget title(String name) => Semantics(
       header: true,
-      child: Text(name, style: theme.textTheme.titleLarge),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 4, top: 10),
+        child: Text(
+          name,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
     );
     void open(Widget page) =>
         Navigator.of(context)
@@ -73,6 +82,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final account = matches([
       context.tr('Compte'),
       context.tr('Mon profil'),
+      context.tr('Passer à Premium'),
+      context.tr('Modifier le profil'),
+      auth?.name ?? '',
       context.tr('Se déconnecter'),
     ]);
     final preferences = matches([
@@ -91,70 +103,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ]);
     final personal = <Widget>[
       if (account) ...[
-        if (cloud != null) const CloudCard(),
-        if (auth != null &&
-            auth.isAuthenticated &&
-            auth.userId != 'local' &&
-            cloud?.cached != true)
+        if (cloud != null || auth?.isAuthenticated == true)
+          title(context.tr('Compte')),
+        if (cloud != null)
+          const CloudCard()
+        else if (auth != null && auth.isAuthenticated && auth.userId != 'local')
           _Account(auth: auth),
       ],
       if (preferences && (language != null || appearance != null)) ...[
         title(context.tr('Préférences')),
-        if (language != null)
-          Card(
-            child: SettingsAction(
-              icon: Icons.language_rounded,
-              title: context.tr('Langue de l’application'),
-              detail: AppLanguage.names[language.locale.languageCode]!,
-              onTap: () async {
-                FocusScope.of(context).unfocus();
-                final code = await showModalBottomSheet<String>(
-                  context: context,
-                  useSafeArea: true,
-                  showDragHandle: true,
-                  builder: (ctx) => SafeArea(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ListTile(
-                            title: Text(
-                              context.tr('Langue de l’application'),
-                              style: theme.textTheme.titleLarge,
-                            ),
+        Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (language != null)
+                SettingsAction(
+                  icon: Icons.language_rounded,
+                  title: context.tr('Langue de l’application'),
+                  detail: AppLanguage.names[language.locale.languageCode]!,
+                  onTap: () async {
+                    FocusScope.of(context).unfocus();
+                    final code = await showModalBottomSheet<String>(
+                      context: context,
+                      useSafeArea: true,
+                      showDragHandle: true,
+                      builder: (ctx) => SafeArea(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ListTile(
+                                title: Text(
+                                  context.tr('Langue de l’application'),
+                                  style: theme.textTheme.titleLarge,
+                                ),
+                              ),
+                              for (final item in AppLanguage.names.entries)
+                                ListTile(
+                                  title: Text(item.value),
+                                  selected:
+                                      language.locale.languageCode == item.key,
+                                  trailing:
+                                      language.locale.languageCode == item.key
+                                      ? const Icon(Icons.check_circle)
+                                      : null,
+                                  onTap: () => Navigator.pop(ctx, item.key),
+                                ),
+                            ],
                           ),
-                          for (final item in AppLanguage.names.entries)
-                            ListTile(
-                              title: Text(item.value),
-                              selected:
-                                  language.locale.languageCode == item.key,
-                              trailing: language.locale.languageCode == item.key
-                                  ? const Icon(Icons.check_circle)
-                                  : null,
-                              onTap: () => Navigator.pop(ctx, item.key),
-                            ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                );
-                if (code == null || !context.mounted) return;
-                search.clear();
-                setState(() => query = '');
-                final saved = await language.select(code);
-                if (!saved && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        context.tr('Impossible d’enregistrer la langue.'),
-                      ),
-                    ),
-                  );
-                }
-              },
-            ),
+                    );
+                    if (code == null || !context.mounted) return;
+                    search.clear();
+                    setState(() => query = '');
+                    final saved = await language.select(code);
+                    if (!saved && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            context.tr('Impossible d’enregistrer la langue.'),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              if (language != null && appearance != null)
+                const Divider(height: 1, indent: 16, endIndent: 16),
+              if (appearance != null) const ThemeModeTile(),
+            ],
           ),
-        if (appearance != null) const ThemeModeTile(),
+        ),
       ],
       if (finance) ...[
         title(context.tr('Gestion financière')),
@@ -171,57 +191,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ])) ...[
         title(context.tr('Assistant intelligent')),
         Card(
-          color: AppColors.ai,
-          child: Padding(
-            padding: const EdgeInsets.all(kSpace16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: kSpace8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_outlined,
-                      color: AppColors.ink,
-                    ),
-                    Text(
-                      context.tr('Coach budgétaire'),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.ink,
-                      ),
-                    ),
-                  ],
+          child: Column(
+            children: [
+              SettingsAction(
+                icon: Icons.auto_awesome_outlined,
+                tint: AppColors.ai,
+                title: context.tr('Ouvrir le Coach'),
+                detail: coach.online
+                    ? context.tr('En ligne pour cette session')
+                    : context.tr('Mode hors ligne'),
+                onTap: () => open(const CoachScreen()),
+              ),
+              if (coachSettings != null) ...[
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  leading: const Icon(Icons.tune_rounded),
+                  title: Text(context.tr('Charges et préférences')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => open(const CoachSettingsScreen()),
                 ),
-                const SizedBox(height: kSpace8),
-                Text(
-                  coach.online
-                      ? context.tr('En ligne pour cette session')
-                      : context.tr('Mode hors ligne'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.ink,
-                  ),
-                ),
-                const SizedBox(height: kSpace12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.ink,
-                    foregroundColor: AppColors.surface,
-                  ),
-                  onPressed: () => open(const CoachScreen()),
-                  child: Text(context.tr('Ouvrir le Coach')),
-                ),
-                if (coachSettings != null)
-                  TextButton(
-                    style: TextButton.styleFrom(foregroundColor: AppColors.ink),
-                    onPressed: () => open(const CoachSettingsScreen()),
-                    child: Text(
-                      context.tr('Charges et préférences'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
               ],
-            ),
+            ],
           ),
         ),
       ],
@@ -254,11 +244,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
       ],
       if (matches([
+        context.tr('Confidentialité'),
         context.tr('Données et sécurité'),
         context.tr('Données locales'),
         context.tr('Alertes du Coach'),
         context.tr('Sur cet appareil'),
       ])) ...[
+        title(context.tr('Confidentialité')),
         Card(
           child: ExpansionTile(
             key: ValueKey(query.isNotEmpty),

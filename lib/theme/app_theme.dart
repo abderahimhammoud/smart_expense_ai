@@ -60,7 +60,21 @@ abstract final class AppTheme {
     return base.copyWith(
       scaffoldBackgroundColor: background,
       textTheme: text,
-      canvasColor: dark ? paper : base.canvasColor,
+      canvasColor: paper,
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          foregroundColor: ink,
+          backgroundColor: paper,
+          selectedForegroundColor: colors.onSecondaryContainer,
+          selectedBackgroundColor: colors.secondaryContainer,
+        ),
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        textColor: ink,
+        collapsedTextColor: ink,
+        iconColor: ink,
+        collapsedIconColor: ink,
+      ),
       popupMenuTheme: dark
           ? PopupMenuThemeData(
               color: raised,
@@ -155,7 +169,14 @@ abstract final class AppTheme {
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.field),
         extendedTextStyle: text.labelLarge,
       ),
-      filledButtonTheme: FilledButtonThemeData(style: button),
+      filledButtonTheme: FilledButtonThemeData(
+        style: button.merge(
+          FilledButton.styleFrom(
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
+          ),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: button.merge(
           ElevatedButton.styleFrom(
@@ -167,6 +188,9 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: button.copyWith(
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled) ? null : ink,
+          ),
           side: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? edge
@@ -178,6 +202,7 @@ abstract final class AppTheme {
         // TextButton.icon ajuste ses marges au facteur de texte.
         style: TextButton.styleFrom(
           foregroundBuilder: AppMotion.buttonContent,
+          foregroundColor: ink,
           minimumSize: buttonSize,
           shape: pill,
           animationDuration: AppMotion.fast,

@@ -1,5 +1,6 @@
 import '../language.dart';
 import 'login_screen.dart';
+import 'profile_editor.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -50,11 +51,44 @@ class CloudCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<CloudSession>();
+    final auth = context.watch<AuthProvider>();
+    final name = auth.userId == 'local' && auth.firstName.isEmpty
+        ? context.tr('Invité')
+        : auth.name?.trim() ?? '';
+    final email = auth.email?.trim() ?? '';
+    final initials = name.contains('@')
+        ? ''
+        : name
+              .split(RegExp(r'\s+'))
+              .where((s) => s.isNotEmpty)
+              .take(2)
+              .map((s) => s.characters.first)
+              .join()
+              .toUpperCase();
+    final colors = Theme.of(context).colorScheme;
     return Card(
       child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+        leading: auth.avatar == null && initials.isNotEmpty
+            ? CircleAvatar(
+                backgroundColor: colors.primaryContainer,
+                foregroundColor: colors.onPrimaryContainer,
+                child: FittedBox(
+                  child: Text(
+                    initials,
+                    style: TextStyle(color: colors.onPrimaryContainer),
+                  ),
+                ),
+              )
+            : ProfileAvatar(auth.avatar),
         title: Text(context.tr('Mon profil')),
-        subtitle: Text(_plan(context, session)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (name.isNotEmpty) Text(name),
+            if (email.isNotEmpty && email != name) Text(email),
+            Text(_plan(context, session)),
+          ],
+        ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.push(
           context,
@@ -72,9 +106,12 @@ class ProfileScreen extends StatelessWidget {
     final session = context.watch<CloudSession>();
     final auth = context.watch<AuthProvider>();
     final text = Theme.of(context).textTheme;
-    final guest = auth.userId == 'local';
+    final guest = auth.userId == 'local' || auth.userId == null;
+    final colors = Theme.of(context).colorScheme;
     final paid = session.premium;
-    final name = guest ? context.tr('Invité') : auth.name?.trim() ?? '';
+    final name = guest && auth.firstName.isEmpty
+        ? context.tr('Invité')
+        : auth.name?.trim() ?? '';
     final email = auth.email?.trim() ?? '';
     final label = name.isNotEmpty
         ? name
@@ -105,28 +142,25 @@ class ProfileScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(20),
                     child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 30,
-                          backgroundColor: const Color(0xff202020),
-                          child: Icon(
-                            guest ? Icons.person_outline : Icons.person,
-                            color: Colors.white,
-                            size: 32,
-                          ),
-                        ),
+                        ProfileAvatar(auth.avatar, radius: 36),
                         const SizedBox(height: 12),
                         Text(
                           label,
                           textAlign: TextAlign.center,
                           style: text.titleLarge?.copyWith(
-                            color: const Color(0xff202020),
+                            color: colors.onPrimaryContainer,
                           ),
                         ),
                         if (email.isNotEmpty && email != label)
                           Text(
                             email,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.black87),
+                            style: TextStyle(color: colors.onPrimaryContainer),
+                          ),
+                        if (auth.age != null)
+                          Text(
+                            '${context.tr("Âge")} · ${auth.age}',
+                            style: TextStyle(color: colors.onPrimaryContainer),
                           ),
                         const SizedBox(height: 8),
                         Chip(
@@ -144,13 +178,43 @@ class ProfileScreen extends StatelessWidget {
                               ? context.tr('Session à renouveler')
                               : guest
                               ? context.tr('Sans compte')
-                              : context.tr('Profil sur cet appareil'),
-                          style: const TextStyle(color: Colors.black87),
+                              : context.tr('Connecté'),
+                          style: TextStyle(color: colors.onPrimaryContainer),
+                        ),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.onPrimaryContainer,
+                          ),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: Text(context.tr('Modifier le profil')),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ProfileEditor(),
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
+                if (!paid && !guest) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: session.busy
+                        ? null
+                        : () => _upgrade(context, session, auth),
+                    icon: const Icon(Icons.workspace_premium_outlined),
+                    label: Text(context.tr('Passer à Premium')),
+                  ),
+                  if (!session.signedIn)
+                    Text(
+                      context.tr(
+                        session.cached ? 'Session à renouveler' : 'Créez ou associez un compte en ligne pour activer Premium.',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                ],
                 const SizedBox(height: 20),
                 Text(context.tr('Mes fonctionnalités'), style: text.titleLarge),
                 const SizedBox(height: 8),
@@ -192,7 +256,7 @@ class ProfileScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
-                if (!session.signedIn)
+                if (!session.signedIn && (guest || session.cached))
                   FilledButton(
                     onPressed: session.busy
                         ? null
@@ -209,15 +273,7 @@ class ProfileScreen extends StatelessWidget {
                           : context.tr('Se connecter à un compte'),
                     ),
                   )
-                else ...[
-                  if (!paid)
-                    FilledButton.icon(
-                      onPressed: session.busy
-                          ? null
-                          : () => _checkout(context, session, label),
-                      icon: const Icon(Icons.workspace_premium_outlined),
-                      label: Text(context.tr('Passer à Premium')),
-                    ),
+                else if (session.signedIn) ...[
                   if (session.needsConsent) ...[
                     Text(
                       context.tr(
@@ -272,6 +328,27 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _upgrade(
+  BuildContext context,
+  CloudSession session,
+  AuthProvider auth,
+) async {
+  if (!session.signedIn) {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => LoginScreen(
+          fromProfile: true,
+          createAccount: !session.cached,
+          initialEmail: auth.email ?? '',
+        ),
+      ),
+    );
+    if (!context.mounted || !session.signedIn || session.premium) return;
+  }
+  await _checkout(context, session, auth.email ?? auth.name ?? '');
 }
 
 Future<void> _checkout(

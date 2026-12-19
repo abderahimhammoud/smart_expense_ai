@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -7,7 +8,7 @@ class UserRepository {
   final DatabaseHelper _databaseHelper;
 
   UserRepository({DatabaseHelper? databaseHelper})
-      : _databaseHelper = databaseHelper ?? DatabaseHelper.instance;
+    : _databaseHelper = databaseHelper ?? DatabaseHelper.instance;
 
   String _normalizeUsername(String username) {
     return username.trim().toLowerCase();
@@ -15,6 +16,29 @@ class UserRepository {
 
   String _normalizeEmail(String email) {
     return email.trim().toLowerCase();
+  }
+
+  Future<void> saveProfile(
+    String id,
+    String first,
+    String last,
+    int age,
+    Uint8List? avatar,
+  ) async {
+    final db = await _databaseHelper.database;
+    final count = await db.update(
+      'users',
+      {
+        'name': '$first $last',
+        'first_name': first,
+        'last_name': last,
+        'age': age,
+        'avatar': avatar,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (count != 1) throw StateError('Profil introuvable');
   }
 
   Future<void> createUser({
@@ -28,31 +52,24 @@ class UserRepository {
   }) async {
     final db = await _databaseHelper.database;
 
-    final normalizedEmail =
-        email == null || email.trim().isEmpty
-            ? null
-            : _normalizeEmail(email);
+    final normalizedEmail = email == null || email.trim().isEmpty
+        ? null
+        : _normalizeEmail(email);
 
-    await db.insert(
-      'users',
-      {
-        'id': id,
-        'username': username.trim(),
-        'username_normalized': _normalizeUsername(username),
-        'name': name.trim(),
-        'email': email?.trim(),
-        'email_normalized': normalizedEmail,
-        'password_hash': passwordHash,
-        'password_salt': passwordSalt,
-        'created_at': createdAt,
-      },
-      conflictAlgorithm: ConflictAlgorithm.abort,
-    );
+    await db.insert('users', {
+      'id': id,
+      'username': username.trim(),
+      'username_normalized': _normalizeUsername(username),
+      'name': name.trim(),
+      'email': email?.trim(),
+      'email_normalized': normalizedEmail,
+      'password_hash': passwordHash,
+      'password_salt': passwordSalt,
+      'created_at': createdAt,
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
   }
 
-  Future<Map<String, Object?>?> findByUsername(
-    String username,
-  ) async {
+  Future<Map<String, Object?>?> findByUsername(String username) async {
     final db = await _databaseHelper.database;
 
     final results = await db.query(
@@ -67,9 +84,7 @@ class UserRepository {
     return results.first;
   }
 
-  Future<Map<String, Object?>?> findByEmail(
-    String email,
-  ) async {
+  Future<Map<String, Object?>?> findByEmail(String email) async {
     final db = await _databaseHelper.database;
 
     final results = await db.query(

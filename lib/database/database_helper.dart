@@ -6,14 +6,11 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 class DatabaseHelper {
-  DatabaseHelper._({String? databasePath})
-      : _customDatabasePath = databasePath;
+  DatabaseHelper._({String? databasePath}) : _customDatabasePath = databasePath;
 
   static final DatabaseHelper instance = DatabaseHelper._();
 
-  factory DatabaseHelper.forTesting({
-    required String databasePath,
-  }) {
+  factory DatabaseHelper.forTesting({required String databasePath}) {
     return DatabaseHelper._(databasePath: databasePath);
   }
 
@@ -21,7 +18,7 @@ class DatabaseHelper {
 
   Database? _database;
 
-  static const int _databaseVersion = 3;
+  static const int _databaseVersion = 4;
   static const String _databaseName = 'smart_expense_ai.db';
 
   Future<Database> get database async {
@@ -38,7 +35,8 @@ class DatabaseHelper {
       databaseFactory = databaseFactoryFfiWeb;
     }
 
-    final databasePath = _customDatabasePath ??
+    final databasePath =
+        _customDatabasePath ??
         (kIsWeb
             ? _databaseName
             : join(await getDatabasesPath(), _databaseName));
@@ -62,16 +60,17 @@ class DatabaseHelper {
     _database = null;
   }
 
-  Future<void> _createDatabase(
-    Database db,
-    int version,
-  ) async {
+  Future<void> _createDatabase(Database db, int version) async {
     await db.execute('''
       CREATE TABLE users (
         id TEXT PRIMARY KEY,
         username TEXT NOT NULL,
         username_normalized TEXT NOT NULL UNIQUE,
         name TEXT NOT NULL DEFAULT '',
+        first_name TEXT,
+        last_name TEXT,
+        age INTEGER,
+        avatar BLOB,
         email TEXT,
         email_normalized TEXT,
         password_hash TEXT NOT NULL,
@@ -133,11 +132,22 @@ class DatabaseHelper {
     ''');
   }
 
-  Future<void> _onUpgrade(
-    Database db,
-    int oldVersion,
-    int newVersion,
-  ) async {
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 4) {
+      if (oldVersion >= 2) {
+        await db.execute(
+          "UPDATE users SET email=name WHERE id LIKE 'cloud:%' AND email IS NULL AND name LIKE '%@%'",
+        );
+      }
+      for (final column in [
+        'first_name TEXT',
+        'last_name TEXT',
+        'age INTEGER',
+        'avatar BLOB',
+      ]) {
+        await db.execute('ALTER TABLE users ADD COLUMN $column');
+      }
+    }
     if (oldVersion < 3) await installSync(db);
     if (oldVersion < 2) {
       await db.execute('''
