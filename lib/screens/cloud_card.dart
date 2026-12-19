@@ -41,6 +41,7 @@ Future<bool?> _logoutChoice(BuildContext context, bool premium) =>
     );
 
 String _plan(BuildContext context, CloudSession session) {
+  if (!session.cached && session.premium) return context.tr('Premium · Démo');
   if (!session.cached) return context.tr('Gratuit · Profil local');
   if (!session.signedIn) return context.tr('Statut à vérifier');
   return session.premium ? 'Premium' : context.tr('Gratuit');
@@ -109,6 +110,7 @@ class ProfileScreen extends StatelessWidget {
     final guest = auth.userId == 'local' || auth.userId == null;
     final colors = Theme.of(context).colorScheme;
     final paid = session.premium;
+    final online = session.signedIn && paid;
     final name = guest && auth.firstName.isEmpty
         ? context.tr('Invité')
         : auth.name?.trim() ?? '';
@@ -198,23 +200,32 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!paid && !guest) ...[
+                if (!paid && (!session.cached || session.signedIn)) ...[
                   const SizedBox(height: 12),
+                  Text(
+                    context.tr(
+                      session.signedIn
+                          ? 'Testez Premium sur ce compte pour 29 MAD simulés. Aucun débit réel.'
+                          : 'La démo à 29 MAD change le statut de ce profil uniquement. Aucun débit réel.',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: session.busy
                         ? null
-                        : () => _upgrade(context, session, auth),
+                        : () => _checkout(context, session),
                     icon: const Icon(Icons.workspace_premium_outlined),
                     label: Text(context.tr('Passer à Premium')),
                   ),
-                  if (!session.signedIn)
-                    Text(
-                      context.tr(
-                        session.cached ? 'Session à renouveler' : 'Créez ou associez un compte en ligne pour activer Premium.',
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
                 ],
+                if (paid && !online)
+                  Text(
+                    context.tr(
+                      'Les services en ligne nécessitent un compte Premium connecté.',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 const SizedBox(height: 20),
                 Text(context.tr('Mes fonctionnalités'), style: text.titleLarge),
                 const SizedBox(height: 8),
@@ -230,20 +241,30 @@ class ProfileScreen extends StatelessWidget {
                         context.tr('Coach hors ligne'),
                       ),
                       const Divider(),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          context.tr('Avec un compte Premium connecté'),
+                          style: text.titleMedium,
+                        ),
+                      ),
                       feature(
                         Icons.cloud_sync_outlined,
                         context.tr('Synchronisation entre appareils'),
-                        locked: !paid,
+                        locked: !online,
                       ),
                       feature(
                         Icons.restore,
                         context.tr('Sauvegarde et restauration'),
-                        locked: !paid,
+                        locked: !online,
                       ),
                       feature(
                         Icons.auto_awesome_outlined,
                         context.tr('Coach en ligne'),
-                        locked: !paid,
+                        locked: !online,
                       ),
                     ],
                   ),
@@ -251,7 +272,7 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   session.cached
-                      ? session.status
+                      ? context.tr(session.status)
                       : context.tr('Vos données restent sur cet appareil.'),
                   textAlign: TextAlign.center,
                 ),
@@ -330,33 +351,14 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-Future<void> _upgrade(
-  BuildContext context,
-  CloudSession session,
-  AuthProvider auth,
-) async {
-  if (!session.signedIn) {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => LoginScreen(
-          fromProfile: true,
-          createAccount: !session.cached,
-          initialEmail: auth.email ?? '',
-        ),
-      ),
-    );
-    if (!context.mounted || !session.signedIn || session.premium) return;
-  }
-  await _checkout(context, session, auth.email ?? auth.name ?? '');
-}
-
-Future<void> _checkout(
-  BuildContext context,
-  CloudSession session,
-  String email,
-) async {
+Future<void> _checkout(BuildContext context, CloudSession session) async {
   final owner = context.read<AuthProvider>().userId;
+  const demoCode = '424242';
+  final codeField = GlobalKey<FormFieldState<String>>();
+  void confirm(BuildContext dialog) {
+    if (codeField.currentState!.validate()) Navigator.pop(dialog, true);
+  }
+
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
@@ -366,11 +368,11 @@ Future<void> _checkout(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(email),
-          const SizedBox(height: 16),
           Text(
             context.tr(
-              'Synchronisation, sauvegarde, restauration et coach en ligne.',
+              session.signedIn
+                  ? 'Synchronisation, sauvegarde, restauration et coach en ligne.'
+                  : 'Démo sur cet appareil uniquement. Les services en ligne restent verrouillés.',
             ),
           ),
           const SizedBox(height: 16),
@@ -400,10 +402,20 @@ Future<void> _checkout(
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            context.tr(
-              'Simulation uniquement. Aucun débit réel. Une confirmation active Premium sur ce compte.',
+          Text(context.tr('Simulation uniquement. Aucun débit réel.')),
+          const SizedBox(height: 16),
+          TextFormField(
+            key: codeField,
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(
+              labelText: context.tr('Code de paiement'),
+              helperText: '${context.tr("Code de démo")} · $demoCode',
             ),
+            validator: (value) => value?.trim() == demoCode
+                ? null
+                : '${context.tr("Code incorrect. Saisissez")} $demoCode',
+            onFieldSubmitted: (_) => confirm(dialog),
           ),
         ],
       ),
@@ -413,7 +425,7 @@ Future<void> _checkout(
           child: Text(context.tr('Annuler')),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(dialog, true),
+          onPressed: () => confirm(dialog),
           child: Text(context.tr('Simuler le paiement')),
         ),
       ],
@@ -434,8 +446,8 @@ Future<void> _checkout(
     message =
         'Paiement non confirmé. Vérifiez le serveur puis actualisez le statut.';
   }
-  if (context.mounted) {
+  if (context.mounted && context.read<AuthProvider>().userId == owner) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(SnackBar(content: Text(context.tr(message))));
   }
 }

@@ -93,10 +93,41 @@ class CoachIntentMatcher {
   };
   static final number = RegExp(r'\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?');
   MatchResult match(String input) {
+    input = input
+        .replaceAllMapped(
+          RegExp('[٠-٩۰-۹]'),
+          (m) => (m[0]!.codeUnitAt(0) % 16).toString(),
+        )
+        .replaceAll('٫', '.');
     final raw = number.firstMatch(input)?.group(0);
     final amount = double.tryParse(
       raw?.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.') ?? '',
     );
+    final arabic = input
+        .replaceAll(RegExp(r'[ً-ْـ]'), '')
+        .replaceAll(RegExp('[إأآ]'), 'ا');
+    if (RegExp('[ء-ي]').hasMatch(arabic)) {
+      if (amount != null &&
+          amount.isFinite &&
+          amount > 0 &&
+          RegExp('شراء|اشتري|انفاق|انفق|درهم|تحمل').hasMatch(arabic)) {
+        return (intent: Intent.canAfford, amount: amount);
+      }
+      final intent = switch (arabic) {
+        _ when RegExp('نهاية الشهر|توقع').hasMatch(arabic) =>
+          Intent.monthEndProjection,
+        _ when RegExp('نصائح|نصيحة|اوفر|توفير').hasMatch(arabic) =>
+          Intent.tipsNow,
+        _ when RegExp('اين|فئات|اموالي').hasMatch(arabic) =>
+          Intent.whereMoneyGoes,
+        _ when RegExp('اليوم|كم انفق').hasMatch(arabic) => Intent.howMuchToday,
+        _ when RegExp('اشتري|شراء|تحمل').hasMatch(arabic) => Intent.canAfford,
+        _ when RegExp('ميزانية|المتبقي|الرصيد').hasMatch(arabic) =>
+          Intent.budgetStatus,
+        _ => Intent.unknown,
+      };
+      if (intent != Intent.unknown) return (intent: intent, amount: null);
+    }
     final s = ' ${normalize(input)} ';
     if (amount != null &&
         amount.isFinite &&

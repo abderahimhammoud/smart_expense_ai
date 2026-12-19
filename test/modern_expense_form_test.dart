@@ -60,21 +60,36 @@ void main() {
   }
 
   for (final input in ['', '-1', 'abc', '0', '100001']) {
-    testWidgets('Refus du montant « $input » et description trop courte', (
-      t,
-    ) async {
+    testWidgets('Refus du montant « $input » et note trop longue', (t) async {
       final provider = await open(t);
       await t.enterText(amount, input);
-      await t.enterText(description, 'xy');
+      await t.enterText(description, 'x' * 101);
       await tap(t, save);
       expect(
         find.text(Validators.validateAmount(input)!.replaceAll(' DH', ' MAD')),
         findsOneWidget,
       );
-      expect(find.text(Validators.validateDescription('xy')!), findsOneWidget);
+      expect(
+        find.text(Validators.validateDescription('x' * 101)!),
+        findsOneWidget,
+      );
       expect(provider.all, isEmpty);
     });
   }
+  testWidgets('Save an amount and category without typing a note', (t) async {
+    final provider = await open(t);
+    t.view.viewInsets = const FakeViewPadding(bottom: 230);
+    addTearDown(t.view.reset);
+    await t.enterText(amount, '25,50');
+    await t.pumpAndSettle();
+    expect(save.hitTestable(), findsOneWidget);
+    await tap(t, find.text('Alimentation'));
+    await t.tap(save);
+    await t.pumpAndSettle();
+    expect(provider.all.single.amountMad, 25.50);
+    expect(provider.all.single.category, 'Alimentation');
+    expect(provider.all.single.description, 'Alimentation');
+  });
   testWidgets('Tabulation, choix manuel après effacement et annulation', (
     t,
   ) async {

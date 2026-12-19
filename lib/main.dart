@@ -82,7 +82,7 @@ Future<void> main() async {
             context.read<BudgetProvider>(),
             context.read<RulesProvider>(),
             context.read<CoachProvider?>(),
-          ),
+          )..loadDemoPayments(),
         ),
         if (labs.walletCapture)
           ChangeNotifierProvider(
@@ -226,8 +226,10 @@ class AuthGate extends StatelessWidget {
       return Scaffold(
         body: Center(
           child: AppMotion.reduced(context)
-              ? const Text('Chargement…')
-              : const CircularProgressIndicator(semanticsLabel: 'Chargement'),
+              ? Text(context.tr('Chargement…'))
+              : CircularProgressIndicator(
+                  semanticsLabel: context.tr('Chargement…'),
+                ),
         ),
       );
     }
@@ -274,8 +276,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (count == _alerts) return;
     _alerts = count;
     _messenger.currentState?.showSnackBar(
-      const SnackBar(
-        content: Text('Budget du jour dépassé. Consultez le coach.'),
+      SnackBar(
+        content: Builder(
+          builder: (ctx) =>
+              Text(ctx.tr('Budget du jour dépassé. Consultez le coach.')),
+        ),
       ),
     );
   }

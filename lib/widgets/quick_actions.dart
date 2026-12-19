@@ -1,6 +1,5 @@
 import '../language.dart';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,9 +14,7 @@ import '../wallet_capture/capture_provider.dart';
 import '../wallet_capture/wallet_capture_screen.dart';
 
 class QuickActions extends StatelessWidget {
-  const QuickActions({super.key, this.onExpenses, this.onStats, this.onBudget});
-  final VoidCallback? onExpenses;
-  final VoidCallback? onStats;
+  const QuickActions({super.key, this.onBudget});
   final VoidCallback? onBudget;
 
   @override
@@ -33,19 +30,12 @@ class QuickActions extends StatelessWidget {
         AppColors.lime,
         () => Navigator.pushNamed(context, Routes.form),
       ),
-      if (onExpenses != null)
+      if (context.watch<PhotoExpenseProvider?>()?.enabled == true)
         (
-          context.tr('Liste'),
-          Icons.receipt_long_rounded,
-          categoryBackgroundColor('Transport'),
-          onExpenses!,
-        ),
-      if (onStats != null)
-        (
-          context.tr('Stats'),
-          Icons.donut_large_rounded,
-          AppColors.ai,
-          onStats!,
+          context.tr('Scanner'),
+          Icons.document_scanner_outlined,
+          categoryBackgroundColor('Loisirs'),
+          () => openScanner(context),
         ),
       if (onBudget != null)
         (
@@ -54,13 +44,6 @@ class QuickActions extends StatelessWidget {
           categoryBackgroundColor('Alimentation'),
           onBudget!,
         ),
-      if (kIsWeb || context.read<PhotoExpenseProvider?>() != null)
-        (
-          context.tr('Scanner'),
-          Icons.document_scanner_outlined,
-          categoryBackgroundColor('Loisirs'),
-          () => openScanner(context),
-        ),
       if (context.read<CoachProvider?>() != null)
         (
           context.tr('Coach'),
@@ -68,7 +51,7 @@ class QuickActions extends StatelessWidget {
           AppColors.ai,
           () => open(const CoachScreen()),
         ),
-      if (context.read<CaptureProvider?>() != null)
+      if (context.watch<CaptureProvider?>()?.featureEnabled == true)
         (
           context.tr('Wallet'),
           Icons.wallet_outlined,
@@ -79,7 +62,7 @@ class QuickActions extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, bounds) {
         final count =
-            (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(70))
+            (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(64))
                 .floor()
                 .clamp(1, actions.length);
         return Wrap(

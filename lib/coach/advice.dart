@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math';
 
 import 'package:smart_expense_ai/coach/allowance.dart';
@@ -10,11 +12,17 @@ class AdviceContext {
   final DateTime now;
   final AllowanceInfo info;
   final List<Expense> all;
-  AdviceContext(DateTime date, this.info, List<Expense> expenses)
-    : now = calendarDay(date),
-      all = expenses
-          .where((e) => !calendarDay(e.date).isAfter(calendarDay(date)))
-          .toList();
+  final AppLocale locale;
+  String tr(String key) => locale.tr(key);
+  AdviceContext(
+    DateTime date,
+    this.info,
+    List<Expense> expenses, {
+    this.locale = const AppLocale('fr'),
+  }) : now = calendarDay(date),
+       all = expenses
+           .where((e) => !calendarDay(e.date).isAfter(calendarDay(date)))
+           .toList();
   late final current = all
       .where((e) => monthKey(e.date) == monthKey(now))
       .toList();
@@ -41,11 +49,17 @@ class PaceRule implements AdviceRule {
     if (a.requiredDailyCut <= 0) return;
     final when = formatDate(a.exceedDate!).substring(0, 5);
     final message = a.spentBeforeToday + a.spentToday >= a.limit!
-        ? 'Budget déjà atteint.'
-        : 'Au rythme actuel vous dépasserez votre budget vers le $when.';
+        ? c.tr('Budget déjà atteint.')
+        : fillMessage(
+            c.tr('Au rythme actuel vous dépasserez votre budget vers le {0}.'),
+            [when],
+          );
     yield Tip(
       'R1',
-      '$message Il faut économiser ${formatMad(a.requiredDailyCut)} par jour.',
+      fillMessage(c.tr('{0} Il faut économiser {1} par jour.'), [
+        message,
+        formatMad(a.requiredDailyCut),
+      ]),
       {'Projection (MAD)': a.projectedEndOfMonth!, 'Budget (MAD)': a.limit!},
       a.requiredDailyCut * a.daysLeft,
       Severity.alert,
@@ -62,7 +76,12 @@ class GrowthRule implements AdviceRule {
       if ((row.deltaPct ?? 0) >= minGrowth && row.delta >= minDelta) {
         yield Tip(
           'R2',
-          '${row.category} en hausse de ${row.deltaPct!.round()} % sur la même période. Visez le niveau du mois dernier.',
+          fillMessage(
+            c.tr(
+              '{0} en hausse de {1} % sur la même période. Visez le niveau du mois dernier.',
+            ),
+            [c.tr(row.category), row.deltaPct!.round()],
+          ),
           {'Avant (MAD)': row.amountA, 'Maintenant (MAD)': row.amountB},
           row.delta,
           Severity.warning,
@@ -89,7 +108,10 @@ class SmallRule implements AdviceRule {
       final total = StatsService.total(g.value);
       yield Tip(
         'R3',
-        '${g.key} : ${g.value.length} petites dépenses = ${formatMad(total)}. Essayez d’en éviter 30 %.',
+        fillMessage(
+          c.tr('{0} : {1} petites dépenses = {2}. Essayez d’en éviter 30 %.'),
+          [c.tr(g.key), g.value.length, formatMad(total)],
+        ),
         {'Jours': window, 'Total (MAD)': total, 'Achats': g.value.length},
         total * share,
         Severity.warning,
@@ -109,7 +131,12 @@ class ConcentrationRule implements AdviceRule {
       if (g.value > share * total) {
         yield Tip(
           'R4',
-          '${g.key} représente ${(100 * g.value / total).round()} % des dépenses. Examinez les achats facultatifs.',
+          fillMessage(
+            c.tr(
+              '{0} représente {1} % des dépenses. Examinez les achats facultatifs.',
+            ),
+            [c.tr(g.key), (100 * g.value / total).round()],
+          ),
           {'Catégorie (MAD)': g.value, 'Total (MAD)': total},
           g.value - share * total,
           Severity.info,
@@ -142,7 +169,10 @@ class UnusualRule implements AdviceRule {
       if (scale * (peak - mid) > threshold * mad) {
         yield Tip(
           'R5',
-          '$category : vérifiez cette dépense inhabituelle de ${formatMad(peak)}.',
+          fillMessage(
+            c.tr('{0} : vérifiez cette dépense inhabituelle de {1}.'),
+            [c.tr(category), formatMad(peak)],
+          ),
           {'Médiane (MAD)': mid, 'Maximum (MAD)': peak},
           peak - mid,
           Severity.warning,
@@ -175,7 +205,9 @@ class WeekendRule implements AdviceRule {
     if (weeks.length == 3 && avg > ratio * base) {
       yield Tip(
         'R6',
-        'Prévoyez un plafond pour le week-end, vos dépenses y sont plus élevées.',
+        c.tr(
+          'Prévoyez un plafond pour le week-end, vos dépenses y sont plus élevées.',
+        ),
         {'Week-end (MAD/j)': avg, 'Semaine (MAD/j)': base},
         (avg - base) * 6,
         Severity.info,
@@ -206,7 +238,10 @@ class PositiveRule implements AdviceRule {
     }
     yield Tip(
       'R7',
-      'Bravo, ${formatMad(saved)} économisés sur les trois derniers jours !',
+      fillMessage(
+        c.tr('Bravo, {0} économisés sur les trois derniers jours !'),
+        [formatMad(saved)],
+      ),
       {'Jours': days, 'Écart (MAD)': saved},
       saved,
       Severity.info,
@@ -221,7 +256,7 @@ class NoBudgetRule implements AdviceRule {
     if (c.info.limit == null) {
       yield Tip(
         'R8',
-        'Définissez votre budget dans les paramètres.',
+        c.tr('Définissez votre budget dans les paramètres.'),
         {'Jours restants': c.info.daysLeft},
         0,
         Severity.alert,

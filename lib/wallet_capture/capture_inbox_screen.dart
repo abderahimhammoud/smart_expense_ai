@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_expense_ai/models/expense.dart';
@@ -16,7 +18,7 @@ class AiBadge extends StatelessWidget {
     children: [
       Icon(Icons.rule, color: Theme.of(context).colorScheme.primary),
       const SizedBox(width: 8),
-      const Expanded(child: Text('Extrait par règles locales')),
+      Expanded(child: Text(context.tr('Extrait par règles locales'))),
     ],
   );
 }
@@ -28,7 +30,7 @@ class CaptureInboxScreen extends StatelessWidget {
     final p = context.watch<CaptureProvider>();
     final items = p.items;
     return Scaffold(
-      appBar: brandBar(context, 'Paiements capturés'),
+      appBar: brandBar(context, context.tr('Paiements capturés')),
       body: ListView.builder(
         padding: pageInsets(context),
         itemCount: items.length + 1,
@@ -51,11 +53,13 @@ class CaptureInboxScreen extends StatelessWidget {
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 12),
-                  const Text('Aucun paiement capturé.'),
+                  Text(context.tr('Aucun paiement capturé.')),
                 ],
                 if (p.failed)
-                  const Text(
-                    'Opération impossible. Vérifiez le montant et réessayez.',
+                  Text(
+                    context.tr(
+                      'Opération impossible. Vérifiez le montant et réessayez.',
+                    ),
                   ),
               ],
             );
@@ -68,16 +72,16 @@ class CaptureInboxScreen extends StatelessWidget {
               : null;
           final draft = linked ?? p.draft(event);
           final label = switch (item.status) {
-            CaptureStatus.autoAdded => 'Ajouté',
-            CaptureStatus.accepted => 'Ajouté · Vérifié',
-            CaptureStatus.pendingReview => 'À vérifier',
-            CaptureStatus.rejected => 'Refusé',
-            CaptureStatus.duplicate => 'Doublon',
+            CaptureStatus.autoAdded => context.tr('Ajouté'),
+            CaptureStatus.accepted => context.tr('Ajouté · Vérifié'),
+            CaptureStatus.pendingReview => context.tr('À vérifier'),
+            CaptureStatus.rejected => context.tr('Refusé'),
+            CaptureStatus.duplicate => context.tr('Doublon'),
           };
           final type = switch (event.type) {
-            PaymentEventType.payment => 'Paiement',
-            PaymentEventType.refund => 'Remboursement',
-            PaymentEventType.withdrawal => 'Retrait',
+            PaymentEventType.payment => context.tr('Paiement'),
+            PaymentEventType.refund => context.tr('Remboursement'),
+            PaymentEventType.withdrawal => context.tr('Retrait'),
           };
           return Card(
             child: Padding(
@@ -104,18 +108,23 @@ class CaptureInboxScreen extends StatelessWidget {
                     '$type · ${formatDate(event.time)} · ${defaultWallets[event.sourcePackage] ?? event.sourcePackage}',
                   ),
                   if (event.currency != 'MAD')
-                    Text('${event.amount} ${event.currency} · taux indicatif'),
-                  if (added && linked == null) const Text('Dépense supprimée'),
+                    Text(
+                      '${event.amount} ${event.currency} · ${context.tr('Taux indicatif')}',
+                    ),
+                  if (added && linked == null)
+                    Text(context.tr('Dépense supprimée')),
                   if (!item.reviewed && (!added || linked != null)) ...[
                     if (event.type != PaymentEventType.payment)
-                      const Text('Accepter crée une dépense positive.'),
+                      Text(context.tr('Accepter crée une dépense positive.')),
                     Wrap(
                       spacing: 8,
                       children: [
                         FilledButton.tonal(
                           onPressed: () => p.review(item),
                           child: Text(
-                            added ? 'Marquer comme vérifié' : 'Accepter',
+                            context.tr(
+                              added ? 'Marquer comme vérifié' : 'Accepter',
+                            ),
                           ),
                         ),
                         TextButton(
@@ -129,11 +138,13 @@ class CaptureInboxScreen extends StatelessWidget {
                               await p.review(item, edited: result);
                             }
                           },
-                          child: const Text('Modifier'),
+                          child: Text(context.tr('Modifier')),
                         ),
                         TextButton(
                           onPressed: () => p.review(item, reject: true),
-                          child: Text(added ? 'Annuler' : 'Refuser'),
+                          child: Text(
+                            context.tr(added ? 'Annuler' : 'Refuser'),
+                          ),
                         ),
                       ],
                     ),

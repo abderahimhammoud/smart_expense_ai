@@ -125,6 +125,8 @@ void main() {
         }
         await walk(tester);
         final last = find.widgetWithText(ExpenseTile, 'Bus 2');
+        await Scrollable.ensureVisible(tester.element(last), alignment: 0.5);
+        await tester.pumpAndSettle();
         expect(
           tester.getTopLeft(last).dy,
           greaterThanOrEqualTo(
@@ -210,9 +212,9 @@ void main() {
         limit: budget,
       );
       expect(find.text('0,00 MAD'), findsWidgets);
-      if (budget == null) expect(find.text('Non défini'), findsNWidgets(2));
+      if (budget == null) expect(find.text('Non défini'), findsNothing);
       await walk(tester);
-      expect(find.byType(EmptyState), findsNWidgets(2));
+      expect(find.byType(EmptyState), findsOneWidget);
       expect(find.textContaining('À ce rythme'), findsNothing);
       expect(find.text('Voir tout'), findsNothing);
     });

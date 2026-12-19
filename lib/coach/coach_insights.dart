@@ -22,17 +22,23 @@ class _InsightsState extends State<_Insights> {
         Card(
           child: ExpansionTile(
             expansionAnimationStyle: AppMotion.overlay(context),
-            title: const Text('Mon mois en détail'),
+            title: Text(context.tr('Mon mois en détail')),
             subtitle: const _Allowance(),
             childrenPadding: const EdgeInsets.all(kSpace16),
             expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Dépenses enregistrées · ${formatMad(total)}',
+                fillMessage(context.tr('Dépenses enregistrées · {0}'), [
+                  formatMad(total),
+                ]),
                 style: theme.titleMedium,
               ),
               if (a.limit != null)
-                Text('Budget mensuel · ${formatMad(a.limit!)}'),
+                Text(
+                  fillMessage(context.tr('Budget mensuel · {0}'), [
+                    formatMad(a.limit!),
+                  ]),
+                ),
               if (total > 0)
                 ExpenseDonutChart(
                   categories: StatsService.topCategories(
@@ -47,25 +53,39 @@ class _InsightsState extends State<_Insights> {
                     context,
                     MaterialPageRoute(builder: (_) => const SettingsScreen()),
                   ),
-                  child: const Text('Définir le budget dans les paramètres'),
+                  child: Text(
+                    context.tr('Définir le budget dans les paramètres'),
+                  ),
                 )
               else
                 Text(
-                  'Budget restant après charges : ${formatMad(a.remaining)}',
+                  fillMessage(
+                    context.tr('Budget restant après charges : {0}'),
+                    [formatMad(a.remaining)],
+                  ),
                 ),
-              Text('Jours restants : ${a.daysLeft}'),
-              Text('Charges fixes restantes : ${formatMad(a.fixedRemaining)}'),
+              Text(
+                fillMessage(context.tr('Jours restants : {0}'), [a.daysLeft]),
+              ),
+              Text(
+                fillMessage(context.tr('Charges fixes restantes : {0}'), [
+                  formatMad(a.fixedRemaining),
+                ]),
+              ),
               Text(
                 a.projectedEndOfMonth == null
-                    ? 'Aucune dépense ce mois-ci.'
-                    : 'Projection de fin de mois : ${formatMad(a.projectedEndOfMonth!)}',
+                    ? context.tr('Aucune dépense ce mois-ci.')
+                    : fillMessage(
+                        context.tr('Projection de fin de mois : {0}'),
+                        [formatMad(a.projectedEndOfMonth!)],
+                      ),
               ),
 
-              Text('Conseils', style: theme.titleLarge),
+              Text(context.tr('Conseils'), style: theme.titleLarge),
               const AiBadge(AiKind.statistical),
               if (coach.tips.isEmpty)
-                const Text('Aucun conseil pour le moment.'),
-              for (final tip in coach.tips)
+                Text(context.tr('Aucun conseil pour le moment.')),
+              for (final tip in coach.localizedTips(context.appLocale))
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -78,13 +98,15 @@ class _InsightsState extends State<_Insights> {
                           tip.evidence.entries
                               .map(
                                 (e) =>
-                                    '${e.key} : ${e.value.toStringAsFixed(e.value is int ? 0 : 2).replaceAll('.', ',')}',
+                                    '${context.tr(e.key)} : ${e.value.toStringAsFixed(e.value is int ? 0 : 2).replaceAll('.', ',')}',
                               )
                               .join(' · '),
                         ),
                         if (tip.estimatedSavingMad > 0 && tip.ruleId != 'R7')
                           Text(
-                            'Économie estimée : ${formatMad(tip.estimatedSavingMad)}',
+                            fillMessage(context.tr('Économie estimée : {0}'), [
+                              formatMad(tip.estimatedSavingMad),
+                            ]),
                           ),
                         Wrap(
                           children: [
@@ -96,7 +118,9 @@ class _InsightsState extends State<_Insights> {
                                   snooze: later,
                                 ),
                                 child: Text(
-                                  later ? 'Plus tard (3 jours)' : 'Ignorer',
+                                  context.tr(
+                                    later ? 'Plus tard (3 jours)' : 'Ignorer',
+                                  ),
                                 ),
                               ),
                           ],
@@ -109,7 +133,7 @@ class _InsightsState extends State<_Insights> {
           ),
         ),
         const SizedBox(height: kSpace12),
-        Text('Puis-je me permettre… ?', style: theme.titleMedium),
+        Text(context.tr('Puis-je me permettre… ?'), style: theme.titleMedium),
         const SizedBox(height: 12),
         TextField(
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -117,8 +141,8 @@ class _InsightsState extends State<_Insights> {
             labelText:
                 MediaQuery.sizeOf(context).width <
                     MediaQuery.textScalerOf(context).scale(200)
-                ? 'Montant'
-                : 'Montant de l’achat',
+                ? context.tr('Montant')
+                : context.tr('Montant de l’achat'),
             suffixText: 'MAD',
           ),
           onChanged: (s) => setState(() => amount = s),
@@ -129,8 +153,8 @@ class _InsightsState extends State<_Insights> {
               padding: const EdgeInsets.all(12),
               child: Text(
                 value != null && value.isFinite && value > 0
-                    ? purchaseText(a, value)
-                    : 'Saisissez un montant positif.',
+                    ? purchaseText(a, value, locale: context.appLocale)
+                    : context.tr('Saisissez un montant positif.'),
               ),
             ),
           ),

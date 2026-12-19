@@ -50,97 +50,110 @@ class BudgetProgressCard extends StatelessWidget {
         ? null
         : '${NumberFormat('0.##', 'fr').format(ratio * 100)} %';
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: kSpace8,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    context.tr('Progression du budget'),
-                    style: styles.titleMedium,
-                  ),
-                ),
-                if (percent != null)
-                  ExcludeSemantics(
-                    child: Text(
-                      percent,
-                      style: styles.titleLarge?.copyWith(
-                        color: colors.budgetPrimary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: kSpace8),
-            if (budgetInfo.hasBudget) ...[
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showAmounts) ...[
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: kSpace8,
+            children: [
               Semantics(
-                label: 'Budget consommé à $percent',
-                container: true,
-                excludeSemantics: true,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0.0, end: ratio!.clamp(0.0, 1.0)),
-                  duration: AppMotion.duration(context, AppMotion.progress),
-                  curve: Curves.easeOut,
-                  builder: (context, value, child) => LinearProgressIndicator(
-                    value: AppMotion.reduced(context)
-                        ? ratio.clamp(0.0, 1.0)
-                        : value,
-                    color: color,
-                    backgroundColor: color.withValues(alpha: 0.15),
-                    minHeight: 8,
-                    borderRadius: BorderRadius.circular(kSpace8),
-                  ),
+                header: true,
+                child: Text(
+                  context.tr('Progression du budget'),
+                  style: styles.titleMedium,
                 ),
               ),
-              const SizedBox(height: kSpace16),
+              if (percent != null)
+                ExcludeSemantics(
+                  child: Text(
+                    percent,
+                    style: styles.titleLarge?.copyWith(
+                      color: colors.budgetPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
             ],
-            if (showAmounts) ...[
-              Wrap(
+          ),
+          const SizedBox(height: kSpace8),
+        ],
+        if (budgetInfo.hasBudget) ...[
+          Semantics(
+            label: fillMessage(context.tr('Budget consommé à {0}'), [percent]),
+            container: true,
+            excludeSemantics: true,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.0, end: ratio!.clamp(0.0, 1.0)),
+              duration: AppMotion.duration(context, AppMotion.progress),
+              curve: Curves.easeOut,
+              builder: (context, value, child) => LinearProgressIndicator(
+                value: AppMotion.reduced(context)
+                    ? ratio.clamp(0.0, 1.0)
+                    : value,
+                color: color,
+                backgroundColor: color.withValues(alpha: 0.15),
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(kSpace8),
+              ),
+            ),
+          ),
+          const SizedBox(height: kSpace8),
+        ],
+        if (showAmounts) ...[
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: kSpace24,
+            runSpacing: kSpace8,
+            children: [
+              _amount(styles, context.tr('Dépensé'), budgetInfo.spent),
+              if (budgetInfo.hasBudget)
+                _amount(
+                  styles,
+                  context.tr('Budget mensuel'),
+                  budgetInfo.limit!,
+                ),
+            ],
+          ),
+          const SizedBox(height: kSpace16),
+        ],
+        Row(
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(width: kSpace8),
+            Expanded(
+              child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
-                spacing: kSpace24,
-                runSpacing: kSpace8,
+                spacing: kSpace8,
                 children: [
-                  _amount(styles, context.tr('Dépensé'), budgetInfo.spent),
-                  if (budgetInfo.hasBudget)
-                    _amount(
-                      styles,
-                      context.tr('Budget mensuel'),
-                      budgetInfo.limit!,
+                  Text(message, style: styles.titleSmall),
+                  if (!showAmounts && percent != null)
+                    ExcludeSemantics(
+                      child: Text(percent, style: styles.titleSmall),
                     ),
                 ],
               ),
-              const SizedBox(height: kSpace16),
-            ],
-            Row(
-              children: [
-                Icon(icon, color: color),
-                const SizedBox(width: kSpace8),
-                Expanded(child: Text(message, style: styles.titleSmall)),
-              ],
             ),
-            if (showAmounts && budgetInfo.hasBudget)
-              Padding(
-                padding: const EdgeInsets.only(left: kSpace24 + kSpace8),
-                child: Text(_balanceLabel(context), style: styles.bodyMedium),
-              )
-            else if (!budgetInfo.hasBudget && onSetBudget != null)
-              OutlinedButton(
-                onPressed: onSetBudget,
-                child: Text(context.tr('Définir un budget')),
-              ),
           ],
         ),
-      ),
+        if (showAmounts && budgetInfo.hasBudget)
+          Padding(
+            padding: const EdgeInsets.only(left: kSpace24 + kSpace8),
+            child: Text(_balanceLabel(context), style: styles.bodyMedium),
+          )
+        else if (!budgetInfo.hasBudget && onSetBudget != null)
+          OutlinedButton(
+            onPressed: onSetBudget,
+            child: Text(context.tr('Définir un budget')),
+          ),
+      ],
+    );
+    if (!showAmounts) return content;
+    return Card(
+      child: Padding(padding: const EdgeInsets.all(kSpace16), child: content),
     );
   }
 

@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:smart_expense_ai/coach/coach_screen.dart';
+import 'package:smart_expense_ai/widgets/financial_overview_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -298,7 +298,10 @@ void main() {
     expect(coach.info.limit, 4321);
     final old = dailyText(coach.info);
     expect(
-      find.descendant(of: find.byType(CoachCard), matching: find.text(old)),
+      find.descendant(
+        of: find.byType(FinancialOverviewCard),
+        matching: find.text(old),
+      ),
       findsOneWidget,
     );
     await coach.ask('local');
@@ -316,9 +319,12 @@ void main() {
     expect(coach.messages, isEmpty);
     auth.second();
     await t.pump();
-    expect(find.byType(CoachCard), findsOneWidget);
+    expect(find.byType(FinancialOverviewCard), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(CoachCard), matching: find.text(old)),
+      find.descendant(
+        of: find.byType(FinancialOverviewCard),
+        matching: find.text(old),
+      ),
       findsNothing,
     );
     await t.pump(const Duration(milliseconds: 40));
@@ -329,13 +335,17 @@ void main() {
     expect(coach.messages, isEmpty);
     expect(b.infoFor(monthKey(DateTime.now()), 0).limit, 500);
     final stale = find
-        .descendant(of: find.byType(CoachCard), matching: find.text(old))
+        .descendant(
+          of: find.byType(FinancialOverviewCard),
+          matching: find.text(old),
+        )
         .evaluate()
         .length;
     expect(coach.online, isFalse);
     expect(coach.sending, isFalse);
     await t.pump(const Duration(milliseconds: 350));
     expect(coach.info.limit, 500);
+    expect(find.text(dailyText(coach.info)), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     coach.dispose();
     expect(

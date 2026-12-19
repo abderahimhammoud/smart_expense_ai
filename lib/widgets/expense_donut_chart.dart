@@ -106,7 +106,7 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
                 container: true,
                 liveRegion: true,
                 label: active == null
-                    ? 'Total dépensé, $value'
+                    ? '${context.tr("Total dépensé")}, $value'
                     : '${context.tr(active.key)}, $value, $title',
                 excludeSemantics: true,
                 child: SizedBox(

@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math';
 
 import 'package:smart_expense_ai/models/expense.dart';
@@ -83,7 +85,10 @@ typedef Purchase = ({
 class AffordChecker {
   final AllowanceInfo info;
   const AffordChecker(this.info);
-  Purchase canAfford(double amount) {
+  Purchase canAfford(
+    double amount, {
+    AppLocale locale = const AppLocale('fr'),
+  }) {
     if (!amount.isFinite || amount <= 0) throw ArgumentError.value(amount);
     final a = info;
     if (a.limit == null) {
@@ -91,7 +96,7 @@ class AffordChecker {
         verdict: Verdict.noBudget,
         leftToday: 0.0,
         tomorrow: null,
-        text: 'Définissez un budget mensuel.',
+        text: locale.tr('Définissez un budget mensuel.'),
       );
     }
     final left = a.leftToday - amount;
@@ -107,8 +112,13 @@ class AffordChecker {
         ? Verdict.notRecommended
         : Verdict.tight;
     final text = next == null
-        ? 'Dernier jour du mois.'
-        : 'Cela fait passer votre budget quotidien de ${a.dailyAllowance.floor()} à ${next.floor()} MAD pour les $days prochains jours.';
+        ? locale.tr('Dernier jour du mois.')
+        : fillMessage(
+            locale.tr(
+              'Cela fait passer votre budget quotidien de {0} à {1} MAD pour les {2} prochains jours.',
+            ),
+            [a.dailyAllowance.floor(), next.floor(), days],
+          );
     return (verdict: verdict, leftToday: left, tomorrow: next, text: text);
   }
 }

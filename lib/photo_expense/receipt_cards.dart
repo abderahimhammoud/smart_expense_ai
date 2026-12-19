@@ -23,12 +23,14 @@ class _Intro extends StatelessWidget {
           ),
           const SizedBox(height: kSpace20),
           Text(
-            'Du ticket à la dépense',
+            context.tr('Du ticket à la dépense'),
             style: text.headlineSmall?.copyWith(color: AppColors.ink),
           ),
           const SizedBox(height: kSpace8),
           Text(
-            'Photographiez un reçu, une étiquette ou un paiement. Vérifiez les informations avant l’ajout.',
+            context.tr(
+              'Photographiez un reçu, une étiquette ou un paiement. Vérifiez les informations avant l’ajout.',
+            ),
             style: text.bodyLarge?.copyWith(color: AppColors.ink),
           ),
         ],
@@ -38,7 +40,8 @@ class _Intro extends StatelessWidget {
 }
 
 class _Tips extends StatelessWidget {
-  const _Tips();
+  const _Tips({required this.smart});
+  final bool smart;
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
@@ -47,19 +50,23 @@ class _Tips extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Pour une lecture précise',
+            context.tr('Pour une lecture précise'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           for (final (icon, label) in [
             (
               Icons.wb_sunny_outlined,
-              'Posez le ticket à plat, en pleine lumière.',
+              context.tr('Posez le ticket à plat, en pleine lumière.'),
             ),
             (
               Icons.center_focus_strong,
-              'Cadrez le total et vérifiez la netteté.',
+              context.tr('Cadrez le total et vérifiez la netteté.'),
             ),
-            (Icons.lock_outline, 'La lecture reste sur cet appareil.'),
+            if (!smart)
+              (
+                Icons.lock_outline,
+                context.tr('La lecture reste sur cet appareil.'),
+              ),
           ])
             Padding(
               padding: const EdgeInsets.only(top: kSpace12),
@@ -99,10 +106,10 @@ class _Preview extends StatelessWidget {
               child: Image.memory(
                 bytes,
                 fit: BoxFit.contain,
-                semanticLabel: 'Aperçu du ticket',
-                errorBuilder: (_, _, _) => const Center(
+                semanticLabel: context.tr('Aperçu du ticket'),
+                errorBuilder: (_, _, _) => Center(
                   child: Text(
-                    'Aperçu indisponible',
+                    context.tr('Aperçu indisponible'),
                     style: TextStyle(color: AppColors.surface),
                   ),
                 ),
@@ -113,7 +120,7 @@ class _Preview extends StatelessWidget {
             top: 8,
             right: 8,
             child: IconButton.filled(
-              tooltip: zoom ? 'Réduire' : 'Agrandir',
+              tooltip: context.tr(zoom ? 'Réduire' : 'Agrandir'),
               onPressed: onZoom,
               icon: Icon(zoom ? Icons.fullscreen_exit : Icons.fullscreen),
             ),
@@ -125,8 +132,10 @@ class _Preview extends StatelessWidget {
 }
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard(this.result);
+  const _ResultCard(this.result, this.correctedDate, this.onChangeDate);
   final ScanResult result;
+  final DateTime? correctedDate;
+  final VoidCallback onChangeDate;
   @override
   Widget build(BuildContext context) {
     final e = result.expense;
@@ -142,17 +151,17 @@ class _ResultCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Résultat de la lecture',
+                  context.tr('Résultat de la lecture'),
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: kSpace12),
                 Text(
                   r.ambiguous
-                      ? 'Montant à préciser'
+                      ? context.tr('Montant à préciser')
                       : r.amount == null
-                      ? 'Total non détecté'
+                      ? context.tr('Total non détecté')
                       : r.currency == '?'
-                      ? 'Devise à préciser'
+                      ? context.tr('Devise à préciser')
                       : r.currency == 'MAD'
                       ? formatMad(r.amount!)
                       : '${r.amount} ${r.currency}',
@@ -166,13 +175,28 @@ class _ResultCard extends StatelessWidget {
                         .join(' · '),
                   ),
                 if (r.currency != 'MAD' && e.amountMad > 0)
-                  Text('Conversion indicative · ${formatMad(e.amountMad)}'),
+                  Text(
+                    fillMessage(context.tr('Conversion indicative · {0}'), [
+                      formatMad(e.amountMad),
+                    ]),
+                  ),
                 const Divider(height: kSpace32),
                 Text(
-                  r.merchant ?? r.description ?? 'Commerçant non détecté',
+                  r.merchant ??
+                      r.description ??
+                      context.tr('Commerçant non détecté'),
                   style: theme.textTheme.titleMedium,
                 ),
-                Text(r.dateDetected ? formatDate(r.date) : 'Date non détectée'),
+                if (!r.dateDetected && correctedDate == null)
+                  Text(context.tr('Date non détectée')),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: onChangeDate,
+                    icon: const Icon(Icons.edit_calendar_outlined),
+                    label: Text(formatDate(correctedDate ?? e.date)),
+                  ),
+                ),
                 const SizedBox(height: kSpace12),
                 Row(
                   children: [
@@ -182,7 +206,13 @@ class _ResultCard extends StatelessWidget {
                       child: Icon(categoryIcon(e.category)),
                     ),
                     const SizedBox(width: kSpace12),
-                    Expanded(child: Text('Catégorie suggérée · ${e.category}')),
+                    Expanded(
+                      child: Text(
+                        fillMessage(context.tr('Catégorie suggérée · {0}'), [
+                          context.tr(e.category),
+                        ]),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -210,14 +240,14 @@ class _History extends StatelessWidget {
           (a, b) => p.meta(b.id)!.createdAt.compareTo(p.meta(a.id)!.createdAt),
         );
     return Scaffold(
-      appBar: brandBar(context, 'Historique des scans'),
+      appBar: brandBar(context, context.tr('Historique des scans')),
       body: ListView(
         padding: pageInsets(context),
         children: [
           if (p.scanSession != session)
-            const Text('Session terminée')
+            Text(context.tr('Session terminée'))
           else if (entries.isEmpty)
-            const Text('Aucun scan enregistré')
+            Text(context.tr('Aucun scan enregistré'))
           else ...[
             for (final e in entries)
               Card(
@@ -239,7 +269,9 @@ class _History extends StatelessWidget {
                                 width: 42,
                                 height: 52,
                                 fit: BoxFit.cover,
-                                semanticLabel: 'Miniature du ticket',
+                                semanticLabel: context.tr(
+                                  'Miniature du ticket',
+                                ),
                                 errorBuilder: (_, _, _) =>
                                     const Icon(Icons.receipt_long_outlined),
                               ),
@@ -249,7 +281,7 @@ class _History extends StatelessWidget {
                       : null,
                   title: Text(e.description),
                   subtitle: Text(
-                    '${formatDate(e.date)} · ${formatMad(e.amountMad)}\n${p.meta(e.id)!.status == ScanStatus.confirmed ? "Confirmé" : "À vérifier"}',
+                    '${formatDate(e.date)} · ${formatMad(e.amountMad)}\n${p.meta(e.id)!.status == ScanStatus.confirmed ? context.tr("Confirmé") : context.tr("À vérifier")}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () =>
@@ -257,10 +289,12 @@ class _History extends StatelessWidget {
                 ),
               ),
             ConfirmAction(
-              label: 'Effacer les données de scan',
-              question: 'Supprimer les photos et les données de scan ?',
-              detail: 'Les dépenses seront conservées.',
-              action: 'Effacer',
+              label: context.tr('Effacer les données de scan'),
+              question: context.tr(
+                'Supprimer les photos et les données de scan ?',
+              ),
+              detail: context.tr('Les dépenses seront conservées.'),
+              action: context.tr('Effacer'),
               onConfirm: () {
                 if (p.scanSession == session) return p.clear();
               },

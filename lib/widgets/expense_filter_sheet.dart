@@ -100,7 +100,7 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
               ],
             ),
             if (draft.query.trim().isNotEmpty)
-              Text('Recherche · ${draft.query}'),
+              Text(fillMessage(context.tr('Recherche · {0}'), [draft.query])),
             const SizedBox(height: kSpace12),
             FilterBar(
               selection: draft,

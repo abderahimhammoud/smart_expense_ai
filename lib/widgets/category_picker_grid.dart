@@ -72,7 +72,7 @@ class CategoryPickerGrid extends StatelessWidget {
                         ),
                       ),
                       padding: const EdgeInsets.symmetric(
-                        vertical: kSpace12,
+                        vertical: kSpace8,
                         horizontal: kSpace4,
                       ),
                       child: Column(

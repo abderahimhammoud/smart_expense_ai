@@ -109,7 +109,13 @@ void main() {
       expect(p.meta(expenses.all.single.id)?.status, ScanStatus.confirmed);
       final next = (await scan())!;
       expect(next.batch!.duplicates.single, next.batch!.entries.last.id);
-      await p.finish(next, null);
+      final row = next.batch!.entries.last;
+      final corrected = today.subtract(const Duration(days: 1));
+      p.changeBatchDate(next, row, corrected);
+      expect(next.batch!.duplicates, isEmpty);
+      expect(next.batch!.entries.first.date, today);
+      await p.saveSelected(next, {row.id});
+      expect(expenses.all.singleWhere((e) => e.id == row.id).date, corrected);
     },
   );
   test(

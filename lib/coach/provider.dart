@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:async';
 
 import 'online.dart';
@@ -32,8 +34,12 @@ String dailyText(AllowanceInfo a, {String Function(String)? translate}) {
       .replaceAll('{amount}', (a.leftToday.floor()).toString());
 }
 
-String purchaseText(AllowanceInfo a, double amount) {
-  final p = AffordChecker(a).canAfford(amount);
+String purchaseText(
+  AllowanceInfo a,
+  double amount, {
+  AppLocale locale = const AppLocale('fr'),
+}) {
+  final p = AffordChecker(a).canAfford(amount, locale: locale);
   final verdict = switch (p.verdict) {
     Verdict.ok => 'Possible',
     Verdict.tight => 'Budget serré',
@@ -41,7 +47,11 @@ String purchaseText(AllowanceInfo a, double amount) {
     Verdict.noBudget => 'Sans budget',
   };
   if (a.limit == null) return p.text;
-  return '$verdict · Solde du jour après achat : ${formatMad(p.leftToday)}. ${p.text}';
+  return fillMessage(locale.tr('{0} · Solde du jour après achat : {1}. {2}'), [
+    locale.tr(verdict),
+    formatMad(p.leftToday),
+    p.text,
+  ]);
 }
 
 class CoachProvider extends ChangeNotifier {
@@ -172,33 +182,53 @@ class CoachProvider extends ChangeNotifier {
     _midnight = Timer(next.difference(now), refresh);
   }
 
-  CoachAnswer answer(String text) {
+  List<Tip> localizedTips(AppLocale locale) {
+    if (locale.code == 'fr' || tips.isEmpty) return tips;
+    final localized = AdviceContext(
+      context.now,
+      info,
+      context.all,
+      locale: locale,
+    );
+    return _engine.suggest(localized, settings.history);
+  }
+
+  CoachAnswer answer(String text, {AppLocale locale = const AppLocale('fr')}) {
     final result = _matcher.match(text);
     final a = info;
     final top = StatsService.topCategories(context.current, 3);
     final reply = switch (result.intent) {
-      Intent.howMuchToday => dailyText(a),
+      Intent.howMuchToday => dailyText(a, translate: locale.tr),
       Intent.canAfford =>
         result.amount == null
-            ? 'Précisez le montant de l’achat.'
-            : purchaseText(a, result.amount!),
+            ? locale.tr('Précisez le montant de l’achat.')
+            : purchaseText(a, result.amount!, locale: locale),
       Intent.whereMoneyGoes =>
         top.isEmpty
-            ? 'Aucune dépense ce mois-ci.'
-            : top.map((e) => '${e.key} : ${formatMad(e.value)}').join('\n'),
+            ? locale.tr('Aucune dépense ce mois-ci.')
+            : top
+                  .map((e) => '${locale.tr(e.key)} : ${formatMad(e.value)}')
+                  .join('\n'),
       Intent.budgetStatus =>
         a.limit == null
-            ? dailyText(a)
-            : 'Reste après charges : ${formatMad(a.remaining)} pour ${a.daysLeft} jours.',
+            ? dailyText(a, translate: locale.tr)
+            : fillMessage(
+                locale.tr('Reste après charges : {0} pour {1} jours.'),
+                [formatMad(a.remaining), a.daysLeft],
+              ),
       Intent.tipsNow =>
         tips.isEmpty
-            ? 'Aucun conseil pour le moment.'
-            : tips.map((t) => t.text).join('\n'),
+            ? locale.tr('Aucun conseil pour le moment.')
+            : localizedTips(locale).map((t) => t.text).join('\n'),
       Intent.monthEndProjection =>
         a.projectedEndOfMonth == null
-            ? 'Aucune dépense ce mois-ci.'
-            : 'Projection de fin de mois : ${formatMad(a.projectedEndOfMonth!)}.',
-      Intent.unknown => 'Choisissez une question parmi les suggestions.',
+            ? locale.tr('Aucune dépense ce mois-ci.')
+            : fillMessage(locale.tr('Projection de fin de mois : {0}.'), [
+                formatMad(a.projectedEndOfMonth!),
+              ]),
+      Intent.unknown => locale.tr(
+        'Choisissez une question parmi les suggestions.',
+      ),
     };
     return CoachAnswer(
       reply,
@@ -206,7 +236,10 @@ class CoachProvider extends ChangeNotifier {
     );
   }
 
-  Future<void> ask(String text) async {
+  Future<void> ask(
+    String text, {
+    AppLocale locale = const AppLocale('fr'),
+  }) async {
     text = text.trim();
     if (sending || text.isEmpty) {
       return;
@@ -216,7 +249,7 @@ class CoachProvider extends ChangeNotifier {
     }
     networkNotice = null;
     final code = _code;
-    var reply = answer(text);
+    var reply = answer(text, locale: locale);
     if (code != null) {
       final generation = _generation;
       _pending = ChatMessage('user', text);
@@ -231,17 +264,19 @@ class CoachProvider extends ChangeNotifier {
         if (generation != _generation) return;
         if (error is InvalidCoachCode) {
           _code = null;
-          networkNotice =
-              'Accès Cloud expiré. Reconnectez-vous dans les paramètres.';
+          networkNotice = locale.tr(
+            'Accès Cloud expiré. Reconnectez-vous dans les paramètres.',
+          );
         } else {
           final reason = switch (error) {
-            CoachRateLimit() => 'Limite de requêtes atteinte.',
-            TimeoutException() => 'Délai de réponse dépassé.',
-            FormatException() => 'Réponse distante illisible.',
-            CoachUnavailable() => 'Serveur indisponible.',
-            _ => 'Impossible d’obtenir une réponse distante.',
+            CoachRateLimit() => locale.tr('Limite de requêtes atteinte.'),
+            TimeoutException() => locale.tr('Délai de réponse dépassé.'),
+            FormatException() => locale.tr('Réponse distante illisible.'),
+            CoachUnavailable() => locale.tr('Serveur indisponible.'),
+            _ => locale.tr('Impossible d’obtenir une réponse distante.'),
           };
-          networkNotice = '$reason Réponse locale pour cette question.';
+          networkNotice =
+              '$reason ${locale.tr("Réponse locale pour cette question.")}';
         }
       }
       _pending = null;

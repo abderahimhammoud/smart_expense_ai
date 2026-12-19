@@ -44,18 +44,18 @@ void main() {
   });
 
   group('validateDescription', () {
-    test('rejects empty and whitespace-only descriptions', () {
-      expect(Validators.validateDescription(''), isNotNull);
-      expect(Validators.validateDescription('   '), isNotNull);
-      expect(Validators.validateDescription(null), isNotNull);
+    test('allows an optional note', () {
+      expect(Validators.validateDescription(''), isNull);
+      expect(Validators.validateDescription('   '), isNull);
+      expect(Validators.validateDescription(null), isNull);
     });
 
     test('accepts a non-empty description', () {
       expect(Validators.validateDescription('Courses'), isNull);
     });
 
-    test('requires between 3 and 100 characters', () {
-      expect(Validators.validateDescription('ab'), isNotNull);
+    test('accepts short notes up to 100 characters', () {
+      expect(Validators.validateDescription('ab'), isNull);
       expect(Validators.validateDescription('a' * 3), isNull);
       expect(Validators.validateDescription('a' * 100), isNull);
       expect(Validators.validateDescription('a' * 101), isNotNull);

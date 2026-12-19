@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,19 +17,23 @@ class CoachBubble extends StatelessWidget {
     final colors = theme.colorScheme;
     final user = message.role == 'user';
     final source = user
-        ? 'Vous'
+        ? context.tr('Vous')
         : message.source == Source.online
-        ? 'OpenAI · Vérifiez les montants'
-        : 'Analyse locale';
+        ? context.tr('OpenAI · Vérifiez les montants')
+        : context.tr('Analyse locale');
     return Semantics(
       container: true,
       liveRegion: latest && !user,
       child: Align(
-        alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: user
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
         child: FractionallySizedBox(
           widthFactor: user ? 0.82 : 0.94,
           child: Align(
-            alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+            alignment: user
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
             child: Reveal(
               enabled: user || latest,
               child: Container(
@@ -75,15 +81,15 @@ class CoachBubble extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Copier la réponse',
+                            tooltip: context.tr('Copier la réponse'),
                             onPressed: () async {
                               await Clipboard.setData(
                                 ClipboardData(text: message.text),
                               );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Réponse copiée'),
+                                  SnackBar(
+                                    content: Text(context.tr('Réponse copiée')),
                                   ),
                                 );
                               }
@@ -156,8 +162,8 @@ class CoachComposer extends StatelessWidget {
                       }) => currentLength < 250 || compact
                       ? null
                       : Text('$currentLength / $maxLength'),
-                  decoration: const InputDecoration(
-                    hintText: 'Votre question',
+                  decoration: InputDecoration(
+                    hintText: context.tr('Votre question'),
                     isDense: true,
                     contentPadding: EdgeInsets.all(kSpace12),
                   ),
@@ -168,7 +174,7 @@ class CoachComposer extends StatelessWidget {
             ValueListenableBuilder(
               valueListenable: controller,
               builder: (context, v, _) => IconButton.filled(
-                tooltip: 'Envoyer',
+                tooltip: context.tr('Envoyer'),
                 onPressed: busy || v.text.trim().isEmpty ? null : onSend,
                 icon: const Icon(Icons.arrow_upward_rounded),
               ),

@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -88,24 +90,30 @@ class _LearnModeScreenState extends State<LearnModeScreen>
   Widget build(BuildContext context) {
     final allowed = context.watch<CaptureProvider>().allowlist;
     return Scaffold(
-      appBar: brandBar(context, 'Mode apprentissage (5 min)'),
+      appBar: brandBar(context, context.tr('Mode apprentissage (5 min)')),
       body: ListView(
         padding: pageInsets(context),
         children: [
           Text(
-            'Uniquement sur votre propre téléphone. Ne partagez jamais de captures d’écran.',
+            context.tr(
+              'Uniquement sur votre propre téléphone. Ne partagez jamais de captures d’écran.',
+            ),
             style: Theme.of(context).textTheme.titleLarge
                 ?.copyWith(color: Theme.of(context).colorScheme.error),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Pendant cinq minutes, les notifications de toutes les applications peuvent apparaître ici. Le tampon temporaire est effacé à l’arrêt ou en quittant cet écran.',
+          Text(
+            context.tr(
+              'Pendant cinq minutes, les notifications de toutes les applications peuvent apparaître ici. Le tampon temporaire est effacé à l’arrêt ou en quittant cet écran.',
+            ),
           ),
-          if (error != null) Text(error!),
+          if (error != null) Text(context.tr(error!)),
           FilledButton(
             onPressed: running ? stop : start,
             child: Text(
-              running ? 'Arrêter et effacer' : 'Démarrer pendant 5 min',
+              context.tr(
+                running ? 'Arrêter et effacer' : 'Démarrer pendant 5 min',
+              ),
             ),
           ),
           for (final row in entries)
@@ -124,7 +132,9 @@ class _LearnModeScreenState extends State<LearnModeScreen>
                     if (!allowed.contains(row.package))
                       TextButton(
                         onPressed: () => p.configure(package: row.package),
-                        child: const Text('Ajouter ce package à la liste'),
+                        child: Text(
+                          context.tr('Ajouter ce package à la liste'),
+                        ),
                       ),
                   ],
                 ),

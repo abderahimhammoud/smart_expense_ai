@@ -40,6 +40,13 @@ class ExpenseTile extends StatelessWidget {
         ? categoryBackgroundColor(expense.category)
         : categoryColor(expense.category);
 
+    final categoryOnly = expense.description == expense.category;
+    final title = categoryOnly
+        ? context.tr(expense.category)
+        : expense.description;
+    final date = _formatDate(
+      onDetails == null ? expense.date : expense.date.toLocal(),
+    );
     final stacked =
         pastel &&
         MediaQuery.sizeOf(context).width <
@@ -79,13 +86,12 @@ class ExpenseTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      expense.description,
-                      style: theme.textTheme.titleMedium,
-                    ),
+                    Text(title, style: theme.textTheme.titleMedium),
                     const SizedBox(height: 2),
                     Text(
-                      '${_formatDate(onDetails == null ? expense.date : expense.date.toLocal())} • ${context.tr(expense.category)}',
+                      categoryOnly
+                          ? date
+                          : '$date • ${context.tr(expense.category)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -101,7 +107,7 @@ class ExpenseTile extends StatelessWidget {
               ],
               if (onDetails != null)
                 IconButton(
-                  tooltip: 'Détails de ${expense.description}',
+                  tooltip: fillMessage(context.tr('Détails de {0}'), [title]),
                   icon: const Icon(Icons.more_horiz_rounded),
                   onPressed: onDetails,
                 ),

@@ -130,7 +130,7 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
             ),
             const SizedBox(height: kSpace12),
             Text(
-              'Échelle de 0 à ${formatMad(top)}',
+              fillMessage(context.tr('Échelle de 0 à {0}'), [formatMad(top)]),
               style: theme.textTheme.bodySmall,
             ),
             LayoutBuilder(
@@ -227,7 +227,7 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                   children: [
                     if (width > box.maxWidth)
                       Text(
-                        'Faire défiler horizontalement →',
+                        context.tr('Faire défiler horizontalement →'),
                         style: theme.textTheme.bodySmall,
                       ),
                     SingleChildScrollView(
