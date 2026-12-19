@@ -155,6 +155,8 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                                     width: math.min(32, cell * .5),
                                     color: i == index
                                         ? colors.primary
+                                        : colors.brightness == Brightness.dark
+                                        ? colors.onSurfaceVariant
                                         : colors.onSurfaceVariant.withValues(
                                             alpha: .65,
                                           ),

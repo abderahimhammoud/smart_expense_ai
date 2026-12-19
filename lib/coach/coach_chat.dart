@@ -37,6 +37,9 @@ class CoachBubble extends StatelessWidget {
                 padding: const EdgeInsets.all(kSpace16),
                 decoration: BoxDecoration(
                   color: user ? colors.primary : colors.surface,
+                  border: !user && colors.brightness == Brightness.dark
+                      ? Border.all(color: colors.tertiary.withValues(alpha: .4))
+                      : null,
                   borderRadius: AppRadii.card,
                 ),
                 child: Column(
@@ -66,7 +69,11 @@ class CoachBubble extends StatelessWidget {
                           Expanded(
                             child: Text(
                               source,
-                              style: theme.textTheme.labelLarge,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: colors.brightness == Brightness.dark
+                                    ? colors.tertiary
+                                    : null,
+                              ),
                             ),
                           ),
                           IconButton(

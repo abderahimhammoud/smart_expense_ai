@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_spacing.dart';
@@ -30,8 +31,13 @@ abstract final class AppTheme {
     final text = AppTypography.resolve(base.textTheme, colors);
     final ink = colors.onSurface;
     final paper = colors.surface;
+    final dark = brightness == Brightness.dark;
+    final raised = dark ? colors.surfaceContainerHigh : paper;
     final background = colors.surfaceContainerLowest;
     final edge = BorderSide(color: colors.outlineVariant);
+    final controlEdge = dark
+        ? const BorderSide(color: AppColors.darkControl)
+        : edge;
     const pill = StadiumBorder();
     const buttonSize = Size(48, 48);
     const buttonPadding = EdgeInsets.symmetric(
@@ -47,15 +53,48 @@ abstract final class AppTheme {
     );
     final field = OutlineInputBorder(
       borderRadius: AppRadii.field,
-      borderSide: edge,
+      borderSide: controlEdge,
     );
 
     return base.copyWith(
       scaffoldBackgroundColor: background,
       textTheme: text,
+      canvasColor: dark ? paper : base.canvasColor,
+      popupMenuTheme: dark
+          ? PopupMenuThemeData(
+              color: raised,
+              surfaceTintColor: colors.surfaceTint,
+            )
+          : base.popupMenuTheme,
+      menuTheme: dark
+          ? MenuThemeData(
+              style: MenuStyle(backgroundColor: WidgetStatePropertyAll(raised)),
+            )
+          : base.menuTheme,
+      datePickerTheme: dark
+          ? DatePickerThemeData(
+              backgroundColor: raised,
+              headerBackgroundColor: paper,
+              headerForegroundColor: ink,
+            )
+          : base.datePickerTheme,
+      textSelectionTheme: dark
+          ? TextSelectionThemeData(
+              cursorColor: colors.primary,
+              selectionHandleColor: colors.primary,
+              selectionColor: colors.primary.withValues(alpha: .24),
+            )
+          : base.textSelectionTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: background,
         foregroundColor: ink,
+        systemOverlayStyle: dark
+            ? SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: background,
+                systemNavigationBarIconBrightness: Brightness.light,
+              )
+            : null,
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -63,7 +102,7 @@ abstract final class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: paper,
-        elevation: 1,
+        elevation: dark ? 0 : 1,
         shadowColor: AppColors.shadow,
         margin: const EdgeInsets.symmetric(vertical: kSpace4),
         shape: RoundedRectangleBorder(borderRadius: AppRadii.card, side: edge),
@@ -138,6 +177,8 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: paper,
+        errorMaxLines: dark ? 4 : null,
+        suffixIconColor: dark ? colors.onSurfaceVariant : null,
         prefixIconColor: colors.onSurfaceVariant,
         contentPadding: const EdgeInsets.all(kSpace16),
         hintStyle: text.bodyMedium!.copyWith(color: colors.onSurfaceVariant),
@@ -155,8 +196,8 @@ abstract final class AppTheme {
       ),
       chipTheme: base.chipTheme.copyWith(
         shape: pill,
-        side: edge,
-        backgroundColor: paper,
+        side: controlEdge,
+        backgroundColor: raised,
         selectedColor: colors.secondaryContainer,
         checkmarkColor: colors.onSecondaryContainer,
         labelStyle: WidgetStateTextStyle.resolveWith(
@@ -168,14 +209,14 @@ abstract final class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: paper,
+        backgroundColor: raised,
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.card),
         titleTextStyle: text.titleLarge,
         contentTextStyle: text.bodyMedium,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: paper,
-        modalBackgroundColor: paper,
+        backgroundColor: raised,
+        modalBackgroundColor: raised,
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheet),
         dragHandleColor: colors.outline,
       ),

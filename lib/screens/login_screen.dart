@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -57,9 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            auth.errorMessage ?? 'Erreur lors de la connexion.',
-          ),
+          content: Text(auth.errorMessage ?? 'Erreur lors de la connexion.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -94,12 +91,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                       'Bienvenue sur FinFloussi',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
 
                     const SizedBox(height: 8),
@@ -142,6 +135,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         prefixIcon: const Icon(Icons.lock_outline),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Afficher le mot de passe'
+                              : 'Masquer le mot de passe',
                           onPressed: () {
                             setState(() {
                               _obscurePassword = !_obscurePassword;
@@ -165,8 +161,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     const SizedBox(height: 24),
 
-                    SizedBox(
-                      height: 50,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 50),
                       child: ElevatedButton(
                         onPressed: auth.isLoading ? null : _login,
                         child: auth.isLoading
@@ -183,20 +179,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     const SizedBox(height: 20),
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Flexible(
-                          child: Text("Vous n'avez pas de compte ?"),
-                        ),
+                        const Text("Vous n'avez pas de compte ?"),
                         TextButton(
                           onPressed: auth.isLoading
                               ? null
                               : () {
-                                  Navigator.pushNamed(
-                                    context,
-                                    '/register',
-                                  );
+                                  Navigator.pushNamed(context, '/register');
                                 },
                           child: const Text('Créer un compte'),
                         ),

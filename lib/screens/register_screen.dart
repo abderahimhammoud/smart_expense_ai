@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -81,9 +80,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Créer un compte'),
-      ),
+      appBar: AppBar(title: const Text('Créer un compte')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -106,12 +103,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Text(
                       'Rejoignez FinFloussi',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
 
                     const SizedBox(height: 8),
@@ -192,6 +185,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         prefixIcon: const Icon(Icons.lock_outline),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Afficher le mot de passe'
+                              : 'Masquer le mot de passe',
                           onPressed: () {
                             setState(() {
                               _obscurePassword = !_obscurePassword;
@@ -228,6 +224,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         prefixIcon: const Icon(Icons.lock_reset_outlined),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
+                          tooltip: _obscureConfirmPassword
+                              ? 'Afficher le mot de passe'
+                              : 'Masquer le mot de passe',
                           onPressed: () {
                             setState(() {
                               _obscureConfirmPassword =
@@ -252,8 +251,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     const SizedBox(height: 24),
 
-                    SizedBox(
-                      height: 50,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 50),
                       child: ElevatedButton(
                         onPressed: auth.isLoading ? null : _register,
                         child: auth.isLoading
@@ -274,9 +273,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       onPressed: auth.isLoading
                           ? null
                           : () => Navigator.pop(context),
-                      child: const Text(
-                        "J'ai déjà un compte : Connexion",
-                      ),
+                      child: const Text("J'ai déjà un compte : Connexion"),
                     ),
                   ],
                 ),
