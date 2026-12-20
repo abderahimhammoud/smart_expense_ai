@@ -1,480 +1,377 @@
-import '../widgets/brand.dart';
+import '../language.dart';
+import '../widgets/financial_overview_card.dart';
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../providers/budget_provider.dart';
+import '../services/budget_calc.dart';
+import '../services/projection.dart';
+import '../services/monthly_insights.dart';
+import 'insights_screen.dart';
+import '../services/statistics_period.dart';
 import '../services/stats_service.dart';
 import '../theme/app_theme.dart';
-import '../theme/category_style.dart';
 import '../utils/formatters.dart';
+import '../widgets/brand.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/section_header.dart';
-import '../widgets/spending_panel.dart';
+import '../widgets/expense_donut_chart.dart';
+import '../widgets/month_chart.dart';
+import '../widgets/period_comparison_card.dart';
+import '../widgets/statistics_period_selector.dart';
+import '../widgets/statistics_summary_card.dart';
+import '../widgets/spending_report.dart';
+import 'expenses_screen.dart';
+import 'expenses_form_screen.dart';
 
 class StatsScreen extends StatefulWidget {
-  const StatsScreen({super.key});
-
+  const StatsScreen({super.key, this.initialMonth});
+  final DateTime? initialMonth;
   @override
   State<StatsScreen> createState() => _StatsScreenState();
 }
 
+enum _Section {
+  overview('Aperçu'),
+  trends('Tendances'),
+  compare('Comparer');
+
+  const _Section(this.label);
+  final String label;
+}
+
 class _StatsScreenState extends State<StatsScreen> {
-  late String _monthA;
-  late String _monthB;
-
-  @override
-  void initState() {
-    super.initState();
-
-    final now = DateTime.now();
-
-    _monthB = monthKey(now);
-    _monthA = monthKey(DateTime(now.year, now.month - 1, 1));
-  }
-
-  // Generate the current month and the previous 23 months.
-  List<String> get _availableMonths {
-    final now = DateTime.now();
-
-    return List.generate(
-      24,
-      (index) => monthKey(DateTime(now.year, now.month - index, 1)),
-    );
-  }
+  late StatisticsPeriod period = StatisticsPeriod.calendar(
+    PeriodKind.month,
+    widget.initialMonth ?? DateTime.now(),
+  );
+  StatisticsPeriod? reference;
+  _Section section = _Section.overview;
 
   @override
   Widget build(BuildContext context) {
-    final expenseProvider = context.watch<ExpenseProvider>();
-
-    // Selected month's expenses.
-    final expenses = expenseProvider.expensesOfMonth(_monthB);
-
-    // Calculate category totals using StatsService.
-    final categoryTotals = StatsService.totalsByCategory(expenses);
-
-    final categories = categoryTotals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    // Calculate the general total using StatsService.
-    final total = StatsService.total(expenses);
-
-    // Expenses for the two comparison periods.
-    final expensesA = expenseProvider.expensesOfMonth(_monthA);
-    final expensesB = expenseProvider.expensesOfMonth(_monthB);
-
-    // Compare periods using StatsService.
-    final comparisons = StatsService.comparePeriods(expensesA, expensesB)
-      ..sort((a, b) {
-        final amountA = a.amountA > a.amountB ? a.amountA : a.amountB;
-
-        final amountB = b.amountA > b.amountB ? b.amountA : b.amountB;
-
-        return amountB.compareTo(amountA);
-      });
-
-    return Scaffold(
-      appBar: brandBar(context, 'Statistiques'),
-      body: ListView(
-        padding: pageInsets(context),
-        children: [
-          // 1. MONTH SELECTION
-          const SectionHeader('Vue générale'),
-
-          _buildMonthSelector(
-            label: 'Mois analysé',
-            selectedMonth: _monthB,
-            onChanged: (value) {
-              setState(() {
-                _monthB = value;
-              });
-            },
+    if (context.watch<BudgetVisibility?>()?.hidden == true) {
+      return HiddenAmountsScreen(context.tr('Statistiques'));
+    }
+    final today = DateTime.now();
+    final all = context.watch<ExpenseProvider>().all;
+    final budgets = context.watch<BudgetProvider?>();
+    final current = PeriodStats(period, all, today);
+    final previous = PeriodStats(period.shift(-1), all, today);
+    final a = reference == null
+        ? previous
+        : PeriodStats(reference!, all, today);
+    final rows = StatsService.comparePeriods(a.expenses, current.expenses)
+      ..sort(
+        (x, y) => math
+            .max(y.amountA, y.amountB)
+            .compareTo(math.max(x.amountA, x.amountB)),
+      );
+    final monthly = period.kind == PeriodKind.month;
+    final key = monthKey(period.start);
+    final budget = monthly && budgets != null
+        ? budgets.infoFor(key, current.total)
+        : BudgetCalc.calculate(limit: null, spent: current.total);
+    final projection = monthly && key == monthKey(today)
+        ? projectedEndOfMonth(spent: current.total, today: today, monthKey: key)
+        : null;
+    final theme = Theme.of(context);
+    final includesToday =
+        !period.start.isAfter(today) &&
+        !period.end.isBefore(DateUtils.dateOnly(today));
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatisticsSummaryCard(
+          stats: current,
+          previous: a,
+          monthlyLimit: budget.limit,
+        ),
+        const SizedBox(height: kSpace16),
+        if (section == _Section.compare) ...[
+          PeriodComparisonCard(
+            a: a,
+            b: current,
+            rows: rows,
+            changeA: (p) => setState(() => reference = p),
+            changeB: (p) => setState(() {
+              reference = a.period;
+              period = p;
+            }),
           ),
-
-          const SizedBox(height: kSpace16),
-
-          // 2. GENERAL TOTAL
-          SpendingPanel(
-            total: total,
-            categories: [
-              if (total > 0)
-                for (final entry in categories)
-                  (categoryColor(entry.key), entry.value / total),
-            ],
-          ),
-
-          const SizedBox(height: kSpace16),
-
-          // 3. CATEGORY STATISTICS
-          const SectionHeader('Dépenses par catégorie'),
-
-          if (expenses.isEmpty)
-            const EmptyState(
+          if (rows.isNotEmpty || budget.hasBudget) ...[
+            const SizedBox(height: kSpace16),
+            _Analysis(
+              current: current,
+              a: a,
+              rows: rows,
+              budget: budget,
+              projection: projection,
+            ),
+          ],
+        ] else if (current.expenses.isEmpty)
+          Card(
+            child: EmptyState(
               icon: Icons.bar_chart,
-              message: 'Aucune dépense pour ce mois.',
-            )
-          else ...[
-            Text(
-              '${categories.length} catégories',
-              style: Theme.of(context).textTheme.bodySmall,
+              message: all.isEmpty
+                  ? context.tr('Aucune dépense enregistrée.')
+                  : context.tr('Aucune dépense pour cette période.'),
+              actionLabel: includesToday
+                  ? context.tr('Ajouter une dépense')
+                  : context.tr('Revenir à la période actuelle'),
+              onAction: includesToday
+                  ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ExpensesFormScreen(),
+                      ),
+                    )
+                  : () => setState(() {
+                      reference = null;
+                      period = StatisticsPeriod.calendar(
+                        period.kind == PeriodKind.custom
+                            ? PeriodKind.month
+                            : period.kind,
+                        today,
+                      );
+                    }),
             ),
-
-            const SizedBox(height: kSpace8),
-
-            ...categories.map(
-              (category) => _buildCategoryCard(category, total),
-            ),
-          ],
-
-          const SizedBox(height: kSpace16),
-
-          // 4. PERIOD COMPARISON
-          const SectionHeader('Comparaison des périodes'),
-
-          _buildComparisonSection(comparisons, expensesA, expensesB),
-
-          const SizedBox(height: kSpace24),
-        ],
-      ),
-    );
-  }
-
-  // MONTH SELECTOR
-  Widget _buildMonthSelector({
-    required String label,
-    required String selectedMonth,
-    required ValueChanged<String> onChanged,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.titleSmall),
-
-            const SizedBox(height: kSpace8),
-
-            DropdownButtonFormField<String>(
-              key: ValueKey(selectedMonth),
-              initialValue: selectedMonth,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.calendar_month),
+          )
+        else if (section == _Section.trends)
+          ExpenseTrendChart(stats: current)
+        else ...[
+          if (monthly)
+            InsightLink(
+              insights: MonthlyInsights(
+                all,
+                period.start,
+                today,
+                budgets?.userId == context.read<ExpenseProvider>().userId
+                    ? budgets?.categoryLimits(key) ?? const {}
+                    : const {},
               ),
-              items: _availableMonths.map((month) {
-                return DropdownMenuItem<String>(
-                  value: month,
-                  child: Text(monthLabel(month)),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  onChanged(value);
-                }
-              },
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // CATEGORY CARD
-  Widget _buildCategoryCard(MapEntry<String, double> category, double total) {
-    final theme = Theme.of(context);
-
-    final name = category.key;
-    final amount = category.value;
-
-    // Prevent division by zero.
-    final percentage = total > 0 ? (amount / total) * 100 : 0.0;
-
-    final ratio = (percentage / 100).clamp(0.0, 1.0);
-    final color = categoryColor(name);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: kSpace8),
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(categoryIcon(name), color: color),
-                    const SizedBox(width: kSpace8),
-                    Flexible(
-                      child: Text(name, style: theme.textTheme.titleMedium),
+          const SizedBox(height: kSpace8),
+          Text(
+            '${context.tr('Dépenses par catégorie')} · ${current.categories.length}',
+            style: theme.textTheme.titleLarge,
+          ),
+          Text(
+            context.tr('Sélectionnez une catégorie pour simuler une économie.'),
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: kSpace8),
+          ExpenseDonutChart(
+            key: ValueKey((period.start, period.end)),
+            categories: current.categories,
+            total: current.total,
+            showProgress: true,
+            categoryAction: (entry) => SavingsPreview(
+              category: entry,
+              onOpen: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ExpensesScreen(
+                    initialRange: DateTimeRange(
+                      start: current.period.start,
+                      end: current.period.end,
                     ),
-                  ],
-                ),
-
-                Text(
-                  formatMad(amount),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    initialCategory: entry.key,
                   ),
                 ),
-              ],
+              ),
             ),
-
-            const SizedBox(height: kSpace16),
-
-            Row(
-              children: [
-                Expanded(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: ratio),
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 580),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, value, _) => LinearProgressIndicator(
-                      value: value,
-                      minHeight: 9,
-                      color: color,
-                      backgroundColor:
-                          theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                Text(
-                  '${percentage.toStringAsFixed(1).replaceAll('.', ',')}%',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // COMPARISON SECTION
-  Widget _buildComparisonSection(
-    List<ComparisonRow> comparisons,
-    List<dynamic> expensesA,
-    List<dynamic> expensesB,
-  ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Choisissez deux périodes',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-
-            const SizedBox(height: kSpace16),
-
-            _buildMonthSelector(
-              label: 'Période A',
-              selectedMonth: _monthA,
-              onChanged: (value) {
-                setState(() {
-                  _monthA = value;
-                });
-              },
-            ),
-
-            const SizedBox(height: kSpace8),
-
-            _buildMonthSelector(
-              label: 'Période B',
-              selectedMonth: _monthB,
-              onChanged: (value) {
-                setState(() {
-                  _monthB = value;
-                });
-              },
-            ),
-
-            const SizedBox(height: kSpace16),
-
-            Text(
-              '${monthLabel(_monthA)}  →  ${monthLabel(_monthB)}',
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: kSpace16),
-
-            if (comparisons.isEmpty)
-              const EmptyState(
-                icon: Icons.compare_arrows,
-                message: 'Aucune dépense à comparer pour ces périodes.',
-              )
-            else ...[
-              _buildComparisonTable(comparisons),
-
-              const SizedBox(height: kSpace16),
-
-              _buildComparisonSynthesis(comparisons),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  // COMPARISON TABLE
-  Widget _buildComparisonTable(List<ComparisonRow> comparisons) {
-    final theme = Theme.of(context);
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        headingRowColor: WidgetStatePropertyAll(
-          theme.colorScheme.primary.withValues(alpha: .07),
-        ),
-        columnSpacing: 18,
-        horizontalMargin: 8,
-        columns: const [
-          DataColumn(label: Text('Catégorie')),
-          DataColumn(label: Text('A')),
-          DataColumn(label: Text('B')),
-          DataColumn(label: Text('Delta')),
-          DataColumn(label: Text('Delta %')),
+          ),
         ],
-        rows: comparisons.map((row) {
-          final isIncrease = row.delta > 0;
-          final isDecrease = row.delta < 0;
-
-          final color = isIncrease
-              ? theme.colorScheme.error
-              : isDecrease
-              ? theme.colorScheme.budgetSuccess
-              : Colors.grey;
-
-          final icon = isIncrease
-              ? Icons.arrow_upward
-              : isDecrease
-              ? Icons.arrow_downward
-              : Icons.remove;
-
-          final percentage = row.deltaPct == null
-              ? '—'
-              : '${row.deltaPct! > 0 ? '+' : ''}${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')}%';
-
-          return DataRow(
-            cells: [
-              DataCell(Text(row.category, style: theme.textTheme.bodySmall)),
-
-              DataCell(Text(formatMad(row.amountA))),
-
-              DataCell(Text(formatMad(row.amountB))),
-
-              DataCell(
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, color: color, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      formatMad(row.delta.abs()),
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
+      ],
+    );
+    return Scaffold(
+      appBar: brandBar(
+        context,
+        context.tr('Statistiques'),
+        actions: [
+          IconButton(
+            tooltip: context.tr('Rapport de dépenses'),
+            icon: const Icon(Icons.summarize_outlined),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              showDragHandle: true,
+              sheetAnimationStyle: AppMotion.overlay(context),
+              builder: (_) => SpendingReport(stats: current, budget: budget),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            kSpace16,
+            kSpace8,
+            kSpace16,
+            kSpace32,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 840),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 540),
+                      child: StatisticsPeriodSelector(
+                        period: period,
+                        onChanged: (p) => setState(() {
+                          period = p;
+                          reference = null;
+                        }),
                       ),
                     ),
-                  ],
-                ),
-              ),
-
-              DataCell(
-                Text(
-                  percentage,
-                  style: TextStyle(color: color, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  // AUTOMATIC SYNTHESIS
-  Widget _buildComparisonSynthesis(List<ComparisonRow> comparisons) {
-    final theme = Theme.of(context);
-
-    final increases = comparisons.where((row) => row.delta > 0).toList()
-      ..sort((a, b) => b.delta.compareTo(a.delta));
-
-    final decreases = comparisons.where((row) => row.delta < 0).toList()
-      ..sort((a, b) => a.delta.compareTo(b.delta));
-
-    String message;
-    Color color;
-    IconData icon;
-
-    if (increases.isNotEmpty) {
-      final row = increases.first;
-
-      if (row.deltaPct == null) {
-        message =
-            'Nouvelle dépense en ${row.category} : ${formatMad(row.amountB)}.';
-      } else {
-        message =
-            'Vous dépensez ${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')}% de plus en ${row.category}.';
-      }
-
-      color = theme.colorScheme.error;
-      icon = Icons.trending_up;
-    } else if (decreases.isNotEmpty) {
-      final row = decreases.first;
-
-      message =
-          'Vous dépensez ${row.deltaPct!.abs().toStringAsFixed(1).replaceAll('.', ',')}% de moins en ${row.category}.';
-
-      color = theme.colorScheme.budgetSuccess;
-      icon = Icons.trending_down;
-    } else {
-      message = 'Vos dépenses sont stables entre ces deux périodes.';
-      color = theme.colorScheme.onSurfaceVariant;
-      icon = Icons.trending_flat;
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(kSpace16),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color),
-
-          const SizedBox(width: kSpace8),
-
-          Expanded(
-            child: Text(
-              message,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
+                  ),
+                  const SizedBox(height: kSpace8),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final stacked =
+                          constraints.maxWidth <
+                          MediaQuery.textScalerOf(context).scale(280);
+                      final buttons = [
+                        for (final item in _Section.values)
+                          Semantics(
+                            selected: section == item,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                foregroundColor: section == item
+                                    ? theme.colorScheme.onPrimary
+                                    : theme.colorScheme.onSurface,
+                                backgroundColor: section == item
+                                    ? theme.colorScheme.primary
+                                    : null,
+                              ),
+                              onPressed: () => setState(() => section = item),
+                              child: Text(
+                                context.tr(item.label),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                      ];
+                      return Material(
+                        color: theme.colorScheme.surface,
+                        borderRadius: AppRadii.card,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: stacked
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: buttons,
+                                )
+                              : Row(
+                                  children: [
+                                    for (final button in buttons)
+                                      Expanded(child: button),
+                                  ],
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: kSpace12),
+                  content,
+                ],
               ),
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Analysis extends StatelessWidget {
+  const _Analysis({
+    required this.current,
+    required this.a,
+    required this.rows,
+    required this.budget,
+    required this.projection,
+  });
+  final PeriodStats current, a;
+  final List<ComparisonRow> rows;
+  final BudgetInfo budget;
+  final double? projection;
+  @override
+  Widget build(BuildContext context) {
+    final changes = rows.where((r) => r.delta != 0).toList()
+      ..sort((x, y) => y.delta.abs().compareTo(x.delta.abs()));
+    final main = current.categories.firstOrNull;
+    final peak = current.peak;
+    final notes = [
+      if (main != null)
+        '${context.tr('Premier poste')} · ${context.tr(main.key)} (${formatMad(main.value)}).',
+      if (peak != null)
+        '${context.tr('Pic du')} ${formatDate(peak.key)} · ${formatMad(peak.value)}.',
+      if (rows.isNotEmpty)
+        '${context.tr('De')} ${context.month(a.period.label)} ${context.tr('à')} ${context.month(current.period.label)} · ${signedMad(current.total - a.total)}.',
+      if (rows.isNotEmpty && changes.isEmpty)
+        context.tr('Vos dépenses sont stables entre ces deux périodes.'),
+      for (final row in [
+        changes.where((r) => r.delta > 0).firstOrNull,
+        changes.where((r) => r.delta < 0).firstOrNull,
+      ].nonNulls)
+        if (row.amountA == 0)
+          '${context.tr('Nouveau poste par rapport à A')} · ${context.tr(row.category)}, ${formatMad(row.amountB)}.'
+        else
+          '${context.tr(row.category)} · ${signedMad(row.delta)} (${changeLabel(row.amountB, row.amountA)}).',
+      if (budget.hasBudget)
+        '${context.tr('Budget de')} ${formatMad(budget.limit!)} · ${switch (budget.status) {
+          BudgetStatus.exceeded => context.tr('dépassé'),
+          BudgetStatus.warning => context.tr('80 à 100 % utilisés'),
+          BudgetStatus.ok => context.tr('moins de 80 % utilisés'),
+          BudgetStatus.none => "",
+        }}.',
+      if (projection != null)
+        '${context.tr('Estimation en fin de mois au rythme actuel')} · ${formatMad(projection!)}.',
+      if (projection != null &&
+          budget.hasBudget &&
+          !budget.isExceeded &&
+          projection! > budget.limit!)
+        context.tr(
+          'Le rythme actuel pourrait entraîner un dépassement du budget.',
+        ),
+    ];
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.ai,
+        borderRadius: AppRadii.card,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace20),
+        child: DefaultTextStyle(
+          style: Theme.of(context).textTheme.bodyMedium!
+              .copyWith(color: AppColors.ink),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('Analyse automatique'),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: AppColors.ink),
+              ),
+              for (final note in notes) ...[
+                const SizedBox(height: kSpace12),
+                Text(note),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

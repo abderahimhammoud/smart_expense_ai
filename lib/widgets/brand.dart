@@ -2,8 +2,26 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+export '../theme/app_motion.dart' show Reveal;
+
 const gold = Color(0xFFFFB21A);
 const cyan = Color(0xFF53E6FF);
+
+class FinFloussiArtwork extends StatelessWidget {
+  const FinFloussiArtwork({super.key, required this.size});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Image.asset(
+      'assets/finfloussi_icon.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      cacheWidth: size <= 52 ? 144 : 640,
+      excludeFromSemantics: true,
+    ),
+  );
+}
 
 class BrandSurface extends StatelessWidget {
   const BrandSurface({super.key, required this.child, this.phase = 0});
@@ -15,7 +33,7 @@ class BrandSurface extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF06143D), Color(0xFF073F8C), Color(0xFF071B49)],
+        colors: [Color(0xFF142450), Color(0xFF283E9F), Color(0xFF324DBE)],
       ),
     ),
     child: ClipRect(
@@ -24,32 +42,29 @@ class BrandSurface extends StatelessWidget {
   );
 }
 
-AppBar brandBar(BuildContext context, String title) {
+AppBar brandBar(BuildContext context, String title, {List<Widget>? actions}) {
   final back = Navigator.canPop(context);
   return AppBar(
-    toolbarHeight: 68,
-    flexibleSpace: const BrandSurface(child: SizedBox.expand()),
+    toolbarHeight: back ? 60 : 64,
+    actions: actions,
+
     leading: back
         ? null
-        : Padding(
-            padding: const EdgeInsets.only(left: 16),
-            child: Image.asset(
-              'assets/finfloussi_icon.png',
-              cacheWidth: 144,
-              excludeFromSemantics: true,
-            ),
+        : const Padding(
+            padding: EdgeInsetsDirectional.only(start: 16),
+            child: FinFloussiArtwork(size: 40),
           ),
     title: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!back && MediaQuery.textScalerOf(context).scale(14) < 20)
-          const Text(
+          Text(
             'FinFloussi',
             style: TextStyle(
-              color: cyan,
+              color: Theme.of(context).colorScheme.primary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1,
+              letterSpacing: .5,
             ),
           ),
         FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
@@ -60,29 +75,7 @@ AppBar brandBar(BuildContext context, String title) {
 
 EdgeInsets pageInsets(BuildContext context, {double bottom = 24}) {
   final side = math.max(16.0, (MediaQuery.sizeOf(context).width - 760) / 2);
-  return EdgeInsets.fromLTRB(side, 16, side, bottom);
-}
-
-class Reveal extends StatelessWidget {
-  const Reveal({super.key, required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 360),
-      tween: Tween(begin: 0, end: 1),
-      curve: Curves.easeOutCubic,
-      child: child,
-      builder: (_, t, content) => Opacity(
-        opacity: .45 + .55 * t,
-        child: Transform.translate(
-          offset: Offset(0, 14 * (1 - t)),
-          child: content,
-        ),
-      ),
-    );
-  }
+  return EdgeInsets.fromLTRB(side, 8, side, bottom);
 }
 
 class _FinFloussiBackdrop extends CustomPainter {
@@ -94,7 +87,7 @@ class _FinFloussiBackdrop extends CustomPainter {
     final blobs = [
       (Offset(.12, .18), .35, const Color(0xFF08D9F5)),
       (Offset(.88, .78), .42, const Color(0xFF174DFF)),
-      (Offset(.82, .16), .22, const Color(0xFFFFA51F)),
+      (Offset(.82, .16), .22, const Color(0xFF757FFF)),
     ];
     for (var i = 0; i < blobs.length; i++) {
       final (origin, radius, color) = blobs[i];

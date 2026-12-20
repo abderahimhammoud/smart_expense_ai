@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_expense_ai/models/expense.dart';
 import 'package:smart_expense_ai/utils/expense_filters.dart';
@@ -103,6 +104,112 @@ void main() {
         sort: SortOrder.dateAsc,
       ).map((e) => e.id).toList();
       expect(result, ['4', '5']);
+    });
+  });
+
+  group('applyFilters — catégorie et période (M3-07)', () {
+    List<String> categoryIds(String? category) =>
+        applyFilters(expenses, category: category).map((e) => e.id).toList();
+
+    List<String> rangeIds(DateTimeRange range) =>
+        applyFilters(expenses, range: range).map((e) => e.id).toList();
+
+    test('filtre par catégorie', () {
+      expect(categoryIds('Transport'), ['5', '4', '1']);
+      expect(categoryIds('Alimentation'), ['2']);
+      expect(categoryIds('Loisirs'), isEmpty);
+    });
+
+    test('catégorie vide ou nulle retourne tout', () {
+      expect(categoryIds(null), ids(SortOrder.dateDesc));
+      expect(categoryIds(''), ids(SortOrder.dateDesc));
+    });
+
+    test('filtre par période (mois de décembre 2026)', () {
+      expect(rangeIds(monthRange(DateTime(2026, 12, 15))), [
+        '2',
+        '5',
+        '4',
+        '3',
+      ]);
+    });
+
+    test('la date de fin de la plage est incluse', () {
+      final range = DateTimeRange(
+        start: DateTime(2026, 12, 9),
+        end: DateTime(2026, 12, 10),
+      );
+      expect(rangeIds(range), ['2', '5']);
+    });
+
+    test('monthRange couvre tout le mois', () {
+      final range = monthRange(DateTime(2026, 2, 10));
+      expect(range.start, DateTime(2026, 2, 1));
+      expect(range.end.day, 28);
+      expect(range.end.hour, 23);
+      expect(range.end.minute, 59);
+    });
+
+    test('previousMonthRange retourne le mois précédent', () {
+      final range = previousMonthRange(DateTime(2026, 1, 15));
+      expect(range.start, DateTime(2025, 12, 1));
+      expect(range.end.year, 2025);
+      expect(range.end.month, 12);
+      expect(range.end.day, 31);
+    });
+
+    test('T14 : catégorie + période + recherche combinées', () {
+      final local = [
+        Expense(
+          id: 'a',
+          description: 'Bus',
+          category: 'Transport',
+          date: DateTime(2026, 11, 15),
+          amountMad: 10,
+        ),
+        Expense(
+          id: 'b',
+          description: 'Taxi',
+          category: 'Transport',
+          date: DateTime(2026, 12, 5),
+          amountMad: 40,
+        ),
+        Expense(
+          id: 'c',
+          description: 'Bus',
+          category: 'Alimentation',
+          date: DateTime(2026, 11, 20),
+          amountMad: 5,
+        ),
+        Expense(
+          id: 'd',
+          description: 'Train',
+          category: 'Transport',
+          date: DateTime(2026, 11, 2),
+          amountMad: 150,
+        ),
+      ];
+
+      final result = applyFilters(
+        local,
+        query: 'bus',
+        category: 'Transport',
+        range: monthRange(DateTime(2026, 11, 1)),
+      );
+
+      expect(result.map((e) => e.id).toList(), ['a']);
+      expect(result.length, 1);
+    });
+
+    test('ne modifie pas la liste source avec catégorie et période', () {
+      final copy = List<Expense>.from(expenses);
+      applyFilters(
+        expenses,
+        category: 'Transport',
+        range: monthRange(DateTime(2026, 12, 1)),
+        sort: SortOrder.amountAsc,
+      );
+      expect(expenses, copy);
     });
   });
 }

@@ -1,34 +1,28 @@
 import 'package:flutter/material.dart';
 
-// Returns the color associated with an expense category.
-Color categoryColor(String name) {
-  switch (name) {
-    case 'Transport':
-      return const Color(0xFF2563EB);
+import 'app_colors.dart';
 
-    case 'Alimentation':
-      return const Color(0xFFEA580C);
+// Les vues historiques utilisent categoryColor pour les libellés, pictogrammes
+// et barres sur fond clair. Les pastels sont réservés aux fonds.
+const _palette = <String, ({Color background, Color accent})>{
+  'Alimentation': (background: Color(0xFFFFB99A), accent: Color(0xFFB44B1D)),
+  'Transport': (background: Color(0xFFB5EAF5), accent: Color(0xFF0B738B)),
+  'Études': (background: AppColors.lime, accent: Color(0xFF447531)),
+  'Logement': (background: AppColors.ai, accent: Color(0xFF7753C4)),
+  'Santé': (background: Color(0xFFF9BED1), accent: Color(0xFFBB3562)),
+  'Loisirs': (background: Color(0xFFFCEB99), accent: Color(0xFF8E6600)),
+  'Communication': (background: Color(0xFFC7E1FF), accent: Color(0xFF326DD1)),
+};
 
-    case 'Études':
-      return const Color(0xFF7C3AED);
+/// Couleur du texte et des icônes posés directement sur un fond pastel.
+const categoryForegroundColor = AppColors.ink;
 
-    case 'Logement':
-      return const Color(0xFF0F766E);
+Color categoryBackgroundColor(String name) =>
+    _palette[name]?.background ?? AppColors.border;
 
-    case 'Loisirs':
-      return const Color(0xFFDB2777);
-
-    case 'Santé':
-      return const Color(0xFFDC2626);
-
-    case 'Communication':
-      return const Color(0xFF0891B2);
-
-    case 'Autres':
-    default:
-      return const Color(0xFF64748B);
-  }
-}
+/// Accent des pictogrammes et graphiques existants sur surface neutre.
+Color categoryColor(String name) =>
+    _palette[name]?.accent ?? const Color(0xFF707070);
 
 // Returns the icon associated with an expense category.
 IconData categoryIcon(String name) {

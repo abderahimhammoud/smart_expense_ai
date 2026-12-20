@@ -8,6 +8,7 @@ import 'package:smart_expense_ai/providers/expense_provider.dart';
 import 'package:smart_expense_ai/screens/dashboard_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_screen.dart';
 import 'package:smart_expense_ai/screens/home_shell.dart';
+import 'package:smart_expense_ai/widgets/modern_bottom_nav.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
 import 'package:smart_expense_ai/widgets/empty_state.dart';
@@ -51,7 +52,7 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(scale)),
               child: shell
                   ? const HomeShell()
-                  : DashboardScreen(onSeeAll: onSeeAll ?? () {}),
+                  : DashboardScreen(onSeeAll: (_) => onSeeAll?.call()),
             ),
           ),
         ),
@@ -119,7 +120,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ExpensesScreen), findsOneWidget);
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<ModernBottomNav>(find.byType(ModernBottomNav))
+          .selectedIndex,
       1,
     );
     expect(visible(tester), [item(1)]);
@@ -180,11 +183,11 @@ void main() {
     },
   );
 
-  testWidgets('ExpenseTile affiche les détails sans action de modification', (
+  testWidgets('ExpenseTile affiche les détails et permet la modification', (
     tester,
   ) async {
     await showDashboard(tester, [item(2)]);
-    expect(tester.widget<ExpenseTile>(tiles).onTap, isNull);
+    expect(tester.widget<ExpenseTile>(tiles).onTap, isNotNull);
     expect(find.widgetWithText(ExpenseTile, 'Trajet 2'), findsOneWidget);
     expect(find.widgetWithText(ExpenseTile, '2,25 MAD'), findsOneWidget);
     expect(
@@ -229,11 +232,13 @@ void main() {
     expect(find.byType(ExpensesScreen), findsOneWidget);
     expect(find.byType(HomeShell), findsOneWidget);
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<ModernBottomNav>(find.byType(ModernBottomNav))
+          .selectedIndex,
       1,
     );
     expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(tiles, findsNWidgets(2));
+    expect(visible(tester), [previous]);
     provider.update(previous.copyWith(description: 'Billet modifié'));
     await tester.tap(find.text('Accueil'));
     await tester.pumpAndSettle();

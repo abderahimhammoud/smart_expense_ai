@@ -1,240 +1,28 @@
-# SmartExpense AI — Architecture
+# Architecture de FinFloussi
 
-## 1. Présentation
+`lib/main.dart` construit les services avec Provider. `AuthDataSync` charge les dépenses, budgets, règles et réglages du Coach pour le profil actif. Wallet change de profil après le chargement du journal. Le scanner tente ensuite de récupérer les opérations interrompues.
 
-Ce document décrit l'architecture des modèles et des Providers utilisés dans SmartExpense AI.
+`lib/routes.dart` distribue les écrans. `HomeShell` conserve les onglets. La route de saisie accepte une dépense existante, une date, un brouillon Wallet ou un reçu. En mode brouillon, la validation renvoie la dépense au module appelant pour enregistrement.
 
-L'application utilise Flutter et le package `provider` pour gérer l'état des données avec `ChangeNotifier`.
+| Couche | Responsabilité |
+| --- | --- |
+| `lib/screens`, `lib/widgets`, `lib/theme` | Navigation, formulaires et identité visuelle |
+| `lib/providers` | État du profil, journal, budgets, règles et échéances |
+| `lib/services` | Calculs, classification, synchronisation et sauvegarde |
+| `lib/database`, `lib/repositories` | Schéma SQLite, migrations et suivi des changements |
+| `lib/coach`, `lib/photo_expense`, `lib/wallet_capture` | Outils facultatifs |
+| `android/app/src/main/kotlin` | Documents, dictée, rappels et notifications |
+| `server` | Serveur Node.js, base des comptes et appels distants |
 
-Les Providers permettent de partager les données entre les différents écrans de l'application.
+## Stockage local
 
-## 2. Architecture des dossiers
+La base `smart_expense_ai.db` utilise le schéma 7 avec clés étrangères. Le profil invité porte l’identifiant `local`. Les copies de comptes distants utilisent le préfixe `cloud:`.
 
-```text
-lib/
-├── models/
-│   ├── expense.dart
-│   ├── budget.dart
-│   ├── category_rule.dart
-│   ├── classification_result.dart
-│   └── app_category.dart
-│
-├── providers/
-│   ├── expense_provider.dart
-│   ├── budget_provider.dart
-│   └── rules_provider.dart
-│
-├── screens/
-├── services/
-├── widgets/
-├── utils/
-├── theme/
-└── main.dart
+- `expenses`, `budgets` et `category_rules` alimentent la synchronisation. Les deux premières tables conservent les montants en MAD. Les comparaisons de budget et les agrégations statistiques utilisent les centimes.
+- `category_limits` et `savings_goals` stockent les montants en centimes. `budget_renewal` mémorise le dernier mois de reconduction.
+- `financial_settings` contient les échéanciers et réglages du Coach par profil. `PlanStorage` reprend les anciennes préférences déjà rattachées au profil. La suppression de l’utilisateur entraîne la suppression de ces lignes.
+- Langue et thème restent sur l’appareil. Wallet conserve séparément les événements traités et la file Android. Les anciennes clés communes sans propriétaire identifiable ne sont pas attribuées automatiquement.
 
-docs/
-└── architecture.md
-```
+Le [fichier de récupération](recovery.md) lit les sept tables financières dans une transaction. Les colonnes sont définies dans `lib/services/ledger_backup.dart`. Le transfert exclut les tables de comptes et de synchronisation. Le sélecteur de documents utilise le canal `finfloussi/backup`.
 
-## 3. Modèles de données
-
-### Expense
-
-Représente une dépense dans l'application.
-
-Champs :
-- `id` : identifiant unique.
-- `description` : description de la dépense.
-- `amountMad` : montant en dirhams marocains.
-- `date` : date de la dépense.
-- `category` : catégorie de la dépense.
-
-### Budget
-
-Représente le budget mensuel.
-
-Champs :
-- `month` : mois au format `yyyy-MM`.
-- `limitMad` : limite du budget en MAD.
-
-### CategoryRule
-
-Représente une règle de catégorisation.
-
-Champs :
-- `keyword` : mot-clé à reconnaître.
-- `category` : catégorie associée.
-- `isUser` : indique si la règle a été créée par l'utilisateur.
-
-### ClassificationResult
-
-Représente le résultat d'une classification.
-
-Champs :
-- `category` : 
-- `matchedKeyword`
-- `isUserRule`
-- `isSimulation`
-- `allMatches`
-
-### AppCategory
-
-Centralise les noms des catégories disponibles dans l'application.
-
-## 4. Gestion de l'état : Providers
-
-Les trois Providers héritent de `ChangeNotifier`.
-
-Ils utilisent `notifyListeners()` pour notifier les écrans lorsqu'une donnée change.
-
-### 4.1 ExpenseProvider
-
-Fichier : `lib/providers/expense_provider.dart`
-
-Responsabilité : gérer les dépenses en mémoire.
-
-API publique :
-
-```dart
-List<Expense> get all;
-
-ExpenseProvider({List<Expense>? initial});
-
-void add(Expense expense);
-
-void update(Expense expense);
-
-void delete(String id);
-
-void replaceAll(List<Expense> expenses);
-
-List<Expense> expensesOfMonth(String monthKey);
-```
-
-La liste interne `_items` reste privée. Le getter `all` donne accès aux dépenses en lecture seule.
-
-Les calculs de totaux et les filtres ne sont pas réalisés dans ce Provider.
-
-### 4.2 BudgetProvider
-
-Fichier : `lib/providers/budget_provider.dart`
-
-Responsabilité : gérer les limites budgétaires mensuelles.
-
-API publique :
-
-```dart
-double limitFor(String monthKey);
-
-void setLimit(String monthKey, double value);
-```
-
-Si aucun budget n'est enregistré pour un mois, `limitFor()` retourne une limite par défaut de 1800 MAD.
-
-La méthode `setLimit()` permet d'ajouter ou de modifier la limite d'un mois.
-
-### 4.3 RulesProvider
-
-Fichier : `lib/providers/rules_provider.dart`
-
-Responsabilité : gérer les règles de catégorisation.
-
-API publique :
-
-```dart
-List<CategoryRule> get rules;
-
-bool addUserRule(CategoryRule rule);
-
-void removeRule(CategoryRule rule);
-
-void resetDefaults();
-```
-
-Les règles utilisateur sont placées avant les règles par défaut.
-
-La liste des règles par défaut reste vide pour le moment. Elle sera complétée dans M1-05.
-
-Dans M3, le formulaire insère `RememberRuleOption` lorsque la catégorie choisie
-diffère de la suggestion. Le mot-clé proposé est le premier mot significatif
-de la description, normalisé. À l'enregistrement, si l'option est cochée,
-appeler `addUserRule(CategoryRule(keyword: keyword, category: category, isUser: true))`.
-
-`addUserRule` refuse les mots-clés vides et ceux déjà présents pour la même
-catégorie.
-
-## 5. Enregistrement des Providers
-
-Les trois Providers sont enregistrés dans `lib/main.dart` avec `MultiProvider`.
-
-```dart
-MultiProvider(
-  providers: [
-    ChangeNotifierProvider(
-      create: (_) => ExpenseProvider(),
-    ),
-    ChangeNotifierProvider(
-      create: (_) => BudgetProvider(),
-    ),
-    ChangeNotifierProvider(
-      create: (_) => RulesProvider(),
-    ),
-  ],
-  child: const MyApp(),
-)
-```
-
-Ils sont ainsi accessibles depuis les écrans de l'application.
-
-## 6. Utilisation dans les écrans
-
-### Écouter les changements avec context.watch
-
-Exemple : récupérer la liste des dépenses et actualiser l'écran lorsqu'elle change.
-
-```dart
-final expenses = context.watch<ExpenseProvider>().all;
-
-Text('Nombre de dépenses : ${expenses.length}');
-```
-
-`context.watch` écoute les changements du Provider et reconstruit le widget lorsque celui-ci est notifié.
-
-### Accéder au Provider avec context.read
-
-Exemple : ajouter une dépense depuis un bouton.
-
-```dart
-context.read<ExpenseProvider>().add(expense);
-```
-
-`context.read` permet d'accéder au Provider sans écouter ses changements.
-
-**Important :**
-- Utiliser `context.watch` dans la méthode `build`.
-- Utiliser `context.read` dans les callbacks comme `onPressed`.
-
-## 7. Répartition des responsabilités
-
-| Composant | Responsabilité |
-|---|---|
-| Models | Représenter les données |
-| ExpenseProvider | Gérer les dépenses |
-| BudgetProvider | Gérer les limites budgétaires |
-| RulesProvider | Gérer les règles de catégorisation |
-| StatsService | Calculer les statistiques et les totaux |
-| expense_filters.dart | Filtrer et trier les dépenses |
-
-Les calculs de totaux sont réalisés dans `StatsService` (M4-03), et les filtres dans `lib/utils/expense_filters.dart` (M3).
-
-## 8. Évolutions prévues
-
-- M1-05 : ajouter le dictionnaire de règles par défaut.
-- M1-10 : intégrer la persistance locale avec `StorageService`.
-- M1-11 : ajouter les calculs métier du budget.
-- M4-03 : développer `StatsService`.
-
----
-
-**Projet :** SmartExpense AI  
-**Équipe :** ENIAD Berkane — Mini-projet 07  
-**Responsable :** Abderahim Hammoud
+La [synchronisation](cloud.md) exige un compte Premium connecté et un consentement. Une pause de synchronisation laisse les outils distants du Coach, de la voix et du scanner disponibles.

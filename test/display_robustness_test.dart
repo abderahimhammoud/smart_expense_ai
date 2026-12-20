@@ -11,7 +11,8 @@ import 'package:smart_expense_ai/screens/dashboard_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_form_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_screen.dart';
 import 'package:smart_expense_ai/screens/home_shell.dart';
-import 'package:smart_expense_ai/screens/settings_screen.dart';
+import 'package:smart_expense_ai/widgets/modern_bottom_nav.dart';
+import 'package:smart_expense_ai/screens/budget_screen.dart';
 import 'package:smart_expense_ai/screens/stats_screen.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
@@ -98,7 +99,7 @@ void main() {
       testWidgets('Dashboard, descriptions longues et montants élevés', (
         tester,
       ) async {
-        await openApp(tester, DashboardScreen(onSeeAll: () {}), size, scale, [
+        await openApp(tester, DashboardScreen(onSeeAll: (_) {}), size, scale, [
           entry(1),
           entry(2, long: true, amount: 1234567890.25),
         ], limit: 100);
@@ -124,6 +125,8 @@ void main() {
         }
         await walk(tester);
         final last = find.widgetWithText(ExpenseTile, 'Bus 2');
+        await Scrollable.ensureVisible(tester.element(last), alignment: 0.5);
+        await tester.pumpAndSettle();
         expect(
           tester.getTopLeft(last).dy,
           greaterThanOrEqualTo(
@@ -153,20 +156,22 @@ void main() {
         expect(find.byType(ExpensesScreen), findsOneWidget);
         expect(
           tester
-              .widget<NavigationBar>(find.byType(NavigationBar))
+              .widget<ModernBottomNav>(find.byType(ModernBottomNav))
               .selectedIndex,
           1,
         );
         await walk(tester);
         for (final (icon, screen) in [
           (Icons.bar_chart_outlined, StatsScreen),
-          (Icons.settings_outlined, SettingsScreen),
+          (Icons.savings_outlined, BudgetScreen),
           (Icons.home_outlined, DashboardScreen),
         ]) {
           await tester.tap(find.byIcon(icon));
           await tester.pumpAndSettle();
           expect(find.byType(screen), findsOneWidget);
-          if (screen == StatsScreen) await walk(tester);
+          if (screen == StatsScreen || screen == BudgetScreen) {
+            await walk(tester);
+          }
           expect(tester.takeException(), isNull);
         }
         await tester.tap(find.byType(FloatingActionButton));
@@ -192,9 +197,9 @@ void main() {
     );
     tester.view.viewInsets = const FakeViewPadding(bottom: 144);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Ajouter la dépense'));
+    await tester.ensureVisible(find.text('Enregistrer la dépense'));
     await tester.pumpAndSettle();
-    expect(find.text('Ajouter la dépense').hitTestable(), findsOneWidget);
+    expect(find.text('Enregistrer la dépense').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -209,9 +214,9 @@ void main() {
         limit: budget,
       );
       expect(find.text('0,00 MAD'), findsWidgets);
-      if (budget == null) expect(find.text('Non défini'), findsNWidgets(2));
+      if (budget == null) expect(find.text('Non défini'), findsNothing);
       await walk(tester);
-      expect(find.byType(EmptyState), findsNWidgets(2));
+      expect(find.byType(EmptyState), findsOneWidget);
       expect(find.textContaining('À ce rythme'), findsNothing);
       expect(find.text('Voir tout'), findsNothing);
     });

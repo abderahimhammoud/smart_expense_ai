@@ -1,3 +1,5 @@
+import '../language.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../services/budget_calc.dart';
 import '../utils/formatters.dart';
 import 'brand.dart';
+import '../theme/app_motion.dart';
 
 class SpendingPanel extends StatelessWidget {
   const SpendingPanel({
@@ -34,7 +37,7 @@ class SpendingPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF062E70).withValues(alpha: .17),
+            color: const Color(0xFF132A71).withValues(alpha: .12),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -61,10 +64,10 @@ class SpendingPanel extends StatelessWidget {
                             children: [
                               Text(
                                 info == null
-                                    ? 'Total général'
-                                    : 'Total dépensé',
+                                    ? context.tr('Total général')
+                                    : context.tr('Total dépensé'),
                                 style: const TextStyle(
-                                  color: cyan,
+                                  color: Color(0xFFBFE8FF),
                                   fontWeight: FontWeight.w600,
                                   fontSize: 15,
                                 ),
@@ -72,14 +75,17 @@ class SpendingPanel extends StatelessWidget {
                               const SizedBox(height: 6),
                               Reveal(
                                 key: ValueKey(total),
-                                child: Text(
-                                  formatMad(total),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 30,
-                                    height: 1.12,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -.8,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    formatMad(total),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 34,
+                                      height: 1.12,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -.8,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -95,9 +101,10 @@ class SpendingPanel extends StatelessWidget {
                               Object.hashAll(categories),
                             )),
                             tween: Tween(begin: 0, end: 1),
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 750),
+                            duration: AppMotion.duration(
+                              context,
+                              AppMotion.chart,
+                            ),
                             curve: Curves.easeOutCubic,
                             builder: (_, t, child) => CustomPaint(
                               painter: _Ring(segments, t),
@@ -109,7 +116,7 @@ class SpendingPanel extends StatelessWidget {
                                 info == null
                                     ? Icons.pie_chart_outline_rounded
                                     : Icons.account_balance_wallet_outlined,
-                                color: gold,
+                                color: Colors.white,
                                 size: 28,
                               ),
                             ),
@@ -124,11 +131,19 @@ class SpendingPanel extends StatelessWidget {
                         runSpacing: 12,
                         alignment: WrapAlignment.spaceBetween,
                         children: [
-                          _metric('Budget mensuel', info.limit, Colors.white),
                           _metric(
-                            'Budget restant',
+                            context,
+                            context.tr('Budget mensuel'),
+                            info.limit,
+                            Colors.white,
+                          ),
+                          _metric(
+                            context,
+                            context.tr('Budget restant'),
                             info.remaining,
-                            info.isExceeded ? const Color(0xFFFFB7A9) : gold,
+                            info.isExceeded
+                                ? const Color(0xFFFFB7A9)
+                                : const Color(0xFF88F4DB),
                           ),
                         ],
                       ),
@@ -143,7 +158,12 @@ class SpendingPanel extends StatelessWidget {
     );
   }
 
-  Widget _metric(String label, double? amount, Color color) => Column(
+  Widget _metric(
+    BuildContext context,
+    String label,
+    double? amount,
+    Color color,
+  ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -153,7 +173,7 @@ class SpendingPanel extends StatelessWidget {
       ),
       const SizedBox(height: 4),
       Text(
-        amount == null ? 'Non défini' : formatMad(amount),
+        amount == null ? context.tr('Non défini') : formatMad(amount),
         style: TextStyle(
           color: color,
           fontSize: 17,

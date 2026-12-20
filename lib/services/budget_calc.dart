@@ -1,5 +1,7 @@
 enum BudgetStatus { none, ok, warning, exceeded }
 
+enum BudgetAlert { none, warning, nearLimit, reached, exceeded }
+
 class BudgetInfo {
   final double? limit;
   final double spent;
@@ -18,13 +20,25 @@ class BudgetInfo {
   bool get hasBudget => status != BudgetStatus.none;
 
   bool get isExceeded => status == BudgetStatus.exceeded;
+
+  BudgetAlert get alert {
+    if (!hasBudget) return BudgetAlert.none;
+    final used = (spent * 100).round();
+    final cap = (limit! * 100).round();
+    if (used > cap) return BudgetAlert.exceeded;
+    if (used == cap) return BudgetAlert.reached;
+    if (used * 10 >= cap * 9) return BudgetAlert.nearLimit;
+    if (used * 10 >= cap * 8) return BudgetAlert.warning;
+    return BudgetAlert.none;
+  }
 }
 
 class BudgetCalc {
   const BudgetCalc._();
 
   static BudgetInfo calculate({required double? limit, required double spent}) {
-    // Aucun budget défini
+    spent = (spent * 100).round() / 100;
+    if (limit != null) limit = (limit * 100).round() / 100;
     if (limit == null || limit <= 0) {
       return BudgetInfo(
         limit: null,
@@ -35,8 +49,10 @@ class BudgetCalc {
       );
     }
 
-    final remaining = limit - spent;
-    final ratio = spent / limit;
+    final used = (spent * 100).round();
+    final cap = (limit * 100).round();
+    final remaining = (cap - used) / 100;
+    final ratio = used / cap;
 
     final BudgetStatus status;
 

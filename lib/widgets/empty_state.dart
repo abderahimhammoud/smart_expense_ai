@@ -29,7 +29,19 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 64, color: theme.colorScheme.onSurfaceVariant),
+            ExcludeSemantics(
+              child: Reveal(
+                child: CircleAvatar(
+                  radius: 32,
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  child: Icon(
+                    icon,
+                    size: 32,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ),
 
             const SizedBox(height: kSpace16),
 
@@ -42,7 +54,10 @@ class EmptyState extends StatelessWidget {
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: kSpace24),
 
-              ElevatedButton(onPressed: onAction, child: Text(actionLabel!)),
+              FilledButton(
+                onPressed: onAction,
+                child: Text(actionLabel!, textAlign: TextAlign.center),
+              ),
             ],
           ],
         ),
