@@ -203,6 +203,25 @@ void main() {
     expect((await p.scan(camera))!.duplicate, isTrue);
     expect(expenses.all.length, 1);
   });
+  test(
+    'retain the saved receipt through undo, prune when deletion stands',
+    () async {
+      await p.configure(keep: true);
+      final expense = (await p.scan(camera))!.expense;
+      for (final undo in [true, false]) {
+        final cleanup = p.retainForUndo(
+          expense.id,
+          Future<void>.delayed(Duration.zero),
+        );
+        expenses.delete(expense.id);
+        expect(p.meta(expense.id), isNotNull);
+        if (undo) expenses.add(expense);
+        await cleanup;
+        expect(files.ids.contains(expense.id), undo);
+        expect(p.meta(expense.id) != null, undo);
+      }
+    },
+  );
   test('opt in and delete', () async {
     await p.configure(keep: true);
     final r = (await p.scan(camera))!;

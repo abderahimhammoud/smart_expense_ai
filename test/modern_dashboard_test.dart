@@ -67,6 +67,80 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'Dashboard view follows the profile and keeps the selected month',
+    (t) async {
+      SharedPreferences.setMockInitialValues({});
+      Future<void> start(String id) async {
+        await t.pumpWidget(
+          MultiProvider(
+            key: UniqueKey(),
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) => ExpenseProvider(
+                  userId: id,
+                  initial: [entry],
+                  repository: _Expenses(),
+                ),
+              ),
+              ChangeNotifierProvider(
+                create: (_) =>
+                    BudgetProvider(userId: id, repository: _Budgets())
+                      ..setLimit('2026-12', 500),
+              ),
+            ],
+            child: MaterialApp(home: DashboardScreen(today: date)),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      Future<void> choose(String label) async {
+        await t.tap(find.byTooltip('Vue du tableau de bord'));
+        await t.pumpAndSettle();
+        await t.tap(find.widgetWithText(CheckedPopupMenuItem<bool>, label));
+        await t.pumpAndSettle();
+      }
+
+      final insights = find.text('Vos dépenses en bref');
+      await start('a');
+      expect(insights, findsOneWidget);
+      await choose('Vue simple');
+      expect(insights, findsNothing);
+      expect(find.text('375,00 MAD'), findsOneWidget);
+      expect(find.text('Bus'), findsOneWidget);
+      expect(find.text('Budget mensuel'), findsNothing);
+      await start('b');
+      expect(insights, findsOneWidget);
+      await start('a');
+      expect(insights, findsNothing);
+      await t.tap(find.byTooltip('Mois précédent'));
+      await t.pumpAndSettle();
+      await choose('Vue avancée');
+      expect(find.text('novembre 2026'), findsOneWidget);
+      await start('a');
+      expect(insights, findsOneWidget);
+    },
+  );
+
+  testWidgets('Advanced statistics open for the selected month', (t) async {
+    await open(t, shell: true);
+    final now = DateTime.now();
+    final previous = DateTime(now.year, now.month - 1);
+    expenses.add(entry.copyWith(id: 'previous', date: previous));
+    await t.tap(find.byTooltip('Mois précédent'));
+    await t.pumpAndSettle();
+    final link = find.text('Catégories et tendances');
+    await t.ensureVisible(link);
+    await t.pumpAndSettle();
+    await t.tap(link);
+    await t.pumpAndSettle();
+    expect(
+      t.widget<StatsScreen>(find.byType(StatsScreen)).initialMonth,
+      previous,
+    );
+  });
+
   for (final theme in [AppTheme.light, AppTheme.dark]) {
     testWidgets(
       'Le résumé masque les montants et suit le budget en mode ${theme.brightness}',
@@ -88,6 +162,8 @@ void main() {
           find.descendant(of: summary, matching: find.textContaining('MAD')),
           findsNothing,
         );
+        expect(find.textContaining('MAD'), findsNothing);
+        expect(find.text('••••'), findsNWidgets(4));
         budgets.setLimit('2026-12', 500);
         expenses.add(entry.copyWith(id: '3', amountMad: 50));
         await tester.pumpAndSettle();
@@ -95,6 +171,8 @@ void main() {
           find.descendant(of: summary, matching: find.textContaining('MAD')),
           findsNothing,
         );
+        expect(find.textContaining('MAD'), findsNothing);
+        expect(find.text('••••'), findsNWidgets(5));
         await tester.tap(find.byTooltip('Afficher les montants'));
         await tester.pumpAndSettle();
         expect(
@@ -124,6 +202,30 @@ void main() {
     );
   }
 
+  testWidgets('Edit a recent expense in place and keep the current dashboard', (
+    t,
+  ) async {
+    await open(t);
+    final row = find.text('Bus');
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
+    await t.tap(row);
+    await t.pumpAndSettle();
+    expect(find.text('Modifier la dépense'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('expense-amount')), '60');
+    final save = find.text('Enregistrer les modifications');
+    await t.ensureVisible(save);
+    await t.pumpAndSettle();
+    await t.tap(save);
+    await t.pumpAndSettle();
+    expect(expenses.all.singleWhere((e) => e.id == '1').amountMad, 60);
+    expect(expenses.all, hasLength(2));
+    expect(
+      find.widgetWithText(FinancialOverviewCard, '40,00 MAD'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Les raccourcis ouvrent les destinations réelles du HomeShell', (
     tester,
   ) async {
@@ -138,25 +240,24 @@ void main() {
       await tester.tap(find.byTooltip('Accueil'));
       await tester.pumpAndSettle();
     }
-    for (final label in ['Ajouter', 'Budget']) {
-      final text = find.descendant(
-        of: find.byType(QuickActions),
-        matching: find.text(label),
-      );
-      await tester.ensureVisible(text);
-      await tester.pumpAndSettle();
-      await tester.tap(text);
-      await tester.pumpAndSettle();
-      if (label == 'Ajouter') {
-        expect(find.byType(ExpensesFormScreen), findsOneWidget);
-        await tester.pageBack();
-      } else {
-        expect(find.textContaining('Budget de '), findsOneWidget);
-        await tester.enterText(find.byType(TextFormField), '512');
-        await tester.tap(find.text('Enregistrer'));
-      }
-      await tester.pumpAndSettle();
-    }
+    expect(find.widgetWithText(QuickActions, 'Ajouter'), findsNothing);
+    await tester.tap(find.byTooltip('Ajouter une dépense'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExpensesFormScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final budget = find.descendant(
+      of: find.byType(QuickActions),
+      matching: find.text('Budget'),
+    );
+    await tester.ensureVisible(budget);
+    await tester.pumpAndSettle();
+    await tester.tap(budget);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Budget de '), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '512');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
     expect(
       find.widgetWithText(FinancialOverviewCard, '512,00 MAD'),
       findsOneWidget,

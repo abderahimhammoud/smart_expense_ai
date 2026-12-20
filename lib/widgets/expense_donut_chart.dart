@@ -17,10 +17,12 @@ class ExpenseDonutChart extends StatefulWidget {
     required this.categories,
     required this.total,
     this.showProgress = false,
+    this.categoryAction,
   });
   final List<MapEntry<String, double>> categories;
   final double total;
   final bool showProgress;
+  final Widget Function(MapEntry<String, double> category)? categoryAction;
 
   @override
   State<ExpenseDonutChart> createState() => _ExpenseDonutChartState();
@@ -237,26 +239,35 @@ class _ExpenseDonutChartState extends State<ExpenseDonutChart> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(kSpace16),
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            if (bounds.maxWidth >=
-                MediaQuery.textScalerOf(context).scale(480)) {
-              return Row(
-                children: [
-                  ring(bounds.maxWidth >= 550 ? 212 : 176),
-                  const SizedBox(width: kSpace20),
-                  Expanded(child: legend),
-                ],
-              );
-            }
-            return Column(
-              children: [
-                ring(math.min(208, bounds.maxWidth)),
-                const SizedBox(height: kSpace8),
-                legend,
-              ],
-            );
-          },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, bounds) {
+                if (bounds.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(480)) {
+                  return Row(
+                    children: [
+                      ring(bounds.maxWidth >= 550 ? 212 : 176),
+                      const SizedBox(width: kSpace20),
+                      Expanded(child: legend),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    ring(math.min(208, bounds.maxWidth)),
+                    const SizedBox(height: kSpace8),
+                    legend,
+                  ],
+                );
+              },
+            ),
+            if (widget.categoryAction != null) ...[
+              const Divider(height: kSpace32),
+              widget.categoryAction!(active ?? entries.first),
+            ],
+          ],
         ),
       ),
     );

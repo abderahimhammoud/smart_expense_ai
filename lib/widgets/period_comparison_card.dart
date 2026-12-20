@@ -77,6 +77,11 @@ class PeriodComparisonCard extends StatelessWidget {
               context.tr('Comparaison des périodes'),
               style: theme.textTheme.titleMedium,
             ),
+            if (b.elapsedDays < b.period.days)
+              Text(
+                context.tr('La période A est prise en compte en entier.'),
+                style: theme.textTheme.bodySmall,
+              ),
             const SizedBox(height: kSpace16),
             if (b.period.kind == PeriodKind.month) ...[
               MonthSelector(
@@ -102,19 +107,28 @@ class PeriodComparisonCard extends StatelessWidget {
                 context.tr('Total'),
                 a.total,
                 b.total,
-                changeLabel(b.total, a.total),
+                a.total == 0
+                    ? context.tr('Sans référence')
+                    : changeLabel(b.total, a.total),
               ),
-              for (final row in rows) ...[
-                const Divider(height: kSpace32),
-                pair(
-                  context.tr(row.category),
-                  row.amountA,
-                  row.amountB,
-                  row.deltaPct == null
-                      ? context.tr('Sans référence')
-                      : '${row.deltaPct! > 0 ? "+" : ""}${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')} %',
+              if (rows.isNotEmpty)
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(context.tr('Détails par catégorie')),
+                  children: [
+                    for (final row in rows) ...[
+                      const Divider(height: kSpace32),
+                      pair(
+                        context.tr(row.category),
+                        row.amountA,
+                        row.amountB,
+                        row.deltaPct == null
+                            ? context.tr('Sans référence')
+                            : '${row.deltaPct! > 0 ? "+" : ""}${row.deltaPct!.toStringAsFixed(1).replaceAll('.', ',')} %',
+                      ),
+                    ],
+                  ],
                 ),
-              ],
             ],
           ],
         ),

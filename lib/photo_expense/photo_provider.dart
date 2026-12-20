@@ -168,6 +168,20 @@ class PhotoExpenseProvider extends ChangeNotifier {
   final DateTime Function() clock;
   static const storageKey = 'photo_expense_v1';
   final _history = <String, ScanMeta>{};
+  final _pendingDeletes = <String, Object>{};
+
+  // Keep the local receipt until the undo action expires.
+  Future<void> retainForUndo(String id, Future<void> closed) async {
+    if (!_history.containsKey(id)) return;
+    final token = Object();
+    _pendingDeletes[id] = token;
+    final session = _session;
+    await closed;
+    if (!_valid(session) || _pendingDeletes[id] != token) return;
+    _pendingDeletes.remove(id);
+    await _prune();
+  }
+
   ScanMeta? meta(String id) => _history[id];
   bool busy = false, autoSave = true, keepPhoto = false;
   final _rates = {'EUR': 11.0, 'USD': 10.0};
@@ -283,6 +297,7 @@ class PhotoExpenseProvider extends ChangeNotifier {
         unawaited(_persist());
       }
       _account = expenses.userId;
+      _pendingDeletes.clear();
       _session = Object();
       _initializing = null;
       _ready = false;
@@ -302,7 +317,8 @@ class PhotoExpenseProvider extends ChangeNotifier {
   }
 
   Future<void> _prune({bool force = false}) async {
-    final ids = expenses.all.map((e) => e.id).toSet();
+    final ids = expenses.all.map((e) => e.id).toSet()
+      ..addAll(_pendingDeletes.keys);
     final before = _history.length;
     _history.removeWhere(
       (k, v) =>
@@ -322,6 +338,7 @@ class PhotoExpenseProvider extends ChangeNotifier {
   }
 
   Future<void> clear() async {
+    _pendingDeletes.clear();
     _restored = null;
     _session = Object();
     _operation = null;

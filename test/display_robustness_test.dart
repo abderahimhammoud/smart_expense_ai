@@ -99,7 +99,7 @@ void main() {
       testWidgets('Dashboard, descriptions longues et montants élevés', (
         tester,
       ) async {
-        await openApp(tester, DashboardScreen(onSeeAll: () {}), size, scale, [
+        await openApp(tester, DashboardScreen(onSeeAll: (_) {}), size, scale, [
           entry(1),
           entry(2, long: true, amount: 1234567890.25),
         ], limit: 100);

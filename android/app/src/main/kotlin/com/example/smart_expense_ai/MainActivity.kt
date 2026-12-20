@@ -15,13 +15,23 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var speech: SpeechRecognizer? = null
     private var pending: MethodChannel.Result? = null
+    private var speechLanguage = "fr-FR"
+    private var recording: VoiceRecording? = null
 
-    private fun finishSpeech(text: String?) {
+    private fun finishSpeech(text: Any?, error: String? = null) {
         val reply = pending
         pending = null
-        speech?.destroy()
+        recording?.stop()
+        recording = null
+        val recognizer = speech
         speech = null
-        reply?.success(text)
+        recognizer?.destroy()
+        if (error == null) reply?.success(text) else reply?.error(error, null, null)
+    }
+
+    override fun onStop() {
+        if (speech != null || recording != null) finishSpeech(null)
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -32,14 +42,32 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code == 8142 && pending != null) {
-            if (results.firstOrNull() == 0) dictate() else finishSpeech(null)
+            if (results.firstOrNull() == 0) dictate() else finishSpeech(null, "permission")
+        }
+        if (code == 8143 && pending != null) {
+            if (results.firstOrNull() == 0) recordVoice() else finishSpeech(null, "permission")
+        }
+    }
+
+    private fun recordVoice() {
+        val mic = android.Manifest.permission.RECORD_AUDIO
+        if (checkSelfPermission(mic) != 0) {
+            requestPermissions(arrayOf(mic), 8143)
+            return
+        }
+        val clip = VoiceRecording()
+        recording = clip
+        clip.start { bytes ->
+            if (recording === clip) {
+                if (bytes == null) finishSpeech(null, "no_match") else finishSpeech(bytes)
+            }
         }
     }
 
     private fun dictate() {
-        if (android.os.Build.VERSION.SDK_INT < 31) return finishSpeech(null)
+        if (android.os.Build.VERSION.SDK_INT < 31) return finishSpeech(null, "unavailable")
         try {
-            if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) return finishSpeech(null)
+            if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) return finishSpeech(null, "unavailable")
             val mic = android.Manifest.permission.RECORD_AUDIO
             if (checkSelfPermission(mic) != 0) {
                 requestPermissions(arrayOf(mic), 8142)
@@ -53,7 +81,13 @@ class MainActivity : FlutterActivity() {
                         SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
                 }
                 override fun onError(error: Int) {
-                    if (speech === recognizer) finishSpeech(null)
+                    if (speech === recognizer) finishSpeech(null, when (error) {
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "permission"
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "language"
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no_match"
+                        else -> "unavailable"
+                    })
                 }
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -65,9 +99,9 @@ class MainActivity : FlutterActivity() {
             })
             recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR"))
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage))
         } catch (_: Exception) {
-            finishSpeech(null)
+            finishSpeech(null, "unavailable")
         }
     }
 
@@ -89,10 +123,26 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finfloussi/voice")
             .setMethodCallHandler { call, result ->
-                if (call.method != "dictate" || pending != null) result.success(null)
-                else {
-                    pending = result
-                    dictate()
+                when {
+                    call.method == "cancel" -> {
+                        finishSpeech(null)
+                        result.success(null)
+                    }
+                    call.method == "stop" -> {
+                        recording?.stop()
+                        result.success(null)
+                    }
+                    call.method != "dictate" && call.method != "record" -> result.notImplemented()
+                    pending != null -> result.error("busy", null, null)
+                    call.method == "record" -> {
+                        pending = result
+                        recordVoice()
+                    }
+                    else -> {
+                        speechLanguage = call.argument<String>("language") ?: "fr-FR"
+                        pending = result
+                        dictate()
+                    }
                 }
             }
         if (!BuildConfig.WALLET_CAPTURE) return

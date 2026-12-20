@@ -52,7 +52,7 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(scale)),
               child: shell
                   ? const HomeShell()
-                  : DashboardScreen(onSeeAll: onSeeAll ?? () {}),
+                  : DashboardScreen(onSeeAll: (_) => onSeeAll?.call()),
             ),
           ),
         ),
@@ -183,11 +183,11 @@ void main() {
     },
   );
 
-  testWidgets('ExpenseTile affiche les détails sans action de modification', (
+  testWidgets('ExpenseTile affiche les détails et permet la modification', (
     tester,
   ) async {
     await showDashboard(tester, [item(2)]);
-    expect(tester.widget<ExpenseTile>(tiles).onTap, isNull);
+    expect(tester.widget<ExpenseTile>(tiles).onTap, isNotNull);
     expect(find.widgetWithText(ExpenseTile, 'Trajet 2'), findsOneWidget);
     expect(find.widgetWithText(ExpenseTile, '2,25 MAD'), findsOneWidget);
     expect(
@@ -238,7 +238,7 @@ void main() {
       1,
     );
     expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(tiles, findsNWidgets(2));
+    expect(visible(tester), [previous]);
     provider.update(previous.copyWith(description: 'Billet modifié'));
     await tester.tap(find.text('Accueil'));
     await tester.pumpAndSettle();

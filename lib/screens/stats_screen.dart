@@ -20,17 +20,20 @@ import '../widgets/month_chart.dart';
 import '../widgets/period_comparison_card.dart';
 import '../widgets/statistics_period_selector.dart';
 import '../widgets/statistics_summary_card.dart';
+import '../widgets/spending_report.dart';
+import 'expenses_screen.dart';
 
 class StatsScreen extends StatefulWidget {
-  const StatsScreen({super.key});
+  const StatsScreen({super.key, this.initialMonth});
+  final DateTime? initialMonth;
   @override
   State<StatsScreen> createState() => _StatsScreenState();
 }
 
 class _StatsScreenState extends State<StatsScreen> {
-  StatisticsPeriod period = StatisticsPeriod.calendar(
+  late StatisticsPeriod period = StatisticsPeriod.calendar(
     PeriodKind.month,
-    DateTime.now(),
+    widget.initialMonth ?? DateTime.now(),
   );
   StatisticsPeriod? reference;
 
@@ -62,7 +65,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StatisticsSummaryCard(stats: current, previous: previous),
+        StatisticsSummaryCard(stats: current, previous: a),
         const SizedBox(height: kSpace16),
         if (current.expenses.isEmpty)
           Card(
@@ -71,6 +74,20 @@ class _StatsScreenState extends State<StatsScreen> {
               message: all.isEmpty
                   ? context.tr('Aucune dépense enregistrée.')
                   : context.tr('Aucune dépense pour cette période.'),
+              actionLabel:
+                  !period.start.isAfter(today) &&
+                      !period.end.isBefore(DateUtils.dateOnly(today))
+                  ? null
+                  : context.tr('Revenir à la période actuelle'),
+              onAction: () => setState(() {
+                reference = null;
+                period = StatisticsPeriod.calendar(
+                  period.kind == PeriodKind.custom
+                      ? PeriodKind.month
+                      : period.kind,
+                  today,
+                );
+              }),
             ),
           )
         else ...[
@@ -80,12 +97,30 @@ class _StatsScreenState extends State<StatsScreen> {
             '${context.tr('Dépenses par catégorie')} · ${current.categories.length}',
             style: theme.textTheme.titleLarge,
           ),
+          Text(
+            context.tr('Sélectionnez une catégorie pour simuler une économie.'),
+            style: theme.textTheme.bodySmall,
+          ),
           const SizedBox(height: kSpace8),
           ExpenseDonutChart(
             key: ValueKey((period.start, period.end)),
             categories: current.categories,
             total: current.total,
             showProgress: true,
+            categoryAction: (entry) => SavingsPreview(
+              category: entry,
+              onOpen: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ExpensesScreen(
+                    initialRange: DateTimeRange(
+                      start: current.period.start,
+                      end: current.period.end,
+                    ),
+                    initialCategory: entry.key,
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ],
@@ -115,7 +150,24 @@ class _StatsScreenState extends State<StatsScreen> {
       ],
     );
     return Scaffold(
-      appBar: brandBar(context, context.tr('Statistiques')),
+      appBar: brandBar(
+        context,
+        context.tr('Statistiques'),
+        actions: [
+          IconButton(
+            tooltip: context.tr('Rapport de dépenses'),
+            icon: const Icon(Icons.summarize_outlined),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              showDragHandle: true,
+              sheetAnimationStyle: AppMotion.overlay(context),
+              builder: (_) => SpendingReport(stats: current, budget: budget),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
@@ -190,9 +242,12 @@ class _Analysis extends StatelessWidget {
     final changes = rows.where((r) => r.delta != 0).toList()
       ..sort((x, y) => y.delta.abs().compareTo(x.delta.abs()));
     final main = current.categories.firstOrNull;
+    final peak = current.peak;
     final notes = [
       if (main != null)
         '${context.tr('Premier poste')} · ${context.tr(main.key)} (${formatMad(main.value)}).',
+      if (peak != null)
+        '${context.tr('Pic du')} ${formatDate(peak.key)} · ${formatMad(peak.value)}.',
       if (rows.isNotEmpty)
         '${context.tr('De')} ${context.month(a.period.label)} ${context.tr('à')} ${context.month(current.period.label)} · ${signedMad(current.total - a.total)}.',
       if (rows.isNotEmpty && changes.isEmpty)

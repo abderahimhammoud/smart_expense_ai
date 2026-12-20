@@ -115,35 +115,34 @@ class FilterBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (expanded)
-          Text(context.tr('Période'), style: theme.textTheme.titleMedium),
-        options([
-          period(
-            context.tr('Toutes les dates'),
-            range == null,
-            () => onChanged(ExpenseFilters.copy(selection)..range = null),
-          ),
-          for (final (label, dates) in [
-            (context.tr('Mois courant'), current),
-            (context.tr('Mois précédent'), previous),
-          ])
-            period(
-              label,
-              matches(dates),
-              () => onChanged(
-                ExpenseFilters.copy(selection)
-                  ..range = matches(dates) ? null : dates,
-              ),
-            ),
-          period(
-            custom
-                ? '${formatDate(range.start)} – ${formatDate(range.end)}'
-                : context.tr('Personnalisé'),
-            custom,
-            () => _pickCustomRange(context),
-          ),
-        ]),
         if (expanded) ...[
+          Text(context.tr('Période'), style: theme.textTheme.titleMedium),
+          options([
+            period(
+              context.tr('Toutes les dates'),
+              range == null,
+              () => onChanged(ExpenseFilters.copy(selection)..range = null),
+            ),
+            for (final (label, dates) in [
+              (context.tr('Mois courant'), current),
+              (context.tr('Mois précédent'), previous),
+            ])
+              period(
+                label,
+                matches(dates),
+                () => onChanged(
+                  ExpenseFilters.copy(selection)
+                    ..range = matches(dates) ? null : dates,
+                ),
+              ),
+            period(
+              custom
+                  ? '${formatDate(range.start)} – ${formatDate(range.end)}'
+                  : context.tr('Personnalisé'),
+              custom,
+              () => _pickCustomRange(context),
+            ),
+          ]),
           const SizedBox(height: kSpace12),
           Text(context.tr('Catégorie'), style: theme.textTheme.titleMedium),
         ],

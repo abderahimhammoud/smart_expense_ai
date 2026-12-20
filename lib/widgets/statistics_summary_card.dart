@@ -16,129 +16,157 @@ class StatisticsSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), colors = theme.colorScheme;
-    final delta = stats.total - previous.total;
-    final peak = stats.peak;
-    final items = [
-      (context.tr('Transactions'), '${stats.expenses.length}'),
-      (
-        '${context.tr('Par jour')} · ${stats.elapsedDays} ${context.tr('j')}',
-        formatMad(stats.daily),
+    final comparison = stats.comparison(previous);
+    final days = comparison.days;
+    final delta = comparison.current - comparison.baseline;
+    final ink = colors.onPrimary;
+    final reference = context.month(previous.period.label);
+    final comparisonLabel = days == null
+        ? '${context.tr("Référence")} · $reference'
+        : fillMessage(context.tr('Jours 1 à {0} · {1}'), [days, reference]);
+    return Container(
+      padding: const EdgeInsets.all(kSpace16),
+      decoration: BoxDecoration(
+        color: colors.primary,
+        borderRadius: AppRadii.card,
       ),
-      (context.tr('Par transaction'), formatMad(stats.average)),
-      if (stats.categories.isNotEmpty)
-        (context.tr('En tête'), context.tr(stats.categories.first.key)),
-      if (peak != null)
-        (
-          '${context.tr('Pic du')} ${formatDate(peak.key)}',
-          formatMad(peak.value),
-        ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: AppRadii.card,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(kSpace20),
-            child: DefaultTextStyle(
-              style: theme.textTheme.bodyMedium!.copyWith(
-                color: colors.onPrimary,
+      child: DefaultTextStyle(
+        style: theme.textTheme.bodyMedium!.copyWith(color: ink),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: kSpace8,
+              children: [
+                Text(context.tr('Total dépensé')),
+                Text(
+                  fillMessage(
+                    context.tr(
+                      stats.expenses.length > 1
+                          ? '{0} transactions'
+                          : '{0} transaction',
+                    ),
+                    [stats.expenses.length],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: kSpace4),
+            Reveal(
+              key: ValueKey((stats.period.start, stats.total)),
+              distance: 4,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formatMad(stats.total),
+                    style: theme.textTheme.displaySmall?.copyWith(color: ink),
+                  ),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            if (comparison.baseline > 0) ...[
+              const SizedBox(height: kSpace8),
+              Wrap(
+                spacing: kSpace8,
+                runSpacing: kSpace4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(context.tr('Total dépensé')),
-                  const SizedBox(height: kSpace4),
-                  Reveal(
-                    key: ValueKey((stats.period.start, stats.total)),
-                    distance: 4,
-                    child: Text(
-                      formatMad(stats.total),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        color: colors.onPrimary,
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: delta <= 0 ? AppColors.lime : AppColors.ai,
+                      borderRadius: AppRadii.small,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kSpace8,
+                        vertical: kSpace4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            delta > 0
+                                ? Icons.trending_up
+                                : delta < 0
+                                ? Icons.trending_down
+                                : Icons.trending_flat,
+                            color: AppColors.ink,
+                            size: 18,
+                          ),
+                          const SizedBox(width: kSpace4),
+                          Flexible(
+                            child: Text(
+                              changeLabel(
+                                comparison.current,
+                                comparison.baseline,
+                              ),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: AppColors.ink,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: kSpace12),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: kSpace8,
-                    children: [
-                      Icon(
-                        delta > 0
-                            ? Icons.trending_up
-                            : delta < 0
-                            ? Icons.trending_down
-                            : Icons.trending_flat,
-                        color: colors.onPrimary,
-                      ),
-                      Text(
-                        changeLabel(stats.total, previous.total),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
                   Text(
-                    '${context.tr('Référence complète')} · ${context.month(previous.period.label)}',
+                    comparisonLabel,
+                    style: theme.textTheme.bodySmall?.copyWith(color: ink),
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-        const SizedBox(height: kSpace12),
-        LayoutBuilder(
-          builder: (context, box) {
-            final n =
-                (box.maxWidth / MediaQuery.textScalerOf(context).scale(134))
-                    .floor()
-                    .clamp(1, items.length);
-            return Wrap(
-              spacing: kSpace8,
-              runSpacing: kSpace8,
-              children: [
-                for (final (index, (label, value)) in items.indexed)
-                  Container(
-                    width: index == items.length - 1 && items.length % n == 1
-                        ? box.maxWidth
-                        : (box.maxWidth - (n - 1) * kSpace8) / n,
-                    padding: const EdgeInsets.all(kSpace12),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: AppRadii.field,
-                      border: Border.all(color: colors.outlineVariant),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: theme.textTheme.bodySmall),
-                        const SizedBox(height: kSpace4),
-                        Reveal(
-                          key: ValueKey(value),
-                          distance: 4,
-                          child: Text(
-                            value,
-                            style: theme.textTheme.titleMedium,
+            ],
+            if (stats.expenses.isNotEmpty) ...[
+              Divider(height: kSpace24, color: ink.withValues(alpha: .24)),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final stacked =
+                      box.maxWidth <
+                      MediaQuery.textScalerOf(context).scale(270);
+                  return Wrap(
+                    spacing: kSpace8,
+                    runSpacing: kSpace8,
+                    children: [
+                      for (final (label, value) in [
+                        (
+                          '${context.tr('Par jour')} · ${stats.elapsedDays} ${context.tr('j')}',
+                          stats.daily,
+                        ),
+                        (context.tr('Par transaction'), stats.average),
+                      ])
+                        SizedBox(
+                          width: stacked
+                              ? box.maxWidth
+                              : (box.maxWidth - kSpace8) / 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                label,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: ink,
+                                ),
+                              ),
+                              Text(
+                                formatMad(value),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: ink,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-              ],
-            );
-          },
+                    ],
+                  );
+                },
+              ),
+            ],
+          ],
         ),
-        const SizedBox(height: kSpace8),
-        Text(
-          context.tr(
-            'Moyenne sur les jours calendaires écoulés, jours sans dépense inclus.',
-          ),
-          style: theme.textTheme.bodySmall,
-        ),
-      ],
+      ),
     );
   }
 }

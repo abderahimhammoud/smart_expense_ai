@@ -248,7 +248,9 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.byTooltip('Ajouter une dépense'), findsOneWidget);
-      final row = find.byIcon(Icons.more_horiz_rounded);
+      final row = find.byTooltip(
+        'Détails de ${expenses.all.single.description}',
+      );
       for (var i = 0; i < 20 && row.hitTestable().evaluate().isEmpty; i++) {
         await t.dragFrom(const Offset(300, 240), const Offset(0, -100));
         await t.pumpAndSettle();

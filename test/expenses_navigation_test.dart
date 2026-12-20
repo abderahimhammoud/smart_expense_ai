@@ -31,6 +31,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bus'));
     await tester.pumpAndSettle();
+    expect(find.text('Détails de la dépense'), findsOneWidget);
+    await tester.ensureVisible(find.text('Modifier'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modifier'));
+    await tester.pumpAndSettle();
     expect(tester.widget<ExpensesFormScreen>(form).expense, expense);
     expect(find.text('Bus'), findsOneWidget);
   });

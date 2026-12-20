@@ -1,7 +1,9 @@
 import '../language.dart';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import '../data/default_rules.dart';
+import '../services/voice_expense.dart';
+import '../widgets/voice_dialog.dart';
+
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
@@ -31,11 +33,13 @@ import '../widgets/remember_rule_option.dart';
 class ExpensesFormScreen extends StatefulWidget {
   final Expense? expense;
 
+  final bool startVoice;
   final bool returnDraft;
   final ScanResult? scan;
   const ExpensesFormScreen({
     super.key,
     this.expense,
+    this.startVoice = false,
     this.returnDraft = false,
     this.scan,
   });
@@ -54,7 +58,9 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
 
   // Valeurs choisies dans le formulaire avant l'enregistrement.
   DateTime _selectedDate = DateTime.now();
-  String _selectedCategory = 'Autres';
+  late final List<String> _categories;
+  late final String _defaultCategory;
+  late String _selectedCategory;
 
   // La présence d'une dépense indique que le formulaire est en modification.
   bool get _isEditing => widget.expense != null;
@@ -88,10 +94,21 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     super.initState();
 
     final expense = widget.expense;
+    final history = context.read<ExpenseProvider?>()?.all ?? const <Expense>[];
+    _categories = AppCategory.byUsage(history);
+    _defaultCategory = history.any((e) => e.category == _categories.first)
+        ? _categories.first
+        : 'Autres';
+    _selectedCategory = _defaultCategory;
     if (widget.scan != null || expense?.id.startsWith('scan-') == true) {
       _scanSession = context.read<PhotoExpenseProvider?>()?.scanSession;
     }
     _categoryManual = _isEditing;
+    if (widget.startVoice && !_isEditing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) _dictate();
+      });
+    }
 
     // Préremplit les champs lorsque le formulaire reçoit une dépense existante.
     if (expense != null) {
@@ -130,33 +147,64 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
     super.dispose();
   }
 
-  bool _listening = false;
+  String? _voiceFeedback;
   Future<void> _dictate() async {
-    final before = _descriptionController.text;
-    setState(() => _listening = true);
-    String? text;
-    try {
-      text = await const MethodChannel('finfloussi/voice')
-          .invokeMethod<String>('dictate');
-    } on PlatformException {
-      text = null;
-    } on MissingPluginException {
-      text = null;
+    final expenses = context.read<ExpenseProvider?>();
+    final owner = expenses?.userId;
+    final speech = await listenForSpeech(context, noteOnly: _isEditing);
+    if (!mounted ||
+        speech == null ||
+        owner != expenses?.userId ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
     }
-    if (!mounted) return;
-    setState(() => _listening = false);
-    if (text == null || text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Dictée indisponible. Vérifiez le micro et la reconnaissance hors ligne en français (Android 12+).',
-          ),
+    if (_isEditing) {
+      _descriptionController.text = '${_descriptionController.text} $speech'
+          .trim();
+      _onDescriptionChanged(_descriptionController.text);
+      return;
+    }
+    final draft = VoiceExpense.parse(
+      speech,
+      now: DateTime.now(),
+      rules: _rulesProvider(context)?.rules ?? defaultRules,
+    );
+    if (_amountController.text.isNotEmpty ||
+        _descriptionController.text.isNotEmpty) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(context.tr('Remplacer la saisie par cette dictée ?')),
+          content: SingleChildScrollView(child: Text(speech)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(context.tr('Annuler')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(context.tr('Remplacer')),
+            ),
+          ],
         ),
       );
-    } else if (before == _descriptionController.text) {
-      _descriptionController.text = '$before $text'.trim();
-      _onDescriptionChanged(_descriptionController.text);
+      if (!mounted || replace != true || owner != expenses?.userId) return;
     }
+    _descriptionDebounce?.cancel();
+    setState(() {
+      _amountController.text = draft.amount ?? '';
+      _descriptionController.text = draft.note;
+      if (!_categoryManual) {
+        _selectedCategory = draft.category ?? _defaultCategory;
+      }
+      if (draft.date != null) _selectedDate = draft.date!;
+      _rememberRule = false;
+      _ruleKeyword = '';
+      _result = null;
+      _voiceFeedback = draft.amount == null
+          ? 'Montant incertain. Saisissez le montant en MAD.'
+          : 'Vérifiez le montant, la catégorie et la date avant d’enregistrer.';
+    });
   }
 
   void _onDescriptionChanged(String value) {
@@ -169,7 +217,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       _ruleKeyword = '';
     });
     if (text.isEmpty) {
-      if (!_categoryManual) _selectedCategory = 'Autres';
+      if (!_categoryManual) _selectedCategory = _defaultCategory;
       return;
     }
 
@@ -258,9 +306,13 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
       );
       return;
     }
+    final pendingSuggestion = _descriptionDebounce?.isActive == true;
     _descriptionDebounce?.cancel();
     final note = _descriptionController.text.trim();
-    if (note.isNotEmpty && !_categoryManual && _result == null) {
+    if (note.isNotEmpty &&
+        !_categoryManual &&
+        _result == null &&
+        pendingSuggestion) {
       final category = classify(
         note,
         _rulesProvider(context)?.rules ?? const <CategoryRule>[],
@@ -379,6 +431,14 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
             : _isEditing
             ? context.tr('Modifier la dépense')
             : context.tr('Nouvelle dépense'),
+        actions: [
+          if (!_isEditing && supportsVoice)
+            IconButton(
+              tooltip: context.tr('Dicter une dépense'),
+              onPressed: _dictate,
+              icon: const Icon(Icons.mic_rounded),
+            ),
+        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -402,9 +462,18 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                         order: const NumericFocusOrder(1),
                         child: ExpenseAmountInput(
                           controller: _amountController,
-                          autofocus: !_isEditing,
+                          autofocus: !_isEditing && !widget.startVoice,
                         ),
                       ),
+                      if (_voiceFeedback != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: kSpace8),
+                          child: Text(
+                            context.tr(_voiceFeedback!),
+                            style: theme.textTheme.bodySmall,
+                            semanticsLabel: context.tr(_voiceFeedback!),
+                          ),
+                        ),
                       const SizedBox(height: kSpace12),
                       Text(
                         context.tr('Catégorie'),
@@ -415,6 +484,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       FocusTraversalOrder(
                         order: const NumericFocusOrder(3),
                         child: CategoryPickerGrid(
+                          categories: _categories,
                           selected: _selectedCategory,
                           onChanged: (name) {
                             FocusScope.of(context).unfocus();
@@ -435,22 +505,11 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                           controller: _descriptionController,
                           onChanged: _onDescriptionChanged,
                           decoration: InputDecoration(
-                            suffixIcon:
-                                !kIsWeb &&
-                                    defaultTargetPlatform ==
-                                        TargetPlatform.android
+                            suffixIcon: _isEditing && supportsVoice
                                 ? IconButton(
-                                    tooltip: _listening
-                                        ? context.tr('Parlez…')
-                                        : context.tr(
-                                            'Dicter la description hors ligne',
-                                          ),
-                                    onPressed: _listening ? null : _dictate,
-                                    icon: Icon(
-                                      _listening
-                                          ? Icons.graphic_eq
-                                          : Icons.mic_none,
-                                    ),
+                                    tooltip: context.tr('Dicter la note'),
+                                    onPressed: _dictate,
+                                    icon: const Icon(Icons.mic_none),
                                   )
                                 : null,
                             labelText: context.tr('Note (facultative)'),
@@ -483,6 +542,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                       ),
                       const SizedBox(height: kSpace12),
                       FormField<DateTime>(
+                        key: ValueKey(_selectedDate),
                         initialValue: _selectedDate,
                         validator: Validators.validateDate,
                         builder: (field) => InkWell(
@@ -548,8 +608,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
                           onPressed: () => Navigator.pop(context),
                           child: Text(context.tr('Annuler')),
                         ),
-                      const SizedBox(height: kSpace12),
-                      if (!pinSave) save,
+                      if (!pinSave) ...[const SizedBox(height: kSpace12), save],
                     ],
                   ),
                 ),
@@ -559,7 +618,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: fields),
+                Flexible(child: fields),
                 Padding(
                   padding: pageInsets(context, bottom: kSpace12),
                   child: save,

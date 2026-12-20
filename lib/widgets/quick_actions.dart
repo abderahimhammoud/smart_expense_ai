@@ -5,16 +5,18 @@ import 'package:provider/provider.dart';
 
 import '../coach/coach_screen.dart';
 import '../coach/provider.dart';
-import '../routes.dart';
 import '../theme/category_style.dart';
 import '../theme/app_theme.dart';
 import '../photo_expense/photo_provider.dart';
 import '../photo_expense/photo_screen.dart';
 import '../wallet_capture/capture_provider.dart';
 import '../wallet_capture/wallet_capture_screen.dart';
+import '../screens/expenses_form_screen.dart';
+import 'voice_dialog.dart';
 
 class QuickActions extends StatelessWidget {
-  const QuickActions({super.key, this.onBudget});
+  const QuickActions({super.key, this.onBudget, this.simple = false});
+  final bool simple;
   final VoidCallback? onBudget;
 
   @override
@@ -24,12 +26,13 @@ class QuickActions extends StatelessWidget {
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
     final actions = <(String, IconData, Color, VoidCallback)>[
-      (
-        context.tr('Ajouter'),
-        Icons.add_rounded,
-        AppColors.lime,
-        () => Navigator.pushNamed(context, Routes.form),
-      ),
+      if (supportsVoice)
+        (
+          context.tr('Voix'),
+          Icons.mic_rounded,
+          AppColors.lime,
+          () => open(const ExpensesFormScreen(startVoice: true)),
+        ),
       if (context.watch<PhotoExpenseProvider?>()?.enabled == true)
         (
           context.tr('Scanner'),
@@ -44,14 +47,14 @@ class QuickActions extends StatelessWidget {
           categoryBackgroundColor('Alimentation'),
           onBudget!,
         ),
-      if (context.read<CoachProvider?>() != null)
+      if (!simple && context.read<CoachProvider?>() != null)
         (
           context.tr('Coach'),
           Icons.insights_rounded,
           AppColors.ai,
           () => open(const CoachScreen()),
         ),
-      if (context.watch<CaptureProvider?>()?.featureEnabled == true)
+      if (!simple && context.watch<CaptureProvider?>()?.featureEnabled == true)
         (
           context.tr('Wallet'),
           Icons.wallet_outlined,
@@ -59,6 +62,18 @@ class QuickActions extends StatelessWidget {
           () => open(const WalletCaptureScreen()),
         ),
     ];
+    if (actions.isEmpty) return const SizedBox.shrink();
+    if (actions.length == 1) {
+      final (label, icon, _, onTap) = actions.single;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: kSpace8),
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          icon: Icon(icon),
+          label: Text(label),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, bounds) {
         final count =

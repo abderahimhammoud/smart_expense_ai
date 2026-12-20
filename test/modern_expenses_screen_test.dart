@@ -53,6 +53,54 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('Changer de mois conserve la recherche et le total filtré', (
+    t,
+  ) async {
+    await open(
+      t,
+      items: [
+        taxi,
+        taxi.copyWith(
+          id: '2',
+          date: DateTime(now.year, now.month - 1, 5),
+          description: 'Taxi gare',
+          amountMad: 18,
+        ),
+        taxi.copyWith(
+          id: '3',
+          date: DateTime(now.year, now.month - 1, 7),
+          description: 'Bus',
+        ),
+      ],
+    );
+    await t.enterText(find.byType(TextField), 'taxi');
+    await t.pumpAndSettle();
+    await tap(t, find.byTooltip('Mois précédent'));
+    expect(find.text('Taxi gare'), findsOneWidget);
+    expect(find.text('18,00 MAD'), findsWidgets);
+    expect(find.text('1 transaction'), findsOneWidget);
+    await tap(t, find.byTooltip('Mois suivant'));
+    expect(find.text('Taxi gare'), findsNothing);
+    expect(find.text('Taxi'), findsOneWidget);
+    await tap(t, find.byTooltip('Période'));
+    await tap(t, find.text('Toutes les dates'));
+    expect(find.text('2 transactions'), findsOneWidget);
+  });
+
+  testWidgets('Glisser pour modifier conserve la ligne au retour', (t) async {
+    await open(t);
+    await t.drag(find.text('Taxi'), const Offset(550, 0));
+    await t.pumpAndSettle();
+    expect(
+      t.widget<ExpensesFormScreen>(find.byType(ExpensesFormScreen)).expense,
+      taxi,
+    );
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Taxi'), findsOneWidget);
+    expect(provider.all, [taxi]);
+  });
+
   for (final theme in [AppTheme.light, AppTheme.dark]) {
     testWidgets('Groupes, total et recherche en mode ${theme.brightness}', (
       t,
@@ -81,7 +129,7 @@ void main() {
       expect(find.text('1 transaction'), findsOneWidget);
       expect(t.widget<ExpenseTile>(find.byType(ExpenseTile)).expense.id, '2');
       await tap(t, find.byTooltip('Effacer la recherche'));
-      await tap(t, find.text('Transport'));
+      await tap(t, find.widgetWithText(FilterChip, 'Transport'));
       expect(find.text('2 transactions'), findsOneWidget);
       expect(find.text('Hier'), findsNothing);
     });

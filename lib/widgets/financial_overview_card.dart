@@ -7,26 +7,28 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'budget_progress_card.dart';
 
-class FinancialOverviewCard extends StatefulWidget {
-  const FinancialOverviewCard({super.key, required this.info, this.daily});
+class FinancialOverviewCard extends StatelessWidget {
+  const FinancialOverviewCard({
+    super.key,
+    required this.info,
+    this.daily,
+    this.simple = false,
+    required this.hidden,
+    required this.onToggle,
+  });
   final BudgetInfo info;
   final String? daily;
-
-  @override
-  State<FinancialOverviewCard> createState() => _FinancialOverviewCardState();
-}
-
-class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
-  bool _hidden = false;
+  final bool simple;
+  final bool hidden;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    final info = widget.info;
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     Widget amount(double? value, TextStyle? style) {
       if (value == null) return Text(context.tr('Non défini'), style: style);
-      if (_hidden) {
+      if (hidden) {
         return Text(
           '••••',
           semanticsLabel: context.tr('Montant masqué'),
@@ -88,12 +90,12 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
                   ),
                 ),
                 IconButton(
-                  tooltip: _hidden
+                  tooltip: hidden
                       ? context.tr('Afficher les montants')
                       : context.tr('Masquer les montants'),
-                  onPressed: () => setState(() => _hidden = !_hidden),
+                  onPressed: onToggle,
                   icon: Icon(
-                    _hidden
+                    hidden
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
                     color: colors.onSurfaceVariant,
@@ -110,9 +112,11 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
                     )
                   : text.headlineSmall,
             ),
-            const SizedBox(height: kSpace12),
-            BudgetProgressCard(budgetInfo: info, showAmounts: false),
-            if (info.hasBudget) ...[
+            if (!simple && !hidden) ...[
+              const SizedBox(height: kSpace12),
+              BudgetProgressCard(budgetInfo: info, showAmounts: false),
+            ],
+            if (!simple && info.hasBudget) ...[
               const SizedBox(height: kSpace12),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
@@ -123,15 +127,13 @@ class _FinancialOverviewCardState extends State<FinancialOverviewCard> {
                   metric(context.tr('Budget mensuel'), info.limit),
                 ],
               ),
-              if (widget.daily != null && !_hidden) ...[
+              if (daily != null && !hidden) ...[
                 const Divider(height: kSpace24),
                 Row(
                   children: [
                     Icon(Icons.today_outlined, color: colors.primary, size: 20),
                     const SizedBox(width: kSpace8),
-                    Expanded(
-                      child: Text(widget.daily!, style: text.titleSmall),
-                    ),
+                    Expanded(child: Text(daily!, style: text.titleSmall)),
                   ],
                 ),
               ],

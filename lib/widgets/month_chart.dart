@@ -52,6 +52,8 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
     final peak = points.map((p) => p.amount).reduce(math.max);
     final index = selected ?? points.indexWhere((p) => p.amount == peak);
     final point = points[index];
+    String amount(TrendPoint p) =>
+        p.upcoming ? context.tr('À venir') : formatMad(p.amount);
     final theme = Theme.of(context), colors = theme.colorScheme;
     final duration = AppMotion.duration(context);
     final chartDuration = AppMotion.duration(context, AppMotion.chart);
@@ -120,11 +122,8 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                 alignment: WrapAlignment.spaceBetween,
                 spacing: kSpace8,
                 children: [
-                  Text(point.detail),
-                  Text(
-                    formatMad(point.amount),
-                    style: theme.textTheme.titleMedium,
-                  ),
+                  Text(context.month(point.detail)),
+                  Text(amount(point), style: theme.textTheme.titleMedium),
                 ],
               ),
             ),
@@ -189,7 +188,8 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                             LineChartBarData(
                               spots: [
                                 for (final (i, p) in points.indexed)
-                                  FlSpot(i.toDouble(), p.amount),
+                                  if (!p.upcoming)
+                                    FlSpot(i.toDouble(), p.amount),
                               ],
                               isCurved: false,
                               barWidth: 3,
@@ -258,10 +258,10 @@ class _ExpenseTrendChartState extends State<ExpenseTrendChart> {
                                       button: true,
                                       selected: index == i,
                                       label:
-                                          '${p.detail}, ${formatMad(p.amount)}',
+                                          '${context.month(p.detail)}, ${amount(p)}',
                                       child: Tooltip(
                                         message:
-                                            '${p.detail} · ${formatMad(p.amount)}',
+                                            '${context.month(p.detail)} · ${amount(p)}',
                                         excludeFromSemantics: true,
                                         child: InkWell(
                                           onTap: () =>
