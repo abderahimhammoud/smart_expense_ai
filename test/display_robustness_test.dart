@@ -12,7 +12,7 @@ import 'package:smart_expense_ai/screens/expenses_form_screen.dart';
 import 'package:smart_expense_ai/screens/expenses_screen.dart';
 import 'package:smart_expense_ai/screens/home_shell.dart';
 import 'package:smart_expense_ai/widgets/modern_bottom_nav.dart';
-import 'package:smart_expense_ai/screens/settings_screen.dart';
+import 'package:smart_expense_ai/screens/budget_screen.dart';
 import 'package:smart_expense_ai/screens/stats_screen.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
 import 'package:smart_expense_ai/utils/formatters.dart';
@@ -163,13 +163,15 @@ void main() {
         await walk(tester);
         for (final (icon, screen) in [
           (Icons.bar_chart_outlined, StatsScreen),
-          (Icons.settings_outlined, SettingsScreen),
+          (Icons.savings_outlined, BudgetScreen),
           (Icons.home_outlined, DashboardScreen),
         ]) {
           await tester.tap(find.byIcon(icon));
           await tester.pumpAndSettle();
           expect(find.byType(screen), findsOneWidget);
-          if (screen == StatsScreen) await walk(tester);
+          if (screen == StatsScreen || screen == BudgetScreen) {
+            await walk(tester);
+          }
           expect(tester.takeException(), isNull);
         }
         await tester.tap(find.byType(FloatingActionButton));

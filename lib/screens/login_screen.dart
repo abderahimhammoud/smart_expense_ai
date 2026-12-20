@@ -1,4 +1,5 @@
 import '../language.dart';
+import '../widgets/language_picker.dart';
 import '../services/cloud_session.dart';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../theme/app_motion.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../widgets/brand.dart' show FinFloussiArtwork;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
@@ -34,7 +36,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   late bool _register = widget.createAccount;
+  late bool _showAccount =
+      widget.fromProfile ||
+      widget.createAccount ||
+      widget.initialEmail.isNotEmpty;
   bool _submitting = false;
+  void _welcome() {
+    FocusScope.of(context).unfocus();
+    _passwordController.clear();
+    setState(() {
+      _showAccount = false;
+      _register = false;
+      _obscurePassword = true;
+      _error = null;
+    });
+  }
+
   String? _error;
 
   Future<bool?> _consent(bool premium) async {
@@ -90,6 +107,21 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
+  Future<void> _local() async {
+    if (_submitting) return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await context.read<AuthProvider>().local();
+    } catch (_) {
+      if (mounted) _error = 'Impossible de charger les données de ce profil.';
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -139,199 +171,267 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final busy = auth.isLoading || _submitting;
+    final language = context.watch<AppLanguage?>();
     final cached = context.watch<CloudSession?>()?.cached == true;
     final colors = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: widget.fromProfile ? AppBar() : null,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(
-                      Icons.account_balance_wallet_rounded,
-                      size: 64,
-                      color: colors.primary,
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    Text(
-                      _register
-                          ? context.tr('Créer un compte gratuit')
-                          : context.tr('Bienvenue sur FinFloussi'),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    Text(
-                      _register
-                          ? context.tr(
-                              'Votre compte commence avec la formule gratuite.',
-                            )
-                          : context.tr(
-                              'Suivez vos dépenses et voyez combien il vous reste chaque mois.',
-                            ),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (!widget.fromProfile && !_register) ...[
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        onPressed: busy ? null : auth.local,
-                        icon: const Icon(Icons.phone_android),
-                        label: Text(context.tr('Continuer sans compte')),
-                      ),
-                      Text(
-                        context.tr('Vos données restent sur cet appareil.'),
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const Divider(height: 24),
-                    ],
-                    const SizedBox(height: 24),
-                    // Email
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                        labelText: context.tr('Email'),
-                        hintText: 'exemple@email.com',
-                        hintMaxLines: 2,
-                        prefixIcon: Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: _validateEmail,
-                    ),
-
-                    const SizedBox(height: 18),
-
-                    // Password
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      textInputAction: _register
-                          ? TextInputAction.next
-                          : TextInputAction.done,
-                      onFieldSubmitted: (_) {
-                        if (!busy && !_register) _login();
-                      },
-                      decoration: InputDecoration(
-                        labelText: context.tr('Mot de passe'),
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword
-                              ? context.tr('Afficher le mot de passe')
-                              : context.tr('Masquer le mot de passe'),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return context.tr(
-                            'Veuillez saisir votre mot de passe.',
-                          );
-                        }
-
-                        if (_register &&
-                            (value.length < 12 || value.length > 256)) {
-                          return context.tr(
-                            'Utilisez entre 12 et 256 caractères.',
-                          );
-                        }
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    if (_register) ...[
-                      TextFormField(
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: context.tr('Confirmer le mot de passe'),
-                          prefixIcon: Icon(Icons.lock_outline),
-                        ),
-                        validator: (value) => value == _passwordController.text
-                            ? null
-                            : context.tr('Les mots de passe sont différents.'),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            context.tr(_error!),
-                            style: TextStyle(color: colors.error),
-                          ),
-                        ),
-                      ),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 50),
-                      child: ElevatedButton(
-                        onPressed: busy ? null : _login,
-                        child: busy
-                            ? AppMotion.reduced(context)
-                                  ? Text(context.tr('Chargement…'))
-                                  : const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        semanticsLabel: 'Chargement',
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                            : Text(
-                                _register
-                                    ? context.tr('Créer mon compte')
-                                    : context.tr('Se connecter'),
+    final inlineForm = _showAccount && !widget.fromProfile;
+    return PopScope(
+      canPop: !inlineForm,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && inlineForm && !busy) _welcome();
+      },
+      child: Scaffold(
+        appBar: widget.fromProfile
+            ? AppBar()
+            : inlineForm
+            ? AppBar(
+                leading: IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const BackButtonIcon(),
+                  onPressed: busy ? null : _welcome,
+                ),
+              )
+            : null,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          if (!_showAccount)
+                            const Spacer()
+                          else
+                            const FinFloussiArtwork(size: 52),
+                          if (language != null)
+                            Flexible(
+                              child: TextButton.icon(
+                                onPressed: busy
+                                    ? null
+                                    : () => chooseLanguage(context, language),
+                                icon: const Icon(Icons.language_rounded),
+                                label: Text(
+                                  AppLanguage.names[language
+                                      .locale
+                                      .languageCode]!,
+                                ),
                               ),
+                            ),
+                        ],
                       ),
-                    ),
+                      if (!_showAccount) const FinFloussiArtwork(size: 184),
+                      const SizedBox(height: 16),
 
-                    const SizedBox(height: 20),
+                      Text(
+                        _register
+                            ? context.tr('Créer un compte gratuit')
+                            : context.tr(
+                                _showAccount
+                                    ? 'Se connecter à un compte'
+                                    : 'Bienvenue sur FinFloussi',
+                              ),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
 
-                    if (!cached)
-                      TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => setState(() {
-                                _register = !_register;
-                                _passwordController.clear();
-                                _error = null;
-                              }),
-                        child: Text(
-                          _register
-                              ? context.tr('Déjà inscrit ? Se connecter')
-                              : context.tr('Créer un compte gratuit'),
+                      const SizedBox(height: 8),
+
+                      Text(
+                        _register
+                            ? context.tr(
+                                'Votre compte commence avec la formule gratuite.',
+                              )
+                            : context.tr(
+                                'Suivez vos dépenses et voyez combien il vous reste chaque mois.',
+                              ),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (!_showAccount) ...[
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.primaryContainer,
+                            foregroundColor: colors.onPrimaryContainer,
+                          ),
+                          onPressed: busy ? null : _local,
+                          icon: const Icon(Icons.phone_android),
+                          label: Text(context.tr('Continuer sans compte')),
                         ),
-                      ),
-                  ],
+                        const SizedBox(height: 6),
+                        Text(
+                          context.tr('Vos données restent sur cet appareil.'),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton(
+                          onPressed: busy
+                              ? null
+                              : () => setState(() {
+                                  _showAccount = true;
+                                  _error = null;
+                                }),
+                          child: Text(context.tr('Se connecter à un compte')),
+                        ),
+                        if (_error != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              context.tr(_error!),
+                              style: TextStyle(color: colors.error),
+                            ),
+                          ),
+                      ] else ...[
+                        const SizedBox(height: 16),
+                        // Email
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autocorrect: false,
+                          decoration: InputDecoration(
+                            labelText: context.tr('Email'),
+                            hintText: 'exemple@email.com',
+                            hintMaxLines: 2,
+                            prefixIcon: Icon(Icons.email_outlined),
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: _validateEmail,
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // Password
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textInputAction: _register
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          onFieldSubmitted: (_) {
+                            if (!busy && !_register) _login();
+                          },
+                          decoration: InputDecoration(
+                            labelText: context.tr('Mot de passe'),
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            border: const OutlineInputBorder(),
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword
+                                  ? context.tr('Afficher le mot de passe')
+                                  : context.tr('Masquer le mot de passe'),
+                              onPressed: () {
+                                setState(() {
+                                  _obscurePassword = !_obscurePassword;
+                                });
+                              },
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return context.tr(
+                                'Veuillez saisir votre mot de passe.',
+                              );
+                            }
+
+                            if (_register &&
+                                (value.length < 12 || value.length > 256)) {
+                              return context.tr(
+                                'Utilisez entre 12 et 256 caractères.',
+                              );
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        if (_register) ...[
+                          TextFormField(
+                            obscureText: true,
+                            decoration: InputDecoration(
+                              labelText: context.tr(
+                                'Confirmer le mot de passe',
+                              ),
+                              prefixIcon: Icon(Icons.lock_outline),
+                            ),
+                            validator: (value) =>
+                                value == _passwordController.text
+                                ? null
+                                : context.tr(
+                                    'Les mots de passe sont différents.',
+                                  ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                context.tr(_error!),
+                                style: TextStyle(color: colors.error),
+                              ),
+                            ),
+                          ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 50),
+                          child: ElevatedButton(
+                            onPressed: busy ? null : _login,
+                            child: busy
+                                ? AppMotion.reduced(context)
+                                      ? Text(context.tr('Chargement…'))
+                                      : const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            semanticsLabel: 'Chargement',
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                : Text(
+                                    _register
+                                        ? context.tr('Créer mon compte')
+                                        : context.tr('Se connecter'),
+                                  ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        if (!cached)
+                          TextButton(
+                            onPressed: busy
+                                ? null
+                                : () => setState(() {
+                                    _register = !_register;
+                                    _passwordController.clear();
+                                    _error = null;
+                                  }),
+                            child: Text(
+                              _register
+                                  ? context.tr('Déjà inscrit ? Se connecter')
+                                  : context.tr('Créer un compte gratuit'),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),

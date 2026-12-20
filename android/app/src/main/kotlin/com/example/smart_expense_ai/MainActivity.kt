@@ -13,6 +13,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var reminderReply: MethodChannel.Result? = null
     private var speech: SpeechRecognizer? = null
     private var pending: MethodChannel.Result? = null
     private var speechLanguage = "fr-FR"
@@ -34,13 +35,29 @@ class MainActivity : FlutterActivity() {
         super.onStop()
     }
 
+    private val documents = BackupDocuments(this)
+
+    @Deprecated("FlutterActivity uses the activity result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!documents.complete(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
     override fun onDestroy() {
+        documents.cancel()
+        reminderReply?.success(false)
+        reminderReply = null
         finishSpeech(null)
         super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 8144) {
+            reminderReply?.success(BillReminder.allowed(this))
+            reminderReply = null
+        }
         if (code == 8142 && pending != null) {
             if (results.firstOrNull() == 0) dictate() else finishSpeech(null, "permission")
         }
@@ -107,6 +124,22 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finfloussi/backup")
+            .setMethodCallHandler(documents::open)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finfloussi/bills")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "request" -> if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        !BillReminder.allowed(this) && reminderReply == null) {
+                        reminderReply = result
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8144)
+                    } else result.success(BillReminder.allowed(this))
+                    "schedule" -> result.success(BillReminder.replace(this,
+                        call.argument<List<Int>>("dates").orEmpty(),
+                        call.argument<String>("title").orEmpty(), call.argument<String>("body").orEmpty()))
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finfloussi/photo_expense")
             .setMethodCallHandler { call, result ->
                 if (call.method != "settings") {
@@ -152,6 +185,8 @@ class MainActivity : FlutterActivity() {
                 val value: Any? = when (call.method) {
                     "isAccessGranted" -> NotificationManagerCompat.getEnabledListenerPackages(this)
                         .contains(packageName)
+                    "selectProfile" -> WalletQueue.select(this, call.arguments as? String)
+                    "eraseProfile" -> WalletQueue.erase(this)
                     "isConnected" -> WalletQueue.connected
                     "openAccessSettings" -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     "setConfig" -> WalletQueue.configure(this,

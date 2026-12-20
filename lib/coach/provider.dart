@@ -1,9 +1,11 @@
 import '../language.dart';
+import '../providers/recurring_provider.dart';
 
 import 'dart:async';
 
 import 'online.dart';
 import '../models/expense.dart';
+import '../services/budget_calc.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:smart_expense_ai/coach/models.dart';
@@ -60,8 +62,10 @@ class CoachProvider extends ChangeNotifier {
   int _generation = 0;
   Object _conversation = Object();
   ChatMessage? _pending;
+  bool _purchaseThread = false;
 
   void _forgetChat() {
+    _purchaseThread = false;
     _conversation = Object();
     _messages.clear();
     setOnline(_code);
@@ -83,6 +87,7 @@ class CoachProvider extends ChangeNotifier {
   final ExpenseProvider expenses;
   final BudgetProvider budgets;
   final CoachSettingsProvider settings;
+  final RecurringProvider? recurring;
   final DateTime Function() clock;
   final _engine = AdviceEngine();
   final _matcher = CoachIntentMatcher();
@@ -98,10 +103,16 @@ class CoachProvider extends ChangeNotifier {
   String? _account;
   bool _added = false;
   int alerts = 0;
+  bool categoryAlert = false;
+  Map<String, double> _limits = const {};
+  Map<String, double> get categoryLimits => _limits;
+  bool get sameProfile =>
+      expenses.userId == budgets.userId && expenses.loaded && budgets.loaded;
   CoachProvider(
     this.expenses,
     this.budgets,
     this.settings, {
+    this.recurring,
     this.clock = DateTime.now,
     this.remote,
   }) {
@@ -111,12 +122,14 @@ class CoachProvider extends ChangeNotifier {
     expenses.addListener(_expensesChanged);
     budgets.addListener(_schedule);
     settings.addListener(_schedule);
+    recurring?.addListener(_schedule);
   }
   void _expensesChanged() {
     final count = expenses.all.length;
     // Le Coach survit au HomeShell. Ne jamais transférer la conversation
     // ou le consentement réseau à une autre session.
     if (_account != expenses.userId) {
+      _purchaseThread = false;
       _account = expenses.userId;
       _count = count;
       _conversation = Object();
@@ -143,17 +156,32 @@ class CoachProvider extends ChangeNotifier {
   void refresh() {
     _debounce?.cancel();
     final old = context;
+    final previousLimits = _limits;
     _compute();
     final day = context.now;
     if (_added &&
+        sameProfile &&
         old.now == day &&
-        info.limit != null &&
-        info.leftToday < 0 &&
-        old.info.limit != null &&
-        old.info.leftToday >= 0 &&
-        settings.alertDay != formatDate(day)) {
-      alerts++;
-      unawaited(settings.markAlert(day));
+        settings.alertsEnabled &&
+        !settings.alerted(day, _account)) {
+      final daily =
+          info.limit != null &&
+          info.limit == old.info.limit &&
+          info.leftToday < 0 &&
+          old.info.leftToday >= 0;
+      final crossed = _limits.entries.any((e) {
+        if (previousLimits[e.key] != e.value) return false;
+        BudgetAlert level(AdviceContext c) => BudgetCalc.calculate(
+          limit: e.value,
+          spent: c.totals[e.key] ?? 0,
+        ).alert;
+        return level(context).index > level(old).index;
+      });
+      if (daily || crossed) {
+        categoryAlert = !daily;
+        alerts++;
+        unawaited(settings.markAlert(day, _account));
+      }
     }
     _added = false;
     notifyListeners();
@@ -162,6 +190,9 @@ class CoachProvider extends ChangeNotifier {
   void _compute({bool resetSession = false}) {
     final now = clock();
     final month = monthKey(now);
+    _limits = resetSession || !sameProfile
+        ? const {}
+        : budgets.categoryLimits(month);
     final items = resetSession ? const <Expense>[] : expenses.all;
     final limit = resetSession || expenses.userId != budgets.userId
         ? null
@@ -170,7 +201,10 @@ class CoachProvider extends ChangeNotifier {
       now: now,
       expenses: items,
       limit: limit,
-      costs: resetSession ? const [] : settings.costs,
+      costs: resetSession
+          ? const []
+          : recurring?.otherCosts(settings.costs) ?? settings.costs,
+      reserved: resetSession ? 0 : recurring?.outstanding ?? 0,
       paid: resetSession ? const {} : settings.paidFor(month),
     );
     context = AdviceContext(now, a, items);
@@ -193,7 +227,78 @@ class CoachProvider extends ChangeNotifier {
     return _engine.suggest(localized, settings.history);
   }
 
+  List<({String name, BudgetInfo info})> get limitProgress {
+    if (!sameProfile) return [];
+    return [
+      for (final e in _limits.entries)
+        (
+          name: e.key,
+          info: BudgetCalc.calculate(
+            limit: e.value,
+            spent: context.totals[e.key] ?? 0,
+          ),
+        ),
+    ]..sort((a, b) => b.info.ratio!.compareTo(a.info.ratio!));
+  }
+
+  String limitText(String name, BudgetInfo progress, AppLocale locale) {
+    final remaining = progress.remaining!;
+    final balance = remaining.abs() < .005
+        ? locale.tr('Plafond atteint')
+        : '${locale.tr(remaining < 0 ? "Dépassement de" : "Reste")} · ${formatMad(remaining.abs())}';
+    final pace = remaining >= .005 && info.daysLeft > 1
+        ? '\n${fillMessage(locale.tr("Soit environ {0} par jour jusqu’à la fin du mois."), [formatMad(remaining / info.daysLeft)])}'
+        : '';
+    return '${locale.tr(name)} · ${_progress(progress.spent, progress.limit!)}\n$balance$pace';
+  }
+
+  String _progress(double saved, double target) =>
+      '${saved.toStringAsFixed(2).replaceAll(".", ",")} / ${formatMad(target)}';
+
+  String? _privateReply(String text, AppLocale locale) {
+    final input = text.toLowerCase();
+    if (text == locale.tr(CoachIntentMatcher.goalsQuestion) ||
+        RegExp(
+          r'objectifs? (?:d.?)?[ée]pargne|savings? goals?|أهداف الادخار|هدف الادخار',
+        ).hasMatch(input)) {
+      final goals = budgets.goals;
+      if (!sameProfile || goals.isEmpty) {
+        return locale.tr(
+          'Créez un objectif dans Budget → Objectifs d’épargne.',
+        );
+      }
+      return goals
+          .map(
+            (g) =>
+                '${g.name} · ${_progress(g.saved / 100, g.target / 100)}\n${g.reached ? locale.tr("Objectif atteint") : "${locale.tr("Reste")} · ${formatMad(g.remaining / 100)}"}',
+          )
+          .join('\n\n');
+    }
+    if (text == locale.tr(CoachIntentMatcher.limitsQuestion) ||
+        RegExp(r'plafond|category limits?|حدود الفئات|حدود الإنفاق')
+            .hasMatch(input)) {
+      final rows = limitProgress;
+      if (rows.isEmpty) {
+        return locale.tr(
+          'Définissez un plafond dans Budget → Plafonds par catégorie.',
+        );
+      }
+      return rows.map((r) => limitText(r.name, r.info, locale)).join('\n\n');
+    }
+    return null;
+  }
+
   CoachAnswer answer(String text, {AppLocale locale = const AppLocale('fr')}) {
+    final local = _privateReply(text, locale);
+    if (local != null) return CoachAnswer(local);
+    if (text == locale.tr(CoachIntentMatcher.planQuestion)) {
+      final advice = localizedTips(locale);
+      return CoachAnswer(
+        advice.isEmpty
+            ? dailyText(info, translate: locale.tr)
+            : advice.map((t) => t.text).join('\n'),
+      );
+    }
     final result = _matcher.match(text);
     final a = info;
     final top = StatsService.topCategories(context.current, 3);
@@ -248,8 +353,19 @@ class CoachProvider extends ChangeNotifier {
       refresh();
     }
     networkNotice = null;
-    final code = _code;
-    var reply = answer(text, locale: locale);
+    final amount = _purchaseThread
+        ? CoachIntentMatcher.followUpAmount(text)
+        : null;
+    final question = amount == null
+        ? text
+        : fillMessage(locale.tr('Puis-je me permettre {0} ?'), [
+            formatMad(amount),
+          ]);
+    final local = _privateReply(question, locale);
+    final code = local == null ? _code : null;
+    var reply = local == null
+        ? answer(question, locale: locale)
+        : CoachAnswer(local);
     if (code != null) {
       final generation = _generation;
       _pending = ChatMessage('user', text);
@@ -257,7 +373,7 @@ class CoachProvider extends ChangeNotifier {
       notifyListeners();
       if (generation != _generation) return;
       try {
-        final response = await remote!.ask(code, text, context);
+        final response = await remote!.ask(code, question, context);
         if (generation != _generation) return;
         reply = CoachAnswer(response, source: Source.online);
       } catch (error) {
@@ -282,6 +398,7 @@ class CoachProvider extends ChangeNotifier {
       _pending = null;
       sending = false;
     }
+    _purchaseThread = _matcher.match(question).intent == Intent.canAfford;
     _messages.addAll([
       ChatMessage('user', text),
       ChatMessage('assistant', reply.text, reply.source),
@@ -293,6 +410,7 @@ class CoachProvider extends ChangeNotifier {
   }
 
   Future<void> clear() async {
+    _purchaseThread = false;
     _conversation = Object();
     _messages.clear();
     setOnline(null);
@@ -308,6 +426,7 @@ class CoachProvider extends ChangeNotifier {
     expenses.removeListener(_expensesChanged);
     budgets.removeListener(_schedule);
     settings.removeListener(_schedule);
+    recurring?.removeListener(_schedule);
     _midnight?.cancel();
     _debounce?.cancel();
     super.dispose();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show DateTimeRange;
 
 import '../models/expense.dart';
+import 'input_normalization.dart';
 
 enum SortOrder { dateDesc, dateAsc, amountDesc, amountAsc }
 
@@ -44,7 +45,7 @@ List<Expense> applyFilters(
   DateTimeRange? range,
   SortOrder sort = SortOrder.dateDesc,
 }) {
-  final needle = query.trim().toLowerCase();
+  final needle = normalizeSearch(query);
   final hasCategory = category != null && category.isNotEmpty;
 
   DateTime dayOf(DateTime date) => DateTime(date.year, date.month, date.day);
@@ -53,8 +54,7 @@ List<Expense> applyFilters(
   final end = range == null ? null : dayOf(range.end);
 
   final result = expenses.where((e) {
-    if (needle.isNotEmpty &&
-        !e.description.toLowerCase().contains(needle)) {
+    if (needle.isNotEmpty && !normalizeSearch(e.description).contains(needle)) {
       return false;
     }
     if (hasCategory && e.category != category) {

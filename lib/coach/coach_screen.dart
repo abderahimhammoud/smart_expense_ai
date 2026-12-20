@@ -1,6 +1,6 @@
 import '../language.dart';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Intent;
 
 import '../services/cloud_session.dart';
 
@@ -145,6 +145,7 @@ class _ConversationState extends State<_Conversation> {
   final question = TextEditingController();
   final scroll = ScrollController();
   bool follow = true;
+  bool moreQuestions = false;
   ChatMessage? last;
   @override
   void dispose() {
@@ -176,7 +177,7 @@ class _ConversationState extends State<_Conversation> {
       return;
     }
     if (suggestion == null) question.clear();
-    if (coach.messages.isEmpty) follow = true;
+    follow = true;
     coach.ask(text, locale: context.appLocale);
   }
 
@@ -262,7 +263,7 @@ class _ConversationState extends State<_Conversation> {
               children: [
                 Text(
                   context.tr(
-                    'Pour vous répondre, le serveur transmet à OpenAI votre question et le résumé du compte actif (budget, dépenses du mois et du jour, catégories, jours restants, projection et disponible quotidien hors charges fixes). Les charges partagées, le solde net, les reçus et les messages précédents restent sur cet appareil. Évitez les données sensibles. Vous pouvez annuler ou désactiver ce mode à tout moment. Des frais API peuvent s’appliquer.',
+                    'Pour vous répondre, le serveur transmet à OpenAI votre question et le résumé du compte actif (budget, dépenses du mois et du jour, catégories, jours restants, projection et disponible quotidien hors charges fixes). Les charges fixes, le solde net, les reçus et les messages précédents restent sur cet appareil. Évitez les données sensibles. Vous pouvez annuler ou désactiver ce mode à tout moment. Des frais API peuvent s’appliquer.',
                   ),
                 ),
               ],
@@ -319,6 +320,28 @@ class _ConversationState extends State<_Conversation> {
                 ),
               ),
               actions: [
+                if (latest != null)
+                  IconButton(
+                    tooltip: context.tr('Mon mois en détail'),
+                    icon: const Icon(Icons.pie_chart_outline),
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      useSafeArea: true,
+                      isScrollControlled: true,
+                      showDragHandle: true,
+                      builder: (sheet) => SafeArea(
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            kSpace16,
+                            0,
+                            kSpace16,
+                            kSpace16 + MediaQuery.viewInsetsOf(sheet).bottom,
+                          ),
+                          child: const _Insights(),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (latest != null)
                   IconButton(
                     tooltip: context.tr('Nouvelle conversation'),
@@ -409,6 +432,23 @@ class _ConversationState extends State<_Conversation> {
   ) {
     final theme = Theme.of(context);
     final mode = coach.online ? 'En ligne autorisé' : 'Hors ligne';
+    final focus = coach.limitProgress.firstOrNull;
+    final tip = coach.localizedTips(context.appLocale).firstOrNull;
+    final lastQuestion = messages.length < 2
+        ? ''
+        : messages[messages.length - 2].text;
+    final intent = CoachIntentMatcher().match(lastQuestion).intent;
+    final followUps = switch (intent) {
+      Intent.whereMoneyGoes || Intent.tipsNow => [
+        CoachIntentMatcher.limitsQuestion,
+        CoachIntentMatcher.goalsQuestion,
+      ],
+      Intent.canAfford ||
+      Intent.howMuchToday => ['État du budget', 'Projection de fin de mois'],
+      Intent.budgetStatus ||
+      Intent.monthEndProjection => ['Où va mon argent ?', 'Des conseils ?'],
+      _ => ['Combien puis-je dépenser aujourd’hui ?', 'Des conseils ?'],
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -425,11 +465,17 @@ class _ConversationState extends State<_Conversation> {
                 )
               : SwitchListTile(
                   title: Text(context.tr('Coach en ligne · OpenAI')),
-                  subtitle: Text(context.tr(mode)),
+                  subtitle: Text('Premium · ${context.tr(mode)}'),
                   value: coach.online,
                   onChanged: toggleOnline,
                 ),
         ),
+        if (coach.online && latest == null)
+          FilledButton.tonalIcon(
+            onPressed: () => send(context.tr(CoachIntentMatcher.planQuestion)),
+            icon: const Icon(Icons.auto_awesome),
+            label: Text(context.tr('Préparer mon plan du mois')),
+          ),
         const SizedBox(height: kSpace12),
         if (latest == null) ...[
           Container(
@@ -441,14 +487,12 @@ class _ConversationState extends State<_Conversation> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: AppColors.ink,
-                  size: 32,
-                ),
-                const SizedBox(height: kSpace12),
                 Text(
-                  context.tr('Bonjour !'),
+                  context.tr(
+                    coach.context.current.isEmpty
+                        ? 'Bonjour !'
+                        : 'À surveiller ce mois-ci',
+                  ),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     color: AppColors.ink,
                   ),
@@ -458,71 +502,102 @@ class _ConversationState extends State<_Conversation> {
                       ? context.tr(
                           'Aucune dépense ce mois-ci. Simulez un achat ou vérifiez votre budget.',
                         )
-                      : context.tr(
-                          'Explorez vos dépenses, testez un achat ou estimez votre fin de mois.',
-                        ),
+                      : focus != null && focus.info.ratio! >= .8
+                      ? coach.limitText(
+                          focus.name,
+                          focus.info,
+                          context.appLocale,
+                        )
+                      : tip?.text ??
+                            context.tr(
+                              'Explorez vos dépenses, testez un achat ou estimez votre fin de mois.',
+                            ),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: AppColors.ink,
                   ),
                 ),
+                if (coach.sameProfile && coach.budgets.goals.isNotEmpty)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+                    onPressed: () =>
+                        send(context.tr(CoachIntentMatcher.goalsQuestion)),
+                    icon: const Icon(Icons.savings_outlined),
+                    label: Text(context.tr('Objectifs d’épargne')),
+                  ),
               ],
             ),
           ),
           const SizedBox(height: kSpace12),
-        ],
-        const _Insights(),
-        const SizedBox(height: kSpace20),
-        Text(
-          context.tr('Questions suggérées'),
-          style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: kSpace8),
-        LayoutBuilder(
-          builder: (context, c) => Wrap(
-            spacing: kSpace8,
-            runSpacing: kSpace8,
-            children: [
-              for (final (i, q) in CoachIntentMatcher.examples.indexed)
-                SizedBox(
-                  width: c.maxWidth >= 520
-                      ? (c.maxWidth - kSpace8) / 2
-                      : c.maxWidth,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      backgroundColor: theme.colorScheme.surface,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadii.field,
-                      ),
-                      padding: const EdgeInsets.all(kSpace12),
-                    ),
-                    onPressed: coach.sending ? null : () => send(context.tr(q)),
-                    child: Row(
-                      children: [
-                        Icon(
-                          const [
-                            Icons.today,
-                            Icons.shopping_bag_outlined,
-                            Icons.donut_large,
-                            Icons.wallet_outlined,
-                            Icons.lightbulb_outline,
-                            Icons.trending_up,
-                          ][i],
+          Text(
+            context.tr('Questions suggérées'),
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: kSpace8),
+          LayoutBuilder(
+            builder: (context, c) => Wrap(
+              spacing: kSpace8,
+              runSpacing: kSpace8,
+              children: [
+                for (final (i, q) in [
+                  ...CoachIntentMatcher.examples,
+                  CoachIntentMatcher.limitsQuestion,
+                  CoachIntentMatcher.goalsQuestion,
+                ].indexed.take(moreQuestions ? 8 : 3))
+                  SizedBox(
+                    width: c.maxWidth >= 520
+                        ? (c.maxWidth - kSpace8) / 2
+                        : c.maxWidth,
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: theme.colorScheme.surface,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadii.field,
                         ),
-                        const SizedBox(width: kSpace12),
-                        Expanded(child: Text(context.tr(q))),
-                        const Icon(Icons.north_east, size: 16),
-                      ],
+                        padding: const EdgeInsets.all(kSpace12),
+                      ),
+                      onPressed: coach.sending
+                          ? null
+                          : () => send(context.tr(q)),
+                      child: Row(
+                        children: [
+                          Icon(
+                            const [
+                              Icons.today,
+                              Icons.shopping_bag_outlined,
+                              Icons.donut_large,
+                              Icons.wallet_outlined,
+                              Icons.lightbulb_outline,
+                              Icons.trending_up,
+                              Icons.pie_chart_outline,
+                              Icons.savings_outlined,
+                            ][i],
+                          ),
+                          const SizedBox(width: kSpace12),
+                          Expanded(child: Text(context.tr(q))),
+                          const Icon(Icons.north_east, size: 16),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: kSpace16),
+          TextButton.icon(
+            onPressed: () => setState(() => moreQuestions = !moreQuestions),
+            icon: Icon(moreQuestions ? Icons.expand_less : Icons.expand_more),
+            label: Text(
+              context.tr(
+                moreQuestions ? 'Moins de questions' : 'Plus de questions',
+              ),
+            ),
+          ),
+          const _Insights(),
+          const SizedBox(height: kSpace16),
+        ],
         Text(
           coach.online
               ? context.tr(
-                  'Chaque envoi partage la question et le résumé du mois avec OpenAI via le serveur.',
+                  'OpenAI reçoit votre question et le résumé du mois. Les bilans des plafonds et des objectifs restent locaux.',
                 )
               : context.tr('Vos questions restent sur cet appareil.'),
           style: theme.textTheme.bodySmall,
@@ -556,6 +631,59 @@ class _ConversationState extends State<_Conversation> {
               ),
             ),
           ),
+        if (coach.networkNotice != null && coach.online && messages.length >= 2)
+          TextButton.icon(
+            onPressed: () => send(lastQuestion),
+            icon: const Icon(Icons.refresh),
+            label: Text(context.tr('Réessayer en ligne')),
+          ),
+        if (!coach.sending && messages.isNotEmpty) ...[
+          const SizedBox(height: kSpace12),
+          Wrap(
+            spacing: kSpace8,
+            runSpacing: kSpace4,
+            children: [
+              for (final prompt in followUps)
+                OutlinedButton(
+                  onPressed: () => send(context.tr(prompt)),
+                  child: Text(context.tr(prompt)),
+                ),
+              TextButton.icon(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  showDragHandle: true,
+                  builder: (sheet) => SafeArea(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(kSpace16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final q in [
+                            ...CoachIntentMatcher.examples,
+                            CoachIntentMatcher.limitsQuestion,
+                            CoachIntentMatcher.goalsQuestion,
+                            if (coach.online) CoachIntentMatcher.planQuestion,
+                          ])
+                            ListTile(
+                              title: Text(context.tr(q)),
+                              onTap: () {
+                                Navigator.pop(sheet);
+                                if (mounted) send(context.tr(q));
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.add_circle_outline),
+                label: Text(context.tr('Questions suggérées')),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

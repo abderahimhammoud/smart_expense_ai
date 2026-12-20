@@ -246,13 +246,13 @@ void main() {
     expect(find.byType(ExpensesFormScreen), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    final budget = find.descendant(
-      of: find.byType(QuickActions),
-      matching: find.text('Budget'),
-    );
-    await tester.ensureVisible(budget);
+    expect(find.widgetWithText(QuickActions, 'Budget'), findsNothing);
+    await tester.tap(find.byTooltip('Budget'));
     await tester.pumpAndSettle();
-    await tester.tap(budget);
+    final edit = find.byIcon(Icons.edit_outlined);
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
     await tester.pumpAndSettle();
     expect(find.textContaining('Budget de '), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), '512');
@@ -296,6 +296,12 @@ void main() {
       await t.pumpAndSettle();
       await start('local');
       expect(find.text('Premiers pas'), findsNothing);
+      expect(
+        t
+            .widget<FinancialOverviewCard>(find.byType(FinancialOverviewCard))
+            .simple,
+        isTrue,
+      );
       await start('another');
       expect(find.text('Premiers pas'), findsOneWidget);
       await t.tap(find.text('Définir le budget'));

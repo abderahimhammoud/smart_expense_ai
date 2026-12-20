@@ -15,9 +15,8 @@ import '../screens/expenses_form_screen.dart';
 import 'voice_dialog.dart';
 
 class QuickActions extends StatelessWidget {
-  const QuickActions({super.key, this.onBudget, this.simple = false});
+  const QuickActions({super.key, this.simple = false});
   final bool simple;
-  final VoidCallback? onBudget;
 
   @override
   Widget build(BuildContext context) {
@@ -40,14 +39,7 @@ class QuickActions extends StatelessWidget {
           categoryBackgroundColor('Loisirs'),
           () => openScanner(context),
         ),
-      if (onBudget != null)
-        (
-          context.tr('Budget'),
-          Icons.savings_outlined,
-          categoryBackgroundColor('Alimentation'),
-          onBudget!,
-        ),
-      if (!simple && context.read<CoachProvider?>() != null)
+      if (context.read<CoachProvider?>() != null)
         (
           context.tr('Coach'),
           Icons.insights_rounded,

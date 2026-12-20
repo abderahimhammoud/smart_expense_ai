@@ -14,6 +14,8 @@ import 'package:smart_expense_ai/coach/provider.dart';
 import 'package:smart_expense_ai/coach/settings.dart';
 import 'package:smart_expense_ai/services/storage_service.dart';
 import 'package:flutter/material.dart';
+import 'package:smart_expense_ai/models/savings_goal.dart';
+import 'package:smart_expense_ai/coach/intent.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -46,7 +48,7 @@ void main() {
   late CoachSettingsProvider settings;
   late List<Completer<http.Response>> calls;
   late List<Object?> bodies;
-  setUp(() {
+  void setupCoach() {
     SharedPreferences.setMockInitialValues({});
     calls = [];
     bodies = [];
@@ -68,9 +70,11 @@ void main() {
         }),
       ),
     );
-  });
+  }
+
   void scenario(String name, WidgetTesterCallback run) {
     testWidgets(name, (t) async {
+      setupCoach();
       try {
         await run(t);
       } finally {
@@ -110,10 +114,56 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  scenario('Online plan, private local reviews and retry after fallback', (
+    t,
+  ) async {
+    await budgets.saveGoal(
+      const SavingsGoal(
+        id: '1',
+        name: 'Voyage privé',
+        target: 10000,
+        saved: 2550,
+      ),
+    );
+    await budgets.setCategoryLimit('2026-04', 'Transport', 90);
+    expenses.add(item(75, 20));
+    coach.refresh();
+    coach.setOnline('00000000');
+    await open(t);
+    await tap(t, find.text('Objectifs d’épargne'));
+    expect(coach.messages.last.text, contains('74,50 MAD'));
+    await coach.ask(CoachIntentMatcher.limitsQuestion);
+    await t.pumpAndSettle();
+    expect(coach.messages.last.text, contains('15,00 MAD'));
+    expect(calls, isEmpty);
+    coach.resetConversation();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Préparer mon plan du mois'));
+    await t.pump();
+    expect((bodies.single as Map)['question'], CoachIntentMatcher.planQuestion);
+    expect(bodies.single.toString(), isNot(contains('Voyage privé')));
+    calls.single.complete(http.Response('', 503));
+    await t.pumpAndSettle();
+    final retry = find.text('Réessayer en ligne');
+    await t.ensureVisible(retry);
+    await t.pumpAndSettle();
+    await t.tap(retry);
+    await t.pump();
+    expect(calls.length, 2);
+    calls.last.complete(http.Response('{"answer":"Plan OK"}', 200));
+    await t.pumpAndSettle();
+    expect(coach.messages.last.text, 'Plan OK');
+    expect(coach.networkNotice, isNull);
+  });
   scenario('Accueil vide, simulation et suggestion hors ligne', (t) async {
     await open(t);
     expect(find.textContaining('Aucune dépense'), findsOneWidget);
     expect(find.text('Définissez un budget mensuel.'), findsOneWidget);
+    expect(find.text('Des conseils ?'), findsNothing);
+    await tap(t, find.text('Plus de questions'));
+    expect(find.text('Des conseils ?'), findsOneWidget);
+    await tap(t, find.text('Moins de questions'));
+    expect(find.text('Des conseils ?'), findsNothing);
     await tap(t, find.text('Où va mon argent ?'));
     expect(find.text('Analyse locale'), findsOneWidget);
     expect(coach.messages.last.text, 'Aucune dépense ce mois-ci.');

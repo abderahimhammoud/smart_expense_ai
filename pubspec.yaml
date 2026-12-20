@@ -73,7 +73,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/finfloussi_logo.png
     - assets/finfloussi_icon.png
     - assets/fonts/plus_jakarta_sans/OFL.txt
   fonts:

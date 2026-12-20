@@ -23,23 +23,28 @@ class BudgetAlertBanner extends StatelessWidget {
     final String title;
     final String message;
 
-    switch (budgetInfo.status) {
-      case BudgetStatus.none:
-      case BudgetStatus.ok:
+    switch (budgetInfo.alert) {
+      case BudgetAlert.none:
         return const SizedBox.shrink();
-      case BudgetStatus.warning:
+      case BudgetAlert.warning:
+      case BudgetAlert.nearLimit:
+      case BudgetAlert.reached:
         final ratio = budgetInfo.ratio;
         if (ratio == null) return const SizedBox.shrink();
         color = colors.budgetWarning;
         icon = Icons.warning_amber_rounded;
-        if (remaining == 0) {
+        if (budgetInfo.alert == BudgetAlert.reached) {
           title = context.tr('Budget entièrement consommé');
           message = context.tr(
             'Vous avez utilisé 100 % de votre budget mensuel. Toute dépense supplémentaire entraînera un dépassement.',
           );
         } else {
           final percent = NumberFormat('0.##', 'fr').format(ratio * 100);
-          title = context.tr('Attention !');
+          title = context.tr(
+            budgetInfo.alert == BudgetAlert.nearLimit
+                ? 'Budget presque épuisé'
+                : 'Attention !',
+          );
           message = context
               .tr(
                 'Vous avez utilisé {percent} % de votre budget. Il vous reste {amount} pour ce mois.',
@@ -47,7 +52,7 @@ class BudgetAlertBanner extends StatelessWidget {
               .replaceAll('{percent}', percent)
               .replaceAll('{amount}', formatMad(remaining));
         }
-      case BudgetStatus.exceeded:
+      case BudgetAlert.exceeded:
         color = colors.error;
         icon = Icons.error_outline;
         title = context.tr('Budget dépassé !');

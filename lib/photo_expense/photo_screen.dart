@@ -23,7 +23,8 @@ import 'package:smart_expense_ai/widgets/brand.dart';
 part 'receipt_cards.dart';
 
 class PhotoDraft extends ExpenseDraft {
-  PhotoDraft(this.result, {DateTime? date}) : super(result.expense.copyWith(date: date));
+  PhotoDraft(this.result, {DateTime? date})
+    : super(result.expense.copyWith(date: date));
   final ScanResult result;
 }
 
@@ -390,7 +391,8 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                   ],
                 ),
               ] else ...[
-                if (!busy && r == null && message == null) const _Intro(),
+                if (!busy && r == null && message == null && image == null)
+                  const _Intro(),
                 if (premium &&
                     !busy &&
                     r == null &&
@@ -401,7 +403,9 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                     title: Text(context.tr('Scanner IA · Premium')),
                     subtitle: Text(
                       context.tr(
-                        'Une dépense par article, à vérifier avant l’ajout.',
+                        smart
+                            ? 'Lecture en ligne · Une dépense par article. La photo sera envoyée au serveur et à OpenAI lors de l’analyse.'
+                            : 'Lecture sur cet appareil · Une dépense pour le total.',
                       ),
                     ),
                     value: smart,
@@ -508,7 +512,11 @@ class _PhotoState extends State<PhotoExpenseScreen> {
                         onZoom: () => setState(() => zoom = !zoom),
                       ),
                   ] else ...[
-                    _ResultCard(r, correctedDate, () => changeDate(r, r.expense)),
+                    _ResultCard(
+                      r,
+                      correctedDate,
+                      () => changeDate(r, r.expense),
+                    ),
                     const SizedBox(height: kSpace12),
                     if (p.quickSave(r))
                       FilledButton(

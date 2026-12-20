@@ -54,12 +54,24 @@ void main() {
     expect(a.projectedEndOfMonth, isNull);
   });
   test(
-    'paid by name',
+    'A partial description and different amount cannot settle a charge',
     () => expect(
       calc(costs: [const FixedCost('b', 'CAFE', 10)]).fixedRemaining,
-      0,
+      10,
     ),
   );
+  test('One matching expense covers only one identical charge', () {
+    expect(
+      calc(
+        before: 10,
+        costs: [
+          const FixedCost('b', 'Cafe fictif', 10),
+          const FixedCost('c', 'Cafe fictif', 10),
+        ],
+      ).fixedRemaining,
+      10,
+    );
+  });
   test(
     'manual payment',
     () => expect(calc(costs: [rent], paid: {'a'}).fixedRemaining, 0),

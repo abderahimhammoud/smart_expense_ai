@@ -18,7 +18,7 @@ class DatabaseHelper {
 
   Database? _database;
 
-  static const int _databaseVersion = 4;
+  static const int _databaseVersion = 7;
   static const String _databaseName = 'smart_expense_ai.db';
 
   Future<Database> get database async {
@@ -125,6 +125,9 @@ class DatabaseHelper {
       )
     ''');
 
+    await _createCategoryLimits(db);
+    await _createPlans(db);
+    await _createFinancialSettings(db);
     await installSync(db);
     await db.execute('''
       CREATE INDEX idx_expenses_user_date
@@ -132,7 +135,47 @@ class DatabaseHelper {
     ''');
   }
 
+  Future<void> _createCategoryLimits(Database db) => db.execute('''
+    CREATE TABLE category_limits (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      month TEXT NOT NULL,
+      category TEXT NOT NULL,
+      cents INTEGER NOT NULL CHECK (cents > 0),
+      PRIMARY KEY (user_id, month, category)
+    )
+  ''');
+
+  Future<void> _createPlans(Database db) async {
+    await db.execute('''
+      CREATE TABLE savings_goals (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL, name TEXT NOT NULL,
+        target INTEGER NOT NULL CHECK(target > 0),
+        saved INTEGER NOT NULL CHECK(saved >= 0),
+        PRIMARY KEY(user_id, id)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE budget_renewal (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        last_month TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _createFinancialSettings(Database db) => db.execute('''
+    CREATE TABLE financial_settings (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      value TEXT NOT NULL,
+      PRIMARY KEY (user_id, kind)
+    )
+  ''');
+
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 7) await _createFinancialSettings(db);
+    if (oldVersion < 6) await _createPlans(db);
+    if (oldVersion < 5) await _createCategoryLimits(db);
     if (oldVersion < 4) {
       if (oldVersion >= 2) {
         await db.execute(

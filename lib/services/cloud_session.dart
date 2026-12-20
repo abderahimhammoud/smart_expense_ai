@@ -24,6 +24,7 @@ class CloudSession extends ChangeNotifier {
     this.rules,
     this.coach, {
     this.clientFactory = serverClient,
+    this.clearProfileFiles,
   }) {
     timer = Timer.periodic(const Duration(seconds: 30), (_) => sync());
   }
@@ -34,6 +35,7 @@ class CloudSession extends ChangeNotifier {
   final RulesProvider rules;
   final CoachProvider? coach;
   final http.Client Function() clientFactory;
+  final Future<void> Function(String user)? clearProfileFiles;
   late final Timer timer;
   String? _token;
   String? _owner;
@@ -51,6 +53,12 @@ class CloudSession extends ChangeNotifier {
       : auth.userId != null &&
             _preferences?.getBool('demoPremium:${auth.userId}') == true;
   bool get needsConsent => signedIn && premium && _needsConsent;
+  DateTime? get lastSync {
+    if (!cached) return null;
+    final value = _preferences?.getInt('lastSync:${auth.userId}');
+    return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
+  }
+
   bool busy = false;
   String status = 'Reconnectez-vous pour synchroniser';
   // Only the online coach needs access to a bearer outside this class.
@@ -150,6 +158,7 @@ class CloudSession extends ChangeNotifier {
     if (busy) return false;
     busy = true;
     notifyListeners();
+    String? pendingToken;
     try {
       final source = auth.userId;
       final users = UserRepository(databaseHelper: store.store);
@@ -170,6 +179,7 @@ class CloudSession extends ChangeNotifier {
         }
         rethrow;
       }
+      pendingToken = login['token'] as String;
       final user = 'cloud:${login['id']}';
       final paid = login['premium'] == true;
       if (cached && user != source) {
@@ -182,7 +192,6 @@ class CloudSession extends ChangeNotifier {
       if (!cached && existing == null && await store.hasData(local)) {
         final answer = await consent(paid);
         if (answer == null) {
-          unawaited(_revoke(login['token'] as String));
           return false;
         }
         if (answer) copy = local;
@@ -190,18 +199,32 @@ class CloudSession extends ChangeNotifier {
       if (auth.userId != source) return false;
       await store.prepare(user, login['email'] as String, copy);
       final prefs = await SharedPreferences.getInstance();
+      if (auth.userId != source) return false;
+      _preferences = prefs;
+      // A missing preference is not consent. Importing into a paid profile
+      // already included a specific prompt about sending data to the server.
       _needsConsent =
-          existing != null && (prefs.getBool('localOnly:$user') ?? false);
+          existing == null || prefs.getBool('localOnly:$user') != false;
+      if (paid &&
+          copy != null &&
+          await prefs.setBool('localOnly:$user', false)) {
+        _needsConsent = false;
+      }
       await _setPlan(user, paid);
+      if (auth.userId != source) return false;
       await auth.activate(user);
       _owner = user;
-      _token = login['token'] as String;
-      status = paid ? 'Synchronisation en attente' : 'Données sur cet appareil';
+      _token = pendingToken;
+      pendingToken = null;
+      status = paid && !needsConsent
+          ? 'Synchronisation en attente'
+          : 'Données sur cet appareil';
     } finally {
+      if (pendingToken != null) unawaited(_revoke(pendingToken));
       busy = false;
       notifyListeners();
     }
-    if (premium) unawaited(sync());
+    if (premium && !needsConsent) unawaited(sync());
     return true;
   }
 
@@ -254,13 +277,32 @@ class CloudSession extends ChangeNotifier {
     }
   }
 
-  Future<void> allowSync() async {
-    if (!needsConsent || busy) return;
+  Future<void> allowSync() => _setSyncEnabled(true);
+  Future<void> pauseSync() => _setSyncEnabled(false);
+
+  Future<void> _setSyncEnabled(bool enabled) async {
+    if (!signedIn || !premium || busy || enabled != needsConsent) return;
     final user = _owner;
-    await (await SharedPreferences.getInstance()).remove('localOnly:$user');
-    if (_owner != user || !premium) return;
-    _needsConsent = false;
-    await sync();
+    busy = true;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setBool('localOnly:$user', !enabled)) {
+        throw StateError('Consentement non enregistré');
+      }
+      if (_owner != user || !signedIn || !premium) return;
+      _needsConsent = !enabled;
+      status = enabled
+          ? 'Synchronisation en attente'
+          : 'Données sur cet appareil';
+    } catch (_) {
+      status = 'Impossible de terminer cette action. Réessayez.';
+      return;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+    if (enabled) await sync();
   }
 
   Future<void> sync() async {
@@ -298,9 +340,19 @@ class CloudSession extends ChangeNotifier {
           rules.refreshFromDisk(user),
         ]);
       }
-      status = (await store.pending(user)).isEmpty
-          ? 'Sauvegarde à jour'
-          : 'Modifications en attente';
+      final complete = (await store.pending(user)).isEmpty;
+      if (token != bearer) return;
+      status = complete ? 'Sauvegarde à jour' : 'Modifications en attente';
+      if (complete) {
+        try {
+          await _preferences?.setInt(
+            'lastSync:$user',
+            DateTime.now().millisecondsSinceEpoch,
+          );
+        } catch (_) {
+          // A failed local timestamp write does not undo a completed sync.
+        }
+      }
     } catch (_) {
       status = !signedIn
           ? 'Reconnectez-vous pour vérifier votre compte'
@@ -323,13 +375,44 @@ class CloudSession extends ChangeNotifier {
   Future<void> disconnect(bool erase) async {
     final user = auth.userId;
     if (!cached || user == null) return;
-    final bearer = _token;
-    _forget();
-    if (bearer != null) unawaited(_revoke(bearer));
-    await _flush();
-    if (erase) await store.discard(user);
-    await auth.logout();
+    if (busy) throw StateError('Opération en cours');
+    busy = true;
     notifyListeners();
+    try {
+      final bearer = _token;
+      _forget();
+      if (bearer != null) unawaited(_revoke(bearer));
+      await _flush();
+      if (auth.userId != user) return;
+      if (erase) {
+        await clearProfileFiles?.call(user);
+        if (auth.userId != user) return;
+        final prefs = await SharedPreferences.getInstance();
+        for (final key in [
+          'localOnly:$user',
+          'lastSync:$user',
+          'started:$user',
+          'simpleDashboard:$user',
+          'hideAmounts:$user',
+          'demoPremium:$user',
+          'monthly_bills_v1:$user',
+          'wallet_capture_v1:$user',
+          'coach_v1:$user',
+          'photo_expense_v1.${base64Url.encode(utf8.encode(user))}',
+        ]) {
+          if (prefs.containsKey(key) && !await prefs.remove(key)) {
+            throw StateError('Suppression impossible');
+          }
+        }
+        await store.discard(user);
+      }
+      if (auth.userId != user) return;
+      await auth.logout();
+      if (auth.errorMessage != null) throw StateError('Déconnexion impossible');
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
   }
 
   Future<void> _revoke(String bearer) async {

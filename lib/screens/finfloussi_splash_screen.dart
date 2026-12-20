@@ -47,7 +47,8 @@ class _FinFloussiSplashScreenState extends State<FinFloussiSplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: BrandSurface(
+      body: ColoredBox(
+        color: const Color(0xFFF7F7F7),
         child: Center(
           child: SafeArea(
             child: SingleChildScrollView(
@@ -57,32 +58,12 @@ class _FinFloussiSplashScreenState extends State<FinFloussiSplashScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 206,
-                      height: 206,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: .08),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: .2),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF00D7FF)
-                                .withValues(alpha: .24),
-                            blurRadius: 55,
-                            spreadRadius: 4,
-                          ),
-                        ],
-                      ),
-                      padding: const EdgeInsets.all(17),
-                      child: Image.asset('assets/finfloussi_icon.png'),
-                    ),
-                    const SizedBox(height: 28),
+                    const FinFloussiArtwork(size: 206),
+                    const SizedBox(height: 22),
                     const Text(
                       'FinFloussi',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF161616),
                         fontSize: 38,
                         fontWeight: FontWeight.w800,
                         letterSpacing: .5,
@@ -91,8 +72,8 @@ class _FinFloussiSplashScreenState extends State<FinFloussiSplashScreen>
                     const SizedBox(height: 9),
                     Text(
                       context.tr('Vos finances, en toute clarté'),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .76),
+                      style: const TextStyle(
+                        color: Color(0xFF484848),
                         fontSize: 15,
                         letterSpacing: 1,
                       ),

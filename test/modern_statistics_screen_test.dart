@@ -233,6 +233,7 @@ void main() {
       expenses.update(entry.copyWith(amountMad: 90));
       await t.pumpAndSettle();
       expect(summary(t).total, 90);
+      await tap(t, find.text('Comparer'));
       budgets.setLimit(monthKey(now), 100);
       await t.pumpAndSettle();
       expect(find.textContaining('80 à 100 %'), findsOneWidget);
@@ -252,6 +253,8 @@ void main() {
     'Histogramme, sélection clavier, courbe et réduction des animations',
     (t) async {
       await open(t, reduced: true);
+      expect(find.byType(LineChart), findsNothing);
+      await tap(t, find.text('Tendances'));
       expect(
         t.widget<LineChart>(find.byType(LineChart)).duration,
         Duration.zero,
@@ -318,6 +321,7 @@ void main() {
       expect(find.text('Aucune dépense pour cette période.'), findsOneWidget);
       await tap(t, find.byTooltip('Période suivante'));
       expect(summary(t).total, 75);
+      await tap(t, find.text('Comparer'));
       final card = find.byType(PeriodComparisonCard);
       final reference = StatisticsPeriod.calendar(
         PeriodKind.month,
@@ -342,6 +346,7 @@ void main() {
     await open(t, shell: true);
     await tap(t, find.byTooltip('Statistiques'));
     await tap(t, find.text('Année'));
+    await tap(t, find.text('Tendances'));
     await tap(t, find.byTooltip('Histogramme'));
     await tap(t, find.byTooltip('Accueil'));
     await tap(t, find.byTooltip('Statistiques'));
@@ -362,6 +367,7 @@ void main() {
         dark: dark,
         initial: [entry.copyWith(amountMad: 1234567890.25)],
       );
+      await tap(t, find.text('Comparer'));
       await t.ensureVisible(find.text('Analyse automatique'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);

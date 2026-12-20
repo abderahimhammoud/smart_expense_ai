@@ -110,7 +110,7 @@ class CoachSettingsScreen extends StatelessWidget {
                   ),
                   Text(
                     context.tr(
-                      'Les charges, leur suivi, les préférences de conseils et le suivi des alertes quotidiennes sont partagés entre les comptes.',
+                      'Ces charges et préférences sont propres à ce profil sur cet appareil.',
                     ),
                   ),
                 ],
@@ -175,6 +175,16 @@ class CoachSettingsScreen extends StatelessWidget {
             onPressed: () => _edit(context),
           ),
           const Divider(height: 32),
+          SwitchListTile.adaptive(
+            title: Text(context.tr('Alertes du Coach')),
+            subtitle: Text(
+              context.tr(
+                'Une alerte par jour et par profil si vous dépassez le budget du jour ou atteignez un seuil par catégorie.',
+              ),
+            ),
+            value: settings.alertsEnabled,
+            onChanged: settings.enableAlerts,
+          ),
           Text(
             context.tr('Confidentialité'),
             style: Theme.of(context).textTheme.titleLarge,

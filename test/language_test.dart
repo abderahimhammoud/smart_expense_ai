@@ -43,16 +43,20 @@ void main() {
     }
 
     await tap(find.byTooltip('Paramètres'));
+    await tester.enterText(find.byType(TextField), "objectifs d'epargne");
+    await tester.pumpAndSettle();
+    expect(find.text('Objectifs d’épargne'), findsOneWidget);
+    expect(find.text('Règles personnelles'), findsNothing);
     await tester.enterText(find.byType(TextField), 'langue');
     await tester.pumpAndSettle();
     expect(find.text('Budget mensuel'), findsNothing);
     await tap(find.text('Langue de l’application'));
     await tap(find.text('English'));
     expect(find.text('Monthly budget'), findsOneWidget);
-    expect(find.byTooltip('Home'), findsOneWidget);
+    expect(find.byTooltip('Home', skipOffstage: false), findsOneWidget);
     await tap(find.text('App language'));
     await tap(find.text('العربية'));
-    expect(find.byTooltip('الرئيسية'), findsOneWidget);
+    expect(find.byTooltip('الرئيسية', skipOffstage: false), findsOneWidget);
     expect(
       Directionality.of(tester.element(find.byType(SettingsScreen))),
       TextDirection.rtl,
@@ -62,6 +66,6 @@ void main() {
     expect(restored.locale, const Locale('ar'));
     await tap(find.text('لغة التطبيق'));
     await tap(find.text('Français'));
-    expect(find.byTooltip('Accueil'), findsOneWidget);
+    expect(find.byTooltip('Accueil', skipOffstage: false), findsOneWidget);
   });
 }

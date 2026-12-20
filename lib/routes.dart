@@ -40,11 +40,14 @@ Route<dynamic>? onGenerateRoute(RouteSettings settings) {
               ExpensesFormScreen(expense: args.expense, returnDraft: true),
         );
       }
-      final expense = args as Expense?;
+      final expense = args is Expense ? args : null;
 
       return MaterialPageRoute(
         settings: settings,
-        builder: (_) => ExpensesFormScreen(expense: expense),
+        builder: (_) => ExpensesFormScreen(
+          expense: expense,
+          initialDate: args is DateTime ? args : null,
+        ),
       );
 
     case Routes.login:

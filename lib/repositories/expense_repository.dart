@@ -65,7 +65,7 @@ class ExpenseRepository {
   Future<void> update(String userId, Expense expense) async {
     final db = await _databaseHelper.database;
 
-    await db.update(
+    final updated = await db.update(
       'expenses',
       {
         'description': expense.description,
@@ -76,6 +76,7 @@ class ExpenseRepository {
       where: 'user_id = ? AND id = ?',
       whereArgs: [userId, expense.id],
     );
+    if (updated == 0) throw StateError('Dépense introuvable');
   }
 
   Future<void> delete(String userId, String expenseId) async {

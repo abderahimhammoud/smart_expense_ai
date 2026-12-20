@@ -178,6 +178,11 @@ void main() {
     plan.change(true);
     await t.pumpAndSettle();
     expect(find.text('Scanner IA · Premium'), findsOneWidget);
+    expect(find.textContaining('Lecture sur cet appareil'), findsOneWidget);
+    await t.tap(find.text('Scanner IA · Premium'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Lecture en ligne'), findsOneWidget);
+    expect(find.textContaining('OpenAI'), findsOneWidget);
     plan.change(false);
     await t.pumpAndSettle();
     expect(find.text('Scanner IA · Premium'), findsNothing);

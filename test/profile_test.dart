@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:smart_expense_ai/database/database_helper.dart';
+import 'package:smart_expense_ai/language.dart';
 import 'package:smart_expense_ai/providers/auth_provider.dart';
 import 'package:smart_expense_ai/providers/budget_provider.dart';
 import 'package:smart_expense_ai/providers/expense_provider.dart';
@@ -49,7 +50,21 @@ class _Session extends ChangeNotifier implements CloudSession {
   }
 
   @override
-  bool get needsConsent => false;
+  bool needsConsent = false;
+  @override
+  DateTime? get lastSync => null;
+  @override
+  Future<void> pauseSync() async {
+    needsConsent = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> allowSync() async {
+    needsConsent = false;
+    notifyListeners();
+  }
+
   @override
   String get status => 'OK';
   @override
@@ -81,6 +96,84 @@ class _LocalSession extends _Session {
 }
 
 void main() {
+  testWidgets('first launch can change language before signing in', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final language = AppLanguage();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: language),
+          ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ],
+        child: Consumer<AppLanguage>(
+          builder: (context, l, _) => MaterialApp(
+            locale: l.locale,
+            supportedLocales: AppLanguage.locales,
+            localizationsDelegates: AppLanguage.delegates,
+            home: const LoginScreen(),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Français'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('English'));
+    await t.pumpAndSettle();
+    expect(find.text('Continue without an account'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    await t.tap(find.byType(OutlinedButton));
+    await t.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNWidgets(2));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Continue without an account'), findsOneWidget);
+  });
+
+  testWidgets('Settings offers a cancellable local demo with Arabic digits', (
+    t,
+  ) async {
+    final session = _LocalSession();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _LocalProfile()),
+          ChangeNotifierProvider<CloudSession>.value(value: session),
+          ChangeNotifierProvider(create: (_) => AppLanguage()),
+          ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'premium');
+    await t.pumpAndSettle();
+    expect(find.text('Se déconnecter'), findsNothing);
+    await t.tap(find.text('Tester Premium'));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Les services en ligne restent verrouillés'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Annuler'));
+    await t.pumpAndSettle();
+    expect(session.premium, isFalse);
+    await t.tap(find.text('Tester Premium'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '٤٢٤٢٤٢');
+    await t.tap(find.text('Simuler le paiement'));
+    await t.pumpAndSettle();
+    expect(find.text('Premium · Démo'), findsOneWidget);
+    expect(find.text('Tester Premium'), findsNothing);
+    await t.enterText(find.byType(TextField), 'sauvegarde');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sauvegarde et confidentialité'));
+    await t.pumpAndSettle();
+    expect(find.text('Synchronisation désactivée'), findsOneWidget);
+    expect(find.textContaining('Les plafonds par catégorie'), findsOneWidget);
+    expect(find.text('Activer la synchronisation'), findsNothing);
+  });
+
   testWidgets('local login shows a single profile with an upgrade path', (
     t,
   ) async {
@@ -104,6 +197,7 @@ void main() {
     expect(find.byType(TextFormField), findsNWidgets(3));
     await t.pageBack();
     await t.pumpAndSettle();
+    expect(find.textContaining('Seul le badge Premium change'), findsOneWidget);
     await t.tap(find.text('Passer à Premium'));
     await t.pumpAndSettle();
     expect(find.byType(LoginScreen), findsNothing);
@@ -160,6 +254,8 @@ void main() {
         child: const MaterialApp(home: LoginScreen()),
       ),
     );
+    await t.tap(find.text('Se connecter à un compte'));
+    await t.pumpAndSettle();
     expect(find.byType(TextFormField), findsNWidgets(2));
     await t.enterText(find.byType(TextFormField).first, 'example@example.org');
     await t.enterText(find.byType(TextFormField).last, 'incorrect');
@@ -220,6 +316,15 @@ void main() {
     await t.tap(find.text('Actualiser le statut'));
     await t.pumpAndSettle();
     expect(find.text('Synchroniser et restaurer'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Suspendre la synchronisation'), 100);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Suspendre la synchronisation'));
+    await t.pumpAndSettle();
+    expect(find.text('Synchronisation désactivée'), findsOneWidget);
+    expect(find.text('Synchroniser et restaurer'), findsNothing);
+    await t.tap(find.text('Activer la synchronisation'));
+    await t.pumpAndSettle();
+    expect(find.text('Synchronisation activée'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Premium'), -200);
     expect(find.text('Premium'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsNothing);
@@ -291,10 +396,52 @@ void main() {
     await session.allowSync();
     expect(paths.last, '/sync');
     expect(session.token, 'example');
+    final last = session.lastSync;
+    expect(last, isNotNull);
+    await session.pauseSync();
+    expect(session.needsConsent, isTrue);
+    paths.clear();
+    await session.sync();
+    expect(paths, ['/profile']);
+    expect(session.lastSync, last);
+    await session.disconnect(false);
+    expect(session.lastSync, isNull);
+    await session.connect('demo@example.org', 'test', (_) async => false);
+    expect(session.needsConsent, isTrue);
+    expect(session.lastSync, last);
+    expect(paths, isNot(contains('/sync')));
+    await session.allowSync();
+    expect(paths.last, '/sync');
     premium = false;
     await session.sync();
     expect(session.signedIn, true);
     expect(session.token, isNull);
     expect(paths.last, '/profile');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('monthly_bills_v1:cloud:demo', 'private');
+    await prefs.setString('monthly_bills_v1:local', 'keep');
+    final photoKey =
+        'photo_expense_v1.${base64Url.encode(utf8.encode("cloud:demo"))}';
+    await prefs.setString(photoKey, 'private');
+    await session.disconnect(false);
+    expect(prefs.getString(photoKey), 'private');
+    expect(auth.userId, isNull);
+    premium = true;
+    await prefs.remove('localOnly:cloud:demo');
+    paths.clear();
+    await session.connect('demo@example.org', 'test', (_) async => false);
+    await session.sync();
+    expect(session.needsConsent, isTrue);
+    expect(paths, isNot(contains('/sync')));
+    await session.disconnect(true);
+    expect(auth.userId, isNull);
+    expect(prefs.containsKey(photoKey), isFalse);
+    expect(prefs.containsKey('lastSync:cloud:demo'), isFalse);
+    expect(prefs.getString('monthly_bills_v1:cloud:demo'), isNull);
+    expect(prefs.getString('monthly_bills_v1:local'), 'keep');
+    expect(
+      await UserRepository(databaseHelper: db).findById('cloud:demo'),
+      isNull,
+    );
   });
 }

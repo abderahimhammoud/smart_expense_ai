@@ -13,6 +13,27 @@ enum Intent {
 typedef MatchResult = ({Intent intent, double? amount});
 
 class CoachIntentMatcher {
+  static const limitsQuestion = 'Où en sont mes plafonds ?';
+  static const goalsQuestion = 'Où en sont mes objectifs d’épargne ?';
+  static const planQuestion =
+      'Propose un plan en trois étapes pour réduire mes dépenses ce mois-ci, avec une estimation en MAD.';
+
+  static String digits(String input) => input
+      .replaceAllMapped(
+        RegExp('[٠-٩۰-۹]'),
+        (m) => (m[0]!.codeUnitAt(0) % 16).toString(),
+      )
+      .replaceAll('٫', '.');
+
+  static double? followUpAmount(String input) {
+    final raw = digits(input.trim().toLowerCase());
+    final match = RegExp(
+      r'^(?:(?:et|and|what about|و)\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:mad|dh|dhs|درهم)?\s*[?؟]?$',
+    ).firstMatch(raw);
+    final value = double.tryParse(match?[1]?.replaceAll(',', '.') ?? '');
+    return value != null && value.isFinite && value > 0 ? value : null;
+  }
+
   static const examples = [
     'Combien puis-je dépenser aujourd’hui ?',
     'Puis-je me permettre 150 MAD ?',
@@ -93,12 +114,7 @@ class CoachIntentMatcher {
   };
   static final number = RegExp(r'\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?');
   MatchResult match(String input) {
-    input = input
-        .replaceAllMapped(
-          RegExp('[٠-٩۰-۹]'),
-          (m) => (m[0]!.codeUnitAt(0) % 16).toString(),
-        )
-        .replaceAll('٫', '.');
+    input = digits(input);
     final raw = number.firstMatch(input)?.group(0);
     final amount = double.tryParse(
       raw?.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.') ?? '',

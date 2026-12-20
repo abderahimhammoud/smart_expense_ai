@@ -105,7 +105,9 @@ class StorageService {
 
   Future<void> saveString(String key, String value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, value);
+    if (!await prefs.setString(key, value)) {
+      throw StateError('Impossible d’enregistrer les données.');
+    }
   }
 
   Future<String?> loadString(String key) async {
