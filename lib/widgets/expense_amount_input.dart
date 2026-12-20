@@ -1,6 +1,8 @@
 import '../language.dart';
+import '../utils/input_normalization.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
@@ -23,6 +25,14 @@ class ExpenseAmountInput extends StatelessWidget {
     return TextFormField(
       key: const ValueKey('expense-amount'),
       controller: controller,
+      textDirection: TextDirection.ltr,
+      inputFormatters: [
+        TextInputFormatter.withFunction((previous, next) {
+          if (!next.composing.isCollapsed) return next;
+          final text = normalizeDigits(next.text).replaceAll('٫', '.');
+          return next.copyWith(text: text);
+        }),
+      ],
       autofocus: autofocus,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.done,

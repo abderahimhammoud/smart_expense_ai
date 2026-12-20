@@ -7,6 +7,22 @@ export '../theme/app_motion.dart' show Reveal;
 const gold = Color(0xFFFFB21A);
 const cyan = Color(0xFF53E6FF);
 
+class FinFloussiArtwork extends StatelessWidget {
+  const FinFloussiArtwork({super.key, required this.size});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Image.asset(
+      'assets/finfloussi_icon.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      cacheWidth: size <= 52 ? 144 : 640,
+      excludeFromSemantics: true,
+    ),
+  );
+}
+
 class BrandSurface extends StatelessWidget {
   const BrandSurface({super.key, required this.child, this.phase = 0});
   final Widget child;
@@ -34,13 +50,9 @@ AppBar brandBar(BuildContext context, String title, {List<Widget>? actions}) {
 
     leading: back
         ? null
-        : Padding(
-            padding: const EdgeInsets.only(left: 16),
-            child: Image.asset(
-              'assets/finfloussi_icon.png',
-              cacheWidth: 144,
-              excludeFromSemantics: true,
-            ),
+        : const Padding(
+            padding: EdgeInsetsDirectional.only(start: 16),
+            child: FinFloussiArtwork(size: 40),
           ),
     title: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

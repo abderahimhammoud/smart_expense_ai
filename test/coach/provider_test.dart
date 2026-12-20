@@ -22,6 +22,45 @@ void main() {
     coach = CoachProvider(expenses, budgets, settings, clock: () => now);
   });
   tearDown(() => coach.dispose());
+  test(
+    'A category warning respects daily and profile limits and mute',
+    () async {
+      await budgets.setCategoryLimit('2026-04', 'Transport', 100);
+      coach.refresh();
+      expenses.add(item(80, 20));
+      coach.refresh();
+      expect(coach.categoryAlert, isTrue);
+      expect(coach.alerts, 1);
+      expenses.add(item(15, 20));
+      coach.refresh();
+      expect(coach.alerts, 1);
+      await settings.enableAlerts(false);
+      final loaded = CoachSettingsProvider(StorageService());
+      await loaded.load();
+      expect(loaded.alertsEnabled, isFalse);
+      expect(loaded.alerted(now, null), isTrue);
+      expect(loaded.alerted(now, 'another'), isFalse);
+      await settings.clear();
+      await settings.enableAlerts(false);
+      expenses.add(item(200, 20));
+      coach.refresh();
+      expect(coach.alerts, 1);
+    },
+  );
+  test(
+    'Purchase follow-ups accept a new amount only within a purchase thread',
+    () async {
+      await coach.ask('Puis-je acheter ?');
+      expect(coach.messages.last.text, contains('Précisez'));
+      await coach.ask('Et 70,50 ?');
+      expect(coach.messages.last.text, purchaseText(coach.info, 70.50));
+      await coach.ask('٢٥');
+      expect(coach.messages.last.text, purchaseText(coach.info, 25));
+      coach.resetConversation();
+      await coach.ask('70');
+      expect(coach.messages.last.text, contains('suggestions'));
+    },
+  );
   test('debounce additions, deletions and limit changes', () async {
     expenses.add(item(1200, 1));
     expect(coach.loading, isTrue);

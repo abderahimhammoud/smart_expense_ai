@@ -42,12 +42,7 @@ void main() {
         expect(tester.getCenter(fab).dx, 400);
         expect(tester.getBottomLeft(fab).dy, lessThanOrEqualTo(600 - 34));
         expect(find.bySemanticsLabel('Ajouter une dépense'), findsOneWidget);
-        for (final name in [
-          'Accueil',
-          'Dépenses',
-          'Statistiques',
-          'Paramètres',
-        ]) {
+        for (final name in ['Accueil', 'Dépenses', 'Statistiques', 'Budget']) {
           final tab = find.byTooltip(name);
           expect(tester.getSize(tab).shortestSide, greaterThanOrEqualTo(48));
           await tester.tap(tab);
@@ -119,7 +114,7 @@ void main() {
           'Dépenses',
           'Ajouter une dépense',
           'Statistiques',
-          'Paramètres',
+          'Budget',
         ]) {
           expect(find.byTooltip(name).hitTestable(), findsOneWidget);
           expect(find.bySemanticsLabel(name), findsOneWidget);

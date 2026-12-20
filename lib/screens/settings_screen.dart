@@ -1,5 +1,10 @@
 import '../language.dart';
+import '../providers/recurring_provider.dart';
+import 'recurring_screen.dart';
+import '../utils/input_normalization.dart';
+import '../widgets/language_picker.dart';
 import 'cloud_card.dart';
+import 'backup_panel.dart';
 import '../services/cloud_session.dart';
 
 import 'package:flutter/material.dart';
@@ -78,108 +83,129 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final coachSettings = context.watch<CoachSettingsProvider?>();
     bool matches(List<String> labels) =>
         query.isEmpty ||
-        labels.any((label) => label.toLowerCase().contains(query));
-    final account = matches([
-      context.tr('Compte'),
-      context.tr('Mon profil'),
-      context.tr('Passer à Premium'),
-      context.tr('Modifier le profil'),
-      auth?.name ?? '',
+        labels.any((label) => normalizeSearch(label).contains(query));
+    final logout = matches([
       context.tr('Se déconnecter'),
+      context.tr('Déconnexion'),
     ]);
-    final preferences = matches([
-      context.tr('Préférences'),
-      context.tr('Langue de l’application'),
-      context.tr('Apparence'),
-      context.tr('Clair'),
-      context.tr('Sombre'),
-      context.tr('Système'),
-      ...AppLanguage.names.values,
-    ]);
-    final finance = matches([
+    final account =
+        matches([
+          context.tr('Compte'),
+          context.tr('Mon profil'),
+          auth?.name ?? '',
+          auth?.email ?? '',
+          if (cloud != null) ...[
+            context.tr('Modifier le profil'),
+            'Premium',
+            context.tr('Synchronisation entre appareils'),
+
+            if (!cloud.premium && (!cloud.cached || cloud.signedIn)) ...[
+              context.tr('Passer à Premium'),
+              context.tr('Code de paiement'),
+            ],
+          ],
+        ]) ||
+        (cloud?.cached == true && logout);
+    final showLanguage =
+        language != null &&
+        matches([
+          context.tr('Préférences'),
+          context.tr('Langue de l’application'),
+          ...AppLanguage.names.values,
+        ]);
+    final showTheme =
+        appearance != null &&
+        matches([
+          context.tr('Préférences'),
+          context.tr('Apparence'),
+          context.tr('Clair'),
+          context.tr('Sombre'),
+          context.tr('Système'),
+        ]);
+    final budget = matches([
       context.tr('Gestion financière'),
       context.tr('Budget mensuel'),
-      context.tr('Règles personnelles'),
+      context.tr('Plafonds par catégorie'),
+      context.tr('Objectifs d’épargne'),
+      context.tr('Reconduction automatique'),
     ]);
+    final showBills =
+        context.watch<RecurringProvider?>() != null &&
+        matches([
+          context.tr('Gestion financière'),
+          context.tr('Dépenses récurrentes'),
+          context.tr('Rappels de paiement'),
+          context.tr('Échéance'),
+          context.tr(
+            'Planifiez le loyer, les factures et les abonnements mensuels.',
+          ),
+        ]);
+    final showRules =
+        rules != null &&
+        matches([
+          context.tr('Gestion financière'),
+          context.tr('Règles personnelles'),
+        ]);
+    final showPhotos =
+        photos &&
+        matches([
+          context.tr('Scanner et Wallet'),
+          context.tr('Photo en dépense'),
+        ]);
+    final showWallet =
+        hasWallet &&
+        matches([
+          context.tr('Scanner et Wallet'),
+          context.tr('Capture des paiements Wallet'),
+        ]);
     final personal = <Widget>[
-      if (account) ...[
-        if (cloud != null || auth?.isAuthenticated == true)
-          title(context.tr('Compte')),
+      if (account &&
+          (cloud != null ||
+              (auth?.isAuthenticated == true && auth?.userId != 'local'))) ...[
+        title(context.tr('Compte')),
         if (cloud != null)
           const CloudCard()
         else if (auth != null && auth.isAuthenticated && auth.userId != 'local')
           _Account(auth: auth),
       ],
-      if (preferences && (language != null || appearance != null)) ...[
+      if (showLanguage || showTheme) ...[
         title(context.tr('Préférences')),
         Card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (language != null)
+              if (showLanguage)
                 SettingsAction(
                   icon: Icons.language_rounded,
                   title: context.tr('Langue de l’application'),
                   detail: AppLanguage.names[language.locale.languageCode]!,
                   onTap: () async {
-                    FocusScope.of(context).unfocus();
-                    final code = await showModalBottomSheet<String>(
-                      context: context,
-                      useSafeArea: true,
-                      showDragHandle: true,
-                      builder: (ctx) => SafeArea(
-                        child: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ListTile(
-                                title: Text(
-                                  context.tr('Langue de l’application'),
-                                  style: theme.textTheme.titleLarge,
-                                ),
-                              ),
-                              for (final item in AppLanguage.names.entries)
-                                ListTile(
-                                  title: Text(item.value),
-                                  selected:
-                                      language.locale.languageCode == item.key,
-                                  trailing:
-                                      language.locale.languageCode == item.key
-                                      ? const Icon(Icons.check_circle)
-                                      : null,
-                                  onTap: () => Navigator.pop(ctx, item.key),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                    if (code == null || !context.mounted) return;
-                    search.clear();
-                    setState(() => query = '');
-                    final saved = await language.select(code);
-                    if (!saved && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            context.tr('Impossible d’enregistrer la langue.'),
-                          ),
-                        ),
-                      );
+                    if (await chooseLanguage(context, language) && mounted) {
+                      search.clear();
+                      setState(() => query = '');
                     }
                   },
                 ),
-              if (language != null && appearance != null)
+              if (showLanguage && showTheme)
                 const Divider(height: 1, indent: 16, endIndent: 16),
-              if (appearance != null) const ThemeModeTile(),
+              if (showTheme) const ThemeModeTile(),
             ],
           ),
         ),
       ],
-      if (finance) ...[
+      if (budget || showRules || showBills) ...[
         title(context.tr('Gestion financière')),
-        const SettingsBudgetCard(),
-        if (rules != null) const SettingsRulesCard(),
+        if (showBills)
+          Card(
+            child: SettingsAction(
+              icon: Icons.event_repeat_rounded,
+              title: context.tr('Dépenses récurrentes'),
+              detail: context.tr('Rappels de paiement'),
+              onTap: () => open(const RecurringScreen()),
+            ),
+          ),
+        if (budget) const SettingsBudgetCard(),
+        if (showRules) const SettingsRulesCard(),
       ],
     ];
     final tools = <Widget>[
@@ -187,7 +213,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           matches([
             context.tr('Assistant intelligent'),
             context.tr('Coach budgétaire'),
-            context.tr('Charges et préférences'),
+            context.tr('Ouvrir le Coach'),
+            if (coachSettings != null) ...[
+              context.tr('Charges fixes'),
+              context.tr('Charges et préférences'),
+            ],
           ])) ...[
         title(context.tr('Assistant intelligent')),
         Card(
@@ -215,14 +245,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
-      if (matches([
-        context.tr('Scanner et Wallet'),
-        context.tr('Photo en dépense'),
-        context.tr('Capture des paiements Wallet'),
-      ])) ...[
-        if (photos || hasWallet) title(context.tr('Scanner et Wallet')),
-        if (photos) const PhotoSettings(),
-        if (hasWallet)
+      if (showPhotos || showWallet) ...[
+        title(context.tr('Scanner et Wallet')),
+        if (showPhotos) const PhotoSettings(),
+        if (showWallet)
           Card(
             child: SettingsAction(
               icon: Icons.wallet_outlined,
@@ -243,6 +269,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
       ],
+      if (cloud != null &&
+          matches([
+            context.tr('Sauvegarde et confidentialité'),
+            context.tr('Sauvegarde et restauration'),
+            context.tr('Synchronisation entre appareils'),
+          ]))
+        Card(
+          child: SettingsAction(
+            icon: Icons.cloud_outlined,
+            title: context.tr('Sauvegarde et confidentialité'),
+            detail: context.tr('Que puis-je restaurer ?'),
+            onTap: () => open(
+              Scaffold(
+                appBar: AppBar(
+                  title: Text(context.tr('Sauvegarde et confidentialité')),
+                ),
+                body: SafeArea(
+                  child: ListView(
+                    padding: pageInsets(context),
+                    children: const [BackupPanel(expanded: true)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       if (matches([
         context.tr('Confidentialité'),
         context.tr('Données et sécurité'),
@@ -271,7 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   tint: AppColors.ai,
                   title: context.tr('Sur cet appareil'),
                   detail: context.tr(
-                    'Les préférences et historiques des outils disponibles peuvent être partagés entre les comptes de cet appareil. Gérez-les dans chaque outil.',
+                    'Les charges du Coach et l’historique Wallet sont propres à ce profil sur cet appareil.',
                   ),
                 ),
               if (coach != null)
@@ -279,15 +331,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.notifications_none_rounded,
                   tint: categoryBackgroundColor('Transport'),
                   title: context.tr('Alertes du Coach'),
+                  onTap: coachSettings == null
+                      ? null
+                      : () => open(const CoachSettingsScreen()),
                   detail: context.tr(
-                    'En cas de dépassement du budget du jour, le Coach peut afficher une alerte dans l’application une fois par jour.',
+                    'Une alerte par jour et par profil si vous dépassez le budget du jour ou atteignez un seuil par catégorie.',
                   ),
                 ),
             ],
           ),
         ),
       ],
-      if (account &&
+      if (logout &&
           auth != null &&
           auth.isAuthenticated &&
           cloud?.cached != true)
@@ -334,6 +389,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             final wide =
                 box.maxWidth >= MediaQuery.textScalerOf(context).scale(940);
             return SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(
                 kSpace16,
                 kSpace8,
@@ -350,9 +406,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (language != null)
                         TextField(
                           controller: search,
-                          onChanged: (value) => setState(
-                            () => query = value.trim().toLowerCase(),
-                          ),
+                          onChanged: (value) =>
+                              setState(() => query = normalizeSearch(value)),
                           decoration: InputDecoration(
                             hintText: context.tr(
                               'Rechercher dans les paramètres',

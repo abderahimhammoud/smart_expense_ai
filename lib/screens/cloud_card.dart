@@ -1,5 +1,7 @@
 import '../language.dart';
+import '../utils/input_normalization.dart';
 import 'login_screen.dart';
+import 'backup_panel.dart';
 import 'profile_editor.dart';
 
 import 'package:flutter/material.dart';
@@ -17,7 +19,7 @@ Future<bool?> _logoutChoice(BuildContext context, bool premium) =>
         content: Text(
           premium
               ? context.tr(
-                  'Si vous supprimez la copie, les modifications non synchronisées seront perdues. La sauvegarde distante sera conservée.',
+                  'Supprimer cette copie efface les données locales, y compris les éléments non synchronisés. Les données déjà envoyées au serveur sont conservées.',
                 )
               : context.tr(
                   'Si vous supprimez la copie, toutes les données locales de ce compte seront perdues.',
@@ -32,7 +34,10 @@ Future<bool?> _logoutChoice(BuildContext context, bool premium) =>
             onPressed: () => Navigator.pop(dialog, false),
             child: Text(context.tr('Conserver')),
           ),
-          FilledButton(
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialog).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(dialog, true),
             child: Text(context.tr('Supprimer la copie')),
           ),
@@ -53,11 +58,12 @@ class CloudCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<CloudSession>();
     final auth = context.watch<AuthProvider>();
-    final name = auth.userId == 'local' && auth.firstName.isEmpty
-        ? context.tr('Invité')
-        : auth.name?.trim() ?? '';
+    final guest =
+        (auth.userId == 'local' || auth.userId == null) &&
+        auth.firstName.isEmpty;
+    final name = guest ? context.tr('Invité') : auth.name?.trim() ?? '';
     final email = auth.email?.trim() ?? '';
-    final initials = name.contains('@')
+    final initials = guest || name.contains('@')
         ? ''
         : name
               .split(RegExp(r'\s+'))
@@ -68,33 +74,61 @@ class CloudCard extends StatelessWidget {
               .toUpperCase();
     final colors = Theme.of(context).colorScheme;
     return Card(
-      child: ListTile(
-        leading: auth.avatar == null && initials.isNotEmpty
-            ? CircleAvatar(
-                backgroundColor: colors.primaryContainer,
-                foregroundColor: colors.onPrimaryContainer,
-                child: FittedBox(
-                  child: Text(
-                    initials,
-                    style: TextStyle(color: colors.onPrimaryContainer),
+      child: Column(
+        children: [
+          ListTile(
+            leading: auth.avatar == null && initials.isNotEmpty
+                ? CircleAvatar(
+                    backgroundColor: colors.primaryContainer,
+                    foregroundColor: colors.onPrimaryContainer,
+                    child: FittedBox(
+                      child: Text(
+                        initials,
+                        style: TextStyle(color: colors.onPrimaryContainer),
+                      ),
+                    ),
+                  )
+                : ProfileAvatar(auth.avatar),
+            title: Text(context.tr('Mon profil')),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (name.isNotEmpty) Text(name),
+                if (email.isNotEmpty && email != name) Text(email),
+                Text(_plan(context, session)),
+              ],
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+            ),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.edit_outlined),
+                label: Text(context.tr('Modifier le profil')),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProfileEditor(),
                   ),
                 ),
-              )
-            : ProfileAvatar(auth.avatar),
-        title: Text(context.tr('Mon profil')),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (name.isNotEmpty) Text(name),
-            if (email.isNotEmpty && email != name) Text(email),
-            Text(_plan(context, session)),
-          ],
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
-        ),
+              ),
+              if (!session.premium && (!session.cached || session.signedIn))
+                TextButton.icon(
+                  icon: const Icon(Icons.workspace_premium_outlined),
+                  label: Text(context.tr('Tester Premium')),
+                  onPressed: session.busy
+                      ? null
+                      : () => _checkout(context, session),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -165,14 +199,41 @@ class ProfileScreen extends StatelessWidget {
                             style: TextStyle(color: colors.onPrimaryContainer),
                           ),
                         const SizedBox(height: 8),
-                        Chip(
-                          avatar: Icon(
-                            paid
-                                ? Icons.workspace_premium_outlined
-                                : Icons.account_circle_outlined,
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                          label: Text(_plan(context, session)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  paid
+                                      ? Icons.workspace_premium_outlined
+                                      : Icons.account_circle_outlined,
+                                  size: 18,
+                                  color: colors.onSurface,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    _plan(context, session),
+                                    textAlign: TextAlign.center,
+                                    style: text.labelLarge?.copyWith(
+                                      color: colors.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
+                        const SizedBox(height: 8),
                         Text(
                           session.signedIn
                               ? context.tr('Connecté')
@@ -206,7 +267,7 @@ class ProfileScreen extends StatelessWidget {
                     context.tr(
                       session.signedIn
                           ? 'Testez Premium sur ce compte pour 29 MAD simulés. Aucun débit réel.'
-                          : 'La démo à 29 MAD change le statut de ce profil uniquement. Aucun débit réel.',
+                          : 'Démo locale · 29 MAD fictifs. Aucun compte requis. Seul le badge Premium change.',
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -219,10 +280,10 @@ class ProfileScreen extends StatelessWidget {
                     label: Text(context.tr('Passer à Premium')),
                   ),
                 ],
-                if (paid && !online)
+                if (paid && !session.cached)
                   Text(
                     context.tr(
-                      'Les services en ligne nécessitent un compte Premium connecté.',
+                      'Démo activée sur cet appareil. Aucun débit réel. Les services en ligne restent verrouillés.',
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -263,7 +324,7 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       feature(
                         Icons.auto_awesome_outlined,
-                        context.tr('Coach en ligne'),
+                        context.tr('Coach, voix et scanner en ligne'),
                         locked: !online,
                       ),
                     ],
@@ -271,11 +332,11 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  session.cached
-                      ? context.tr(session.status)
-                      : context.tr('Vos données restent sur cet appareil.'),
-                  textAlign: TextAlign.center,
+                  context.tr('Sauvegarde et confidentialité'),
+                  style: text.titleLarge,
                 ),
+                const SizedBox(height: 8),
+                const BackupPanel(),
                 const SizedBox(height: 12),
                 if (!session.signedIn && (guest || session.cached))
                   FilledButton(
@@ -295,21 +356,6 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   )
                 else if (session.signedIn) ...[
-                  if (session.needsConsent) ...[
-                    Text(
-                      context.tr(
-                        'Votre compte est Premium. Activez la synchronisation pour envoyer vos dépenses, budgets et règles au serveur.',
-                      ),
-                    ),
-                    FilledButton(
-                      onPressed: session.busy ? null : session.allowSync,
-                      child: Text(context.tr('Activer la synchronisation')),
-                    ),
-                  ] else if (paid)
-                    FilledButton(
-                      onPressed: session.busy ? null : session.sync,
-                      child: Text(context.tr('Synchroniser et restaurer')),
-                    ),
                   TextButton.icon(
                     onPressed: session.busy ? null : session.sync,
                     icon: const Icon(Icons.refresh),
@@ -318,27 +364,34 @@ class ProfileScreen extends StatelessWidget {
                 ],
                 if (session.cached)
                   TextButton(
-                    onPressed: () async {
-                      final erase = await _logoutChoice(context, paid);
-                      if (erase == null || !context.mounted) return;
-                      final nav = Navigator.of(context);
-                      try {
-                        await session.disconnect(erase);
-                        if (nav.mounted) nav.popUntil((r) => r.isFirst);
-                      } catch (_) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                context.tr(
-                                  'Déconnexion impossible. Réessayez.',
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                      }
-                    },
+                    onPressed: session.busy
+                        ? null
+                        : () async {
+                            final owner = auth.userId;
+                            final erase = await _logoutChoice(context, paid);
+                            if (erase == null ||
+                                !context.mounted ||
+                                auth.userId != owner) {
+                              return;
+                            }
+                            final nav = Navigator.of(context);
+                            try {
+                              await session.disconnect(erase);
+                              if (nav.mounted) nav.popUntil((r) => r.isFirst);
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.tr(
+                                        'Déconnexion impossible. Réessayez.',
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
                     child: Text(context.tr('Se déconnecter')),
                   ),
                 const SizedBox(height: 8),
@@ -352,18 +405,25 @@ class ProfileScreen extends StatelessWidget {
 }
 
 Future<void> _checkout(BuildContext context, CloudSession session) async {
+  FocusScope.of(context).unfocus();
   final owner = context.read<AuthProvider>().userId;
+  final colors = Theme.of(context).colorScheme;
   const demoCode = '424242';
   final codeField = GlobalKey<FormFieldState<String>>();
   void confirm(BuildContext dialog) {
-    if (codeField.currentState!.validate()) Navigator.pop(dialog, true);
+    if (ModalRoute.of(dialog)?.isCurrent == true &&
+        codeField.currentState?.validate() == true) {
+      Navigator.pop(dialog, true);
+    }
   }
 
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
       scrollable: true,
-      title: Text(context.tr('Passer à Premium')),
+      title: Text(
+        context.tr(session.signedIn ? 'Passer à Premium' : 'Premium · Démo'),
+      ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -371,8 +431,8 @@ Future<void> _checkout(BuildContext context, CloudSession session) async {
           Text(
             context.tr(
               session.signedIn
-                  ? 'Synchronisation, sauvegarde, restauration et coach en ligne.'
-                  : 'Démo sur cet appareil uniquement. Les services en ligne restent verrouillés.',
+                  ? 'Coach, voix et scanner en ligne. La sauvegarde nécessite votre accord séparé.'
+                  : 'Seul le badge Premium change. Les services en ligne restent verrouillés.',
             ),
           ),
           const SizedBox(height: 16),
@@ -383,18 +443,18 @@ Future<void> _checkout(BuildContext context, CloudSession session) async {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.credit_card, color: Colors.black87),
+                  Icon(Icons.credit_card, color: colors.onPrimaryContainer),
                   const SizedBox(height: 12),
                   Text(
                     context.tr('Carte fictive •••• 4242'),
-                    style: const TextStyle(color: Colors.black87),
+                    style: TextStyle(color: colors.onPrimaryContainer),
                   ),
-                  const Text(
+                  Text(
                     '29 MAD',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black,
+                      color: colors.onPrimaryContainer,
                     ),
                   ),
                 ],
@@ -410,9 +470,14 @@ Future<void> _checkout(BuildContext context, CloudSession session) async {
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: context.tr('Code de paiement'),
+              helperStyle: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: colors.onSurface),
+              helperMaxLines: 3,
+              errorMaxLines: 3,
               helperText: '${context.tr("Code de démo")} · $demoCode',
             ),
-            validator: (value) => value?.trim() == demoCode
+            validator: (value) =>
+                normalizeDigits(value?.trim() ?? '') == demoCode
                 ? null
                 : '${context.tr("Code incorrect. Saisissez")} $demoCode',
             onFieldSubmitted: (_) => confirm(dialog),
@@ -439,7 +504,9 @@ Future<void> _checkout(BuildContext context, CloudSession session) async {
   String message;
   try {
     await session.simulatePayment();
-    message = 'Premium activé. Aucun débit réel.';
+    message = session.signedIn
+        ? 'Premium activé. Aucun débit réel. La synchronisation reste désactivée.'
+        : 'Démo activée sur cet appareil. Aucun débit réel. Les services en ligne restent verrouillés.';
   } on StateError catch (error) {
     message = error.message;
   } catch (_) {

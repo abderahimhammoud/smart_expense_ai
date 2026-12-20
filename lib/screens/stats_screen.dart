@@ -1,4 +1,5 @@
 import '../language.dart';
+import '../widgets/financial_overview_card.dart';
 
 import 'dart:math' as math;
 
@@ -9,6 +10,8 @@ import '../providers/expense_provider.dart';
 import '../providers/budget_provider.dart';
 import '../services/budget_calc.dart';
 import '../services/projection.dart';
+import '../services/monthly_insights.dart';
+import 'insights_screen.dart';
 import '../services/statistics_period.dart';
 import '../services/stats_service.dart';
 import '../theme/app_theme.dart';
@@ -22,6 +25,7 @@ import '../widgets/statistics_period_selector.dart';
 import '../widgets/statistics_summary_card.dart';
 import '../widgets/spending_report.dart';
 import 'expenses_screen.dart';
+import 'expenses_form_screen.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, this.initialMonth});
@@ -30,15 +34,28 @@ class StatsScreen extends StatefulWidget {
   State<StatsScreen> createState() => _StatsScreenState();
 }
 
+enum _Section {
+  overview('Aperçu'),
+  trends('Tendances'),
+  compare('Comparer');
+
+  const _Section(this.label);
+  final String label;
+}
+
 class _StatsScreenState extends State<StatsScreen> {
   late StatisticsPeriod period = StatisticsPeriod.calendar(
     PeriodKind.month,
     widget.initialMonth ?? DateTime.now(),
   );
   StatisticsPeriod? reference;
+  _Section section = _Section.overview;
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<BudgetVisibility?>()?.hidden == true) {
+      return HiddenAmountsScreen(context.tr('Statistiques'));
+    }
     final today = DateTime.now();
     final all = context.watch<ExpenseProvider>().all;
     final budgets = context.watch<BudgetProvider?>();
@@ -62,37 +79,82 @@ class _StatsScreenState extends State<StatsScreen> {
         ? projectedEndOfMonth(spent: current.total, today: today, monthKey: key)
         : null;
     final theme = Theme.of(context);
+    final includesToday =
+        !period.start.isAfter(today) &&
+        !period.end.isBefore(DateUtils.dateOnly(today));
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StatisticsSummaryCard(stats: current, previous: a),
+        StatisticsSummaryCard(
+          stats: current,
+          previous: a,
+          monthlyLimit: budget.limit,
+        ),
         const SizedBox(height: kSpace16),
-        if (current.expenses.isEmpty)
+        if (section == _Section.compare) ...[
+          PeriodComparisonCard(
+            a: a,
+            b: current,
+            rows: rows,
+            changeA: (p) => setState(() => reference = p),
+            changeB: (p) => setState(() {
+              reference = a.period;
+              period = p;
+            }),
+          ),
+          if (rows.isNotEmpty || budget.hasBudget) ...[
+            const SizedBox(height: kSpace16),
+            _Analysis(
+              current: current,
+              a: a,
+              rows: rows,
+              budget: budget,
+              projection: projection,
+            ),
+          ],
+        ] else if (current.expenses.isEmpty)
           Card(
             child: EmptyState(
               icon: Icons.bar_chart,
               message: all.isEmpty
                   ? context.tr('Aucune dépense enregistrée.')
                   : context.tr('Aucune dépense pour cette période.'),
-              actionLabel:
-                  !period.start.isAfter(today) &&
-                      !period.end.isBefore(DateUtils.dateOnly(today))
-                  ? null
+              actionLabel: includesToday
+                  ? context.tr('Ajouter une dépense')
                   : context.tr('Revenir à la période actuelle'),
-              onAction: () => setState(() {
-                reference = null;
-                period = StatisticsPeriod.calendar(
-                  period.kind == PeriodKind.custom
-                      ? PeriodKind.month
-                      : period.kind,
-                  today,
-                );
-              }),
+              onAction: includesToday
+                  ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ExpensesFormScreen(),
+                      ),
+                    )
+                  : () => setState(() {
+                      reference = null;
+                      period = StatisticsPeriod.calendar(
+                        period.kind == PeriodKind.custom
+                            ? PeriodKind.month
+                            : period.kind,
+                        today,
+                      );
+                    }),
             ),
           )
+        else if (section == _Section.trends)
+          ExpenseTrendChart(stats: current)
         else ...[
-          ExpenseTrendChart(stats: current),
-          const SizedBox(height: kSpace20),
+          if (monthly)
+            InsightLink(
+              insights: MonthlyInsights(
+                all,
+                period.start,
+                today,
+                budgets?.userId == context.read<ExpenseProvider>().userId
+                    ? budgets?.categoryLimits(key) ?? const {}
+                    : const {},
+              ),
+            ),
+          const SizedBox(height: kSpace8),
           Text(
             '${context.tr('Dépenses par catégorie')} · ${current.categories.length}',
             style: theme.textTheme.titleLarge,
@@ -125,30 +187,6 @@ class _StatsScreenState extends State<StatsScreen> {
         ],
       ],
     );
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PeriodComparisonCard(
-          a: a,
-          b: current,
-          rows: rows,
-          changeA: (p) => setState(() => reference = p),
-          changeB: (p) => setState(() {
-            reference = a.period;
-            period = p;
-          }),
-        ),
-        const SizedBox(height: kSpace16),
-        if (rows.isNotEmpty || budget.hasBudget)
-          _Analysis(
-            current: current,
-            a: a,
-            rows: rows,
-            budget: budget,
-            projection: projection,
-          ),
-      ],
-    );
     return Scaffold(
       appBar: brandBar(
         context,
@@ -169,56 +207,88 @@ class _StatsScreenState extends State<StatsScreen> {
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final wide =
-                box.maxWidth >= MediaQuery.textScalerOf(context).scale(960);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                kSpace16,
-                kSpace8,
-                kSpace16,
-                kSpace32,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: wide ? 1160 : 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 540),
-                          child: StatisticsPeriodSelector(
-                            period: period,
-                            onChanged: (p) => setState(() {
-                              period = p;
-                              reference = null;
-                            }),
-                          ),
-                        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            kSpace16,
+            kSpace8,
+            kSpace16,
+            kSpace32,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 840),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 540),
+                      child: StatisticsPeriodSelector(
+                        period: period,
+                        onChanged: (p) => setState(() {
+                          period = p;
+                          reference = null;
+                        }),
                       ),
-                      const SizedBox(height: kSpace16),
-                      if (wide)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 6, child: content),
-                            const SizedBox(width: kSpace20),
-                            Expanded(flex: 5, child: details),
-                          ],
-                        )
-                      else ...[
-                        content,
-                        const SizedBox(height: kSpace20),
-                        details,
-                      ],
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: kSpace8),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final stacked =
+                          constraints.maxWidth <
+                          MediaQuery.textScalerOf(context).scale(280);
+                      final buttons = [
+                        for (final item in _Section.values)
+                          Semantics(
+                            selected: section == item,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                foregroundColor: section == item
+                                    ? theme.colorScheme.onPrimary
+                                    : theme.colorScheme.onSurface,
+                                backgroundColor: section == item
+                                    ? theme.colorScheme.primary
+                                    : null,
+                              ),
+                              onPressed: () => setState(() => section = item),
+                              child: Text(
+                                context.tr(item.label),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                      ];
+                      return Material(
+                        color: theme.colorScheme.surface,
+                        borderRadius: AppRadii.card,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: stacked
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: buttons,
+                                )
+                              : Row(
+                                  children: [
+                                    for (final button in buttons)
+                                      Expanded(child: button),
+                                  ],
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: kSpace12),
+                  content,
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );

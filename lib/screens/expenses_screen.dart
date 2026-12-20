@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '../language.dart';
+import '../widgets/financial_overview_card.dart';
 
 import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
@@ -44,6 +47,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   // Garder le focus quand le clavier impose le défilement des filtres.
   final _searchKey = GlobalKey();
   final TextEditingController _searchController = TextEditingController();
+  List<Expense>? _source;
+  ExpenseFilters? _lastFilters;
+  late List<Expense> _results;
   late ExpenseFilters _filters = ExpenseFilters()
     ..category = widget.initialCategory
     ..range =
@@ -103,7 +109,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     } else if (await _confirmDelete(context, expense) &&
         mounted &&
         provider.userId == user) {
-      _deleteWithUndo(context, provider, expense);
+      await _deleteWithUndo(provider, expense);
     }
   }
 
@@ -148,43 +154,83 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   // Supprimer la dépense et proposer de l'annuler.
-  void _deleteWithUndo(
-    BuildContext context,
+  Future<void> _deleteWithUndo(
     ExpenseProvider provider,
     Expense expense,
-  ) {
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     final user = provider.userId;
-    messenger.hideCurrentSnackBar();
-    final notice = messenger.showSnackBar(
-      SnackBar(
-        content: Text(context.tr('Dépense supprimée')),
-        action: SnackBarAction(
-          label: context.tr('ANNULER'),
-          onPressed: () {
-            if (mounted &&
-                provider.userId == user &&
-                !provider.all.any((e) => e.id == expense.id)) {
-              provider.add(expense);
-            }
-          },
+    final photos = context.read<PhotoExpenseProvider?>();
+    final hold = Completer<void>();
+    photos?.retainForUndo(expense.id, hold.future);
+    bool active() => messenger.mounted && provider.userId == user;
+    final restored = context.tr('Dépense restaurée');
+    final failed = context.tr('Impossible de restaurer cette dépense.');
+    Future<void> undo() async {
+      if (!active()) return;
+      var message = restored;
+      try {
+        await provider.commit(after: expense);
+      } catch (_) {
+        message = failed;
+      }
+      if (active()) messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+
+    try {
+      try {
+        await provider.commit(before: expense);
+      } catch (_) {
+        if (mounted && active()) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr('Impossible de supprimer cette dépense.'),
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted || !active()) return;
+      AppMotion.feedback(context, confirm: true);
+      Future<void>? restoring;
+      final notice = messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          persist: false,
+          content: Text(context.tr('Dépense supprimée')),
+          action: SnackBarAction(
+            label: context.tr('ANNULER'),
+            onPressed: () {
+              restoring ??= undo();
+            },
+          ),
         ),
-      ),
-    );
-    context.read<PhotoExpenseProvider?>()?.retainForUndo(
-      expense.id,
-      notice.closed,
-    );
-    provider.delete(expense.id);
+        snackBarAnimationStyle: AppMotion.overlay(context),
+      );
+      await notice.closed;
+      await restoring;
+    } finally {
+      hold.complete();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<BudgetVisibility?>()?.hidden == true) {
+      return HiddenAmountsScreen(context.tr('Mes dépenses'));
+    }
     final provider = context.watch<ExpenseProvider>();
     final capture = context.watch<CaptureProvider?>();
     final photos = context.watch<PhotoExpenseProvider?>();
     final expenses = provider.all;
-    final filteredExpenses = _filters.results(expenses);
+    if (!identical(_source, expenses) || _lastFilters != _filters) {
+      _results = _filters.results(expenses);
+      _source = expenses;
+      _lastFilters = _filters;
+    }
+    final filteredExpenses = _results;
     final grouped =
         _filters.sort == SortOrder.dateDesc ||
         _filters.sort == SortOrder.dateAsc;
@@ -227,7 +273,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           TextField(
             key: _searchKey,
             controller: _searchController,
-            onChanged: (value) => setState(() => _filters.query = value),
+            onChanged: (value) =>
+                _apply(ExpenseFilters.copy(_filters)..query = value),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: context.tr('Rechercher une dépense'),
@@ -371,11 +418,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                         _openEditForm(context, expense);
                         return false;
                       }
-                      return await _confirmDelete(context, expense) &&
-                          provider.userId == user;
+                      if (await _confirmDelete(context, expense) &&
+                          mounted &&
+                          provider.userId == user) {
+                        // The provider removes the row only after storage succeeds.
+                        unawaited(_deleteWithUndo(provider, expense));
+                      }
+                      return false;
                     },
-                    onDismissed: (_) =>
-                        _deleteWithUndo(context, provider, expense),
                     child: ExpenseTile(
                       expense: expense,
                       groupedByDay: grouped,

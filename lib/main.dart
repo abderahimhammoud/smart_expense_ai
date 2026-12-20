@@ -1,3 +1,4 @@
+import 'services/plan_storage.dart';
 import 'language.dart';
 import 'repositories/cloud_expense_repository.dart';
 import 'services/cloud_session.dart';
@@ -10,6 +11,9 @@ import 'package:smart_expense_ai/photo_expense/photo_provider.dart';
 import 'package:smart_expense_ai/photo_expense/photo_screen.dart';
 
 import 'package:smart_expense_ai/coach/provider.dart';
+
+import 'coach/coach_screen.dart';
+
 import 'package:smart_expense_ai/coach/online.dart';
 import 'package:smart_expense_ai/coach/settings.dart';
 
@@ -28,7 +32,10 @@ import 'screens/login_screen.dart';
 import 'screens/finfloussi_splash_screen.dart';
 
 import 'providers/expense_provider.dart';
+import 'providers/recurring_provider.dart';
 import 'providers/budget_provider.dart';
+import 'repositories/budget_repository.dart';
+import 'repositories/plan_repository.dart';
 import 'providers/rules_provider.dart';
 import 'providers/auth_provider.dart';
 
@@ -45,8 +52,9 @@ Future<void> main() async {
   await language.load();
 
   final labs = AiLabsProvider();
-  final coachSettings = labs.coach ? CoachSettingsProvider(storage) : null;
-  await coachSettings?.load();
+  final plans = PlanStorage(DatabaseHelper.instance);
+  final coachSettings = labs.coach ? CoachSettingsProvider(plans) : null;
+
   runApp(
     MultiProvider(
       providers: [
@@ -58,7 +66,20 @@ Future<void> main() async {
         ChangeNotifierProvider(
           create: (_) => ExpenseProvider(repository: repository),
         ),
-        ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (context) => RecurringProvider(
+            context.read<ExpenseProvider>(),
+            plans,
+            language,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => BudgetProvider(
+            categoryStore: CategoryLimitRepository(DatabaseHelper.instance),
+            planStore: PlanRepository(DatabaseHelper.instance),
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => RulesProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()..initialize()),
         if (coachSettings != null) ...[
@@ -69,21 +90,11 @@ Future<void> main() async {
               context.read<ExpenseProvider>(),
               context.read<BudgetProvider>(),
               coachSettings,
+              recurring: context.read<RecurringProvider>(),
               remote: labs.coachOnline ? OnlineCoach.configured() : null,
             ),
           ),
         ],
-        ChangeNotifierProvider(
-          lazy: false,
-          create: (context) => CloudSession(
-            context.read<AuthProvider>(),
-            repository,
-            context.read<ExpenseProvider>(),
-            context.read<BudgetProvider>(),
-            context.read<RulesProvider>(),
-            context.read<CoachProvider?>(),
-          )..loadDemoPayments(),
-        ),
         if (labs.walletCapture)
           ChangeNotifierProvider(
             lazy: false,
@@ -93,7 +104,7 @@ Future<void> main() async {
               expenses: context.read<ExpenseProvider>(),
               rules: context.read<RulesProvider>(),
               storage: storage,
-            )..initialize(),
+            ),
           ),
         if (labs.photoExpense)
           ChangeNotifierProvider(
@@ -108,6 +119,33 @@ Future<void> main() async {
               files: LocalPhotos(),
             ),
           ),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (context) {
+            final expenses = context.read<ExpenseProvider>();
+            final bills = context.read<RecurringProvider>();
+            final scanner = context.read<PhotoExpenseProvider?>();
+            final wallet = context.read<CaptureProvider?>();
+            return CloudSession(
+              context.read<AuthProvider>(),
+              repository,
+              expenses,
+              context.read<BudgetProvider>(),
+              context.read<RulesProvider>(),
+              context.read<CoachProvider?>(),
+              clearProfileFiles: (owner) async {
+                if (expenses.userId != owner ||
+                    scanner?.busy == true ||
+                    bills.busy) {
+                  throw StateError('Profil indisponible');
+                }
+                await wallet?.eraseProfile(owner);
+                await scanner?.clear();
+                await bills.clearProfile(owner);
+              },
+            )..loadDemoPayments();
+          },
+        ),
       ],
       child: const AuthDataSync(child: MyApp()),
     ),
@@ -125,6 +163,8 @@ class AuthDataSync extends StatefulWidget {
 }
 
 class _AuthDataSyncState extends State<AuthDataSync> {
+  String? _readyUser;
+  bool _failed = false;
   AuthProvider? _authProvider;
 
   ExpenseProvider? _expenseProvider;
@@ -170,8 +210,15 @@ class _AuthDataSyncState extends State<AuthDataSync> {
 
     _hasSynced = true;
     _lastUserId = userId;
+    setState(() {
+      _readyUser = null;
+      _failed = false;
+    });
 
     if (userId == null) {
+      _generation++;
+      unawaited(context.read<CoachSettingsProvider?>()?.switchProfile(null));
+      unawaited(context.read<CaptureProvider?>()?.switchProfile(null));
       _expenseProvider?.clearUser();
       _budgetProvider?.clearUser();
       _rulesProvider?.clearUser();
@@ -186,20 +233,35 @@ class _AuthDataSyncState extends State<AuthDataSync> {
     final generation = ++_generation;
     try {
       await Future.wait([
+        if (context.read<CoachSettingsProvider?>() case final settings?)
+          settings.switchProfile(userId),
         _expenseProvider!.loadForUser(userId),
         _budgetProvider!.loadForUser(userId),
         _rulesProvider!.loadForUser(userId),
       ]);
-      // La purge du scanner nécessite la liste complète du compte actif.
-      if (mounted &&
-          scanner != null &&
-          generation == _generation &&
-          _lastUserId == userId) {
-        await scanner.initialize();
-      }
-    } catch (e) {
-      debugPrint('Erreur synchronisation utilisateur : $e');
+    } catch (_) {
+      if (mounted && generation == _generation) setState(() => _failed = true);
+      return;
     }
+    if (!mounted || generation != _generation || _lastUserId != userId) return;
+    await context.read<CaptureProvider?>()?.switchProfile(userId);
+    if (!mounted || generation != _generation || _lastUserId != userId) return;
+    setState(() => _readyUser = userId);
+    // Scanner recovery is optional. A scanner failure must not block the ledger.
+    try {
+      await scanner?.initialize();
+    } catch (_) {
+      if (mounted && generation == _generation) {
+        debugPrint('Scanner initialization failed');
+      }
+    }
+  }
+
+  void _retry() {
+    final user = _lastUserId;
+    if (!_failed || user == null || user != _authProvider?.userId) return;
+    setState(() => _failed = false);
+    unawaited(_loadUserData(user));
   }
 
   @override
@@ -210,8 +272,17 @@ class _AuthDataSyncState extends State<AuthDataSync> {
 
   @override
   Widget build(BuildContext context) {
-    return widget.child;
+    return Provider<_ProfileLoad>.value(
+      value: _ProfileLoad(_readyUser, _failed ? _retry : null),
+      child: widget.child,
+    );
   }
+}
+
+class _ProfileLoad {
+  const _ProfileLoad(this.readyUser, this.retry);
+  final String? readyUser;
+  final VoidCallback? retry;
 }
 
 // Contrôler l'accès aux écrans selon l'authentification.
@@ -235,6 +306,42 @@ class AuthGate extends StatelessWidget {
     }
 
     if (auth.isAuthenticated) {
+      final load = context.watch<_ProfileLoad?>();
+      if (load != null && load.readyUser != auth.userId) {
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: load.retry == null
+                    ? Text(context.tr('Chargement…'))
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 40),
+                          const SizedBox(height: 16),
+                          Text(
+                            context.tr(
+                              'Impossible de charger les données de ce profil.',
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: load.retry,
+                            child: Text(context.tr('Réessayer')),
+                          ),
+                          TextButton(
+                            onPressed: auth.isLoading ? null : auth.logout,
+                            child: Text(context.tr('Se déconnecter')),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        );
+      }
       final scanner = context.watch<PhotoExpenseProvider?>();
       final source = scanner?.recoverySource;
       if (scanner != null &&
@@ -252,7 +359,7 @@ class AuthGate extends StatelessWidget {
           openScanner(context, recovery: source);
         });
       }
-      return const HomeShell();
+      return HomeShell(key: ValueKey(auth.userId));
     }
 
     return const LoginScreen();
@@ -269,17 +376,53 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   CoachProvider? _coach;
+  Timer? _monthTimer;
+  void _scheduleMonth() {
+    _monthTimer?.cancel();
+    final now = DateTime.now();
+    _monthTimer = Timer(
+      DateTime(now.year, now.month + 1).difference(now),
+      _checkMonth,
+    );
+  }
+
+  Future<void> _checkMonth() async {
+    _scheduleMonth();
+    try {
+      await context.read<BudgetProvider?>()?.checkMonth();
+    } catch (e) {
+      debugPrint('Budget renewal failed (${e.runtimeType})');
+    }
+  }
+
   int _alerts = 0;
 
   void _showAlert() {
     final count = _coach?.alerts ?? 0;
     if (count == _alerts) return;
     _alerts = count;
+    final conversation = _coach?.conversationId;
+    final category = _coach?.categoryAlert == true;
     _messenger.currentState?.showSnackBar(
       SnackBar(
         content: Builder(
-          builder: (ctx) =>
-              Text(ctx.tr('Budget du jour dépassé. Consultez le coach.')),
+          builder: (ctx) => Text(
+            ctx.tr(
+              category
+                  ? 'Seuil de catégorie atteint. Consultez le coach.'
+                  : 'Budget du jour dépassé. Consultez le coach.',
+            ),
+          ),
+        ),
+        action: SnackBarAction(
+          label: 'Coach',
+          onPressed: () {
+            if (_coach?.conversationId == conversation) {
+              _nav.currentState?.push(
+                MaterialPageRoute<void>(builder: (_) => const CoachScreen()),
+              );
+            }
+          },
         ),
       ),
     );
@@ -290,11 +433,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _coach = context.read<CoachProvider?>()?..addListener(_showAlert);
+    _scheduleMonth();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(_checkMonth());
       context.read<CaptureProvider?>()?.sync();
       _coach?.refresh();
       context.read<CloudSession?>()?.sync();
@@ -305,6 +450,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _coach?.removeListener(_showAlert);
+    _monthTimer?.cancel();
     super.dispose();
   }
 

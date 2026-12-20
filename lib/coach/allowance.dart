@@ -15,31 +15,45 @@ class AllowanceCalculator {
     required double? limit,
     required List<Expense> expenses,
     List<FixedCost> costs = const [],
+    double reserved = 0,
     Set<String> paid = const {},
   }) {
     final days = DateTime.utc(now.year, now.month + 1, 0).day;
     final left = days - now.day + 1;
-    double before = 0, today = 0;
-    final names = <String>[];
+    int beforeCents = 0, todayCents = 0;
+    final names = <(String, int)>[];
     final month = monthKey(now);
     for (final e in expenses) {
       if (monthKey(e.date) != month || e.date.day > now.day) continue;
-      names.add(normalize(e.description));
+      final cents = (e.amountMad * 100).round();
+      names.add((normalize(e.description), cents));
       if (e.date.day == now.day) {
-        today += e.amountMad;
+        todayCents += cents;
       } else {
-        before += e.amountMad;
+        beforeCents += cents;
       }
     }
-    double fixed = 0;
+    final before = beforeCents / 100;
+    final today = todayCents / 100;
+    int fixedCents = (reserved * 100).round();
+    final unmatched = List.of(names);
     for (final c in costs) {
       final name = normalize(c.name);
-      if (!paid.contains(c.id) &&
-          !(name.isNotEmpty && names.any((s) => s.contains(name)))) {
-        fixed += c.amountMad;
+      if (paid.contains(c.id)) continue;
+      final cents = (c.amountMad * 100).round();
+      final index = unmatched.indexWhere(
+        (payment) =>
+            name.isNotEmpty && payment.$1 == name && payment.$2 == cents,
+      );
+      if (index >= 0) {
+        unmatched.removeAt(index);
+      } else {
+        fixedCents += cents;
       }
     }
-    final available = (limit ?? 0.0) - before - fixed;
+    final fixed = fixedCents / 100;
+    final available =
+        (((limit ?? 0.0) * 100).round() - beforeCents - fixedCents) / 100;
     final mode = limit == null
         ? CoachMode.noBudget
         : available <= 0

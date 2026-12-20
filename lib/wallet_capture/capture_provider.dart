@@ -1,3 +1,5 @@
+import 'method_channel_capture.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -63,10 +65,79 @@ class CaptureProvider extends ChangeNotifier {
   }
 
   // Serialize lifecycle, timer and user actions, including preference writes.
+  int _generation = 0;
+  String? _owner;
+  String get _key =>
+      _owner == null ? walletStorageKey : '$walletStorageKey:$_owner';
+  bool _ready = true;
+
+  Future<void> switchProfile(String? user) async {
+    final generation = ++_generation;
+    _ready = false;
+    await _work;
+    if (_closed || generation != _generation) return;
+    _owner = user;
+    _events.clear();
+    _byExpense.clear();
+    ignored.clear();
+    _allowed
+      ..clear()
+      ..addAll(defaultWallets.keys);
+    _packages
+      ..clear()
+      ..addAll(defaultWallets.keys);
+    _rates
+      ..clear()
+      ..addAll({'EUR': 11.0, 'USD': 10.0});
+    enabled = paused = granted = connected = failed = false;
+    autoAddEnabled = true;
+    queued = 0;
+    notifyListeners();
+    try {
+      if (service is MethodChannelNotificationCaptureService) {
+        await MethodChannelNotificationCaptureService.channel
+            .invokeMethod<void>('selectProfile', user);
+      }
+    } catch (_) {
+      if (!_closed && generation == _generation) {
+        failed = true;
+        notifyListeners();
+      }
+      return;
+    }
+    if (_closed ||
+        generation != _generation ||
+        user == null ||
+        expenses.userId != user) {
+      return;
+    }
+    _ready = true;
+    await initialize();
+  }
+
+  Future<void> eraseProfile(String user) async {
+    if (_owner != user) throw StateError('Profil indisponible');
+    _ready = false;
+    ++_generation;
+    await _work;
+    if (_owner != user) throw StateError('Profil modifié');
+    if (service is MethodChannelNotificationCaptureService) {
+      await MethodChannelNotificationCaptureService.channel.invokeMethod<void>(
+        'eraseProfile',
+      );
+    }
+    await switchProfile(null);
+  }
+
   Future<void> _run(Future<void> Function() action) {
-    if (!featureEnabled) return Future.value();
+    final generation = _generation;
+    if (!featureEnabled || !_ready) return Future.value();
     return _work = _work.then((_) async {
-      if (_closed) return;
+      if (_closed ||
+          generation != _generation ||
+          (_owner != null && expenses.userId != _owner)) {
+        return;
+      }
       failed = false;
       try {
         await action();
@@ -79,7 +150,7 @@ class CaptureProvider extends ChangeNotifier {
   }
 
   Future<void> initialize() => _run(() async {
-    final saved = await storage.loadString(walletStorageKey);
+    final saved = await storage.loadString(_key);
     if (saved != null) {
       try {
         final map = jsonDecode(saved) as Map<String, dynamic>;
@@ -121,7 +192,7 @@ class CaptureProvider extends ChangeNotifier {
       if (item.expenseId != null) _byExpense[item.expenseId!] = item;
     }
     await storage.saveString(
-      walletStorageKey,
+      _key,
       jsonEncode({
         'enabled': enabled,
         'paused': paused,
@@ -188,6 +259,7 @@ class CaptureProvider extends ChangeNotifier {
           ignored.update(result.reason!, (n) => n + 1, ifAbsent: () => 1);
           continue;
         }
+        if (_owner != null && expenses.userId != _owner) return;
         _import(result.event!);
       }
       queued = 0;

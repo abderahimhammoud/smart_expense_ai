@@ -19,7 +19,7 @@ class ModernBottomNav extends StatelessWidget {
     (Icons.home_outlined, Icons.home, 'Accueil', 'Accueil'),
     (Icons.receipt_long_outlined, Icons.receipt_long, 'Dépenses', 'Dépenses'),
     (Icons.bar_chart_outlined, Icons.bar_chart, 'Statistiques', 'Stats'),
-    (Icons.settings_outlined, Icons.settings, 'Paramètres', 'Réglages'),
+    (Icons.savings_outlined, Icons.savings, 'Budget', 'Budget'),
   ];
 
   @override

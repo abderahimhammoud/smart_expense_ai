@@ -32,6 +32,26 @@ void main() {
     expect(p.enabled, false);
     await p.configure(enable: true);
   });
+  test('Wallet history and activation stay with the selected profile', () async {
+    expenses = ExpenseProvider(userId: 'A');
+    final first = create();
+    await first.switchProfile('A');
+    expect(first.enabled, isFalse);
+    await first.configure(enable: true, auto: false);
+    service.queue.add(notice(paid));
+    await first.sync();
+    expect(first.items, hasLength(1));
+    await first.switchProfile(null);
+    expect(first.items, isEmpty);
+    expenses = ExpenseProvider(userId: 'B');
+    final second = create();
+    await second.switchProfile('B');
+    expect(second.enabled, isFalse);
+    expect(second.items, isEmpty);
+    await first.switchProfile('A');
+    expect(first.enabled, isTrue);
+    expect(first.items, hasLength(1));
+  });
   test('disabled flag never drains', () async {
     final off = create(flag: false);
     service.queue.add(notice(paid));

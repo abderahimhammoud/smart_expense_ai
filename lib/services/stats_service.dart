@@ -24,7 +24,11 @@ class ComparisonRow {
 class StatsService {
   /// Calcule le montant total de toutes les dépenses.
   static double total(List<Expense> expenses) {
-    return expenses.fold(0.0, (sum, expense) => sum + expense.amountMad);
+    return expenses.fold<int>(
+          0,
+          (sum, expense) => sum + (expense.amountMad * 100).round(),
+        ) /
+        100;
   }
 
   /// Calcule le montant total des dépenses pour chaque catégorie.
@@ -34,8 +38,10 @@ class StatsService {
     for (final expense in expenses) {
       totals.update(
         expense.category,
-        (currentTotal) => currentTotal + expense.amountMad,
-        ifAbsent: () => expense.amountMad,
+        (currentTotal) =>
+            ((currentTotal * 100).round() + (expense.amountMad * 100).round()) /
+            100,
+        ifAbsent: () => (expense.amountMad * 100).round() / 100,
       );
     }
 

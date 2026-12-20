@@ -55,7 +55,10 @@ void main() {
   ]) {
     testWidgets('Avertissement à $percent %', (tester) async {
       await tester.pumpWidget(scenario(spent));
-      expect(find.text('Attention !'), findsOneWidget);
+      expect(
+        find.text(spent >= 900 ? 'Budget presque épuisé' : 'Attention !'),
+        findsOneWidget,
+      );
       expect(find.textContaining('$percent % de votre budget'), findsOneWidget);
       expect(find.textContaining('Il vous reste $balance MAD'), findsOneWidget);
       expect(tester.widget<Icon>(warning).color, AppTheme.warningColor);

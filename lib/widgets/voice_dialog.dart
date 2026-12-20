@@ -193,17 +193,32 @@ class _VoiceDialogState extends State<_VoiceDialog> {
     ),
     content: Semantics(
       liveRegion: true,
-      child: Text(
-        context.tr(
-          error ??
-              (sending
-                  ? 'Votre enregistrement a été envoyé.'
-                  : clip != null
-                  ? 'Envoyer cet enregistrement au serveur du Coach et à OpenAI pour le transcrire ?'
-                  : widget.noteOnly
-                  ? 'Dictez votre note.'
-                  : 'Dites par exemple « Taxi 25 dirhams hier ». Vous pourrez vérifier avant d’enregistrer.'),
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (listening && error == null) ...[
+            Text(
+              context.tr(
+                bearer == null ? 'Dictée hors ligne · Sur cet appareil' : 'Premium · Vous décidez ensuite si vous envoyez cet enregistrement.',
+              ),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            context.tr(
+              error ??
+                  (sending
+                      ? 'Votre enregistrement a été envoyé.'
+                      : clip != null
+                      ? 'Envoyer cet enregistrement au serveur du Coach et à OpenAI pour le transcrire ?'
+                      : widget.noteOnly
+                      ? 'Dictez votre note.'
+                      : 'Dites par exemple « Taxi 25 dirhams hier ». Vous pourrez vérifier avant d’enregistrer.'),
+            ),
+          ),
+        ],
       ),
     ),
     actions: [
@@ -211,13 +226,27 @@ class _VoiceDialogState extends State<_VoiceDialog> {
         onPressed: () => Navigator.pop(context),
         child: Text(context.tr('Annuler')),
       ),
-      if (clip != null && !sending)
+      if (clip != null && !sending) ...[
+        TextButton(
+          onPressed: () {
+            if (widget.session?.token != bearer) {
+              Navigator.pop(context);
+              return;
+            }
+            setState(() {
+              clip = null;
+              error = null;
+            });
+            _listen();
+          },
+          child: Text(context.tr('Dictez à nouveau')),
+        ),
         FilledButton.icon(
           onPressed: _send,
           icon: const Icon(Icons.cloud_upload_outlined),
           label: Text(context.tr('Envoyer')),
-        )
-      else if (bearer != null && listening)
+        ),
+      ] else if (bearer != null && listening)
         FilledButton.icon(
           onPressed: _stop,
           icon: const Icon(Icons.stop_circle_outlined),

@@ -29,7 +29,7 @@ class _Intro extends StatelessWidget {
           const SizedBox(height: kSpace8),
           Text(
             context.tr(
-              'Photographiez un reçu, une étiquette ou un paiement. Vérifiez les informations avant l’ajout.',
+              'Cadrez la date et le total. Vérifiez le montant, la date et la catégorie avant de confirmer.',
             ),
             style: text.bodyLarge?.copyWith(color: AppColors.ink),
           ),

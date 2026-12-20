@@ -70,6 +70,17 @@ void main() {
     expect(ride.date, DateTime(2025, 12, 31));
     expect(VoiceExpense.parse('طاكسي خمسة وعشرين درهم', now: now).amount, '25');
   });
+  test('Darija transcripts recognize a taxi yesterday and coffee today', () {
+    final taxi = VoiceExpense.parse('طاكسي خمسة وعشرين درهم البارح', now: now);
+    expect(taxi.amount, '25');
+    expect(taxi.category, 'Transport');
+    expect(taxi.date, DateTime(2025, 12, 31));
+    final coffee = VoiceExpense.parse('قهوة ١٢ درهم اليوم', now: now);
+    expect(coffee.amount, '12');
+    expect(coffee.note, 'قهوة');
+    expect(coffee.category, 'Alimentation');
+    expect(coffee.date, now);
+  });
   test('No invented amount for unclear or unsupported speech', () {
     for (final input in [
       'un café',
@@ -128,6 +139,7 @@ void main() {
         return recording.future;
       }, session: session);
       expect(calls, ['record']);
+      expect(find.textContaining('Vous décidez ensuite'), findsOneWidget);
       await t.tap(find.text('Arrêter'));
       await t.pumpAndSettle();
       expect(calls, ['record', 'stop']);
@@ -138,6 +150,25 @@ void main() {
       expect(session.uploads, 1);
       expect(t.widget<TextFormField>(amount).controller!.text, '35');
       expect(expenses.all, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Premium can discard a recording and dictate again before sending',
+    (t) async {
+      final session = _Premium();
+      var recordings = 0;
+      await start(t, (call) async {
+        if (call.method == 'record') recordings++;
+        return Uint8List(32000);
+      }, session: session);
+      await t.tap(find.text('Dictez à nouveau'));
+      await t.pumpAndSettle();
+      expect(recordings, 2);
+      expect(session.uploads, 0);
+      await t.tap(find.text('Annuler'));
+      await t.pumpAndSettle();
+      expect(session.uploads, 0);
     },
   );
 

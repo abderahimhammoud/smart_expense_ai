@@ -79,6 +79,15 @@ class _Expenses extends ExpenseRepository {
   ];
 }
 
+class _RetryExpenses extends _Expenses {
+  int calls = 0;
+  @override
+  Future<List<Expense>> getAll(String userId) async {
+    if (++calls == 1) throw StateError('private storage error');
+    return super.getAll(userId);
+  }
+}
+
 class _Budgets extends BudgetRepository {
   @override
   Future<List<Budget>> getAll(String userId) async => [
@@ -153,6 +162,44 @@ class _AccountBudgets extends BudgetRepository {
 }
 
 void main() {
+  testWidgets('Profile load failure hides the ledger until retry succeeds', (
+    t,
+  ) async {
+    final repo = _RetryExpenses();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _SwitchingAuth()),
+          ChangeNotifierProvider(
+            create: (_) => ExpenseProvider(repository: repo),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => BudgetProvider(repository: _Budgets()),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => RulesProvider(repository: _Rules()),
+          ),
+        ],
+        child: const AuthDataSync(child: MaterialApp(home: AuthGate())),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(HomeShell), findsNothing);
+    expect(find.textContaining('private storage error'), findsNothing);
+    await t.tap(find.text('Réessayer'));
+    await t.pumpAndSettle();
+    expect(repo.calls, 2);
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(
+      t
+          .element(find.byType(HomeShell))
+          .read<ExpenseProvider>()
+          .all
+          .single
+          .description,
+      'Trajet',
+    );
+  });
   final month = monthKey(DateTime.now());
   late BudgetProvider budgets;
   late ExpenseProvider expenses;
@@ -441,13 +488,15 @@ void main() {
     t,
   ) async {
     await open(t, shell: true);
+    await t.pageBack();
+    await t.pumpAndSettle();
     await tap(t, find.byTooltip('Statistiques'));
     expect(find.textContaining('1800,00 MAD'), findsNothing);
-    await tap(t, find.byTooltip('Paramètres'));
+    await tap(t, find.byTooltip('Budget'));
     await tap(t, find.text('Définir le budget'));
     await t.enterText(find.byType(TextFormField), '2134.25');
     await tap(t, find.text('Enregistrer'));
-    for (final tab in ['Statistiques', 'Accueil', 'Paramètres']) {
+    for (final tab in ['Statistiques', 'Accueil', 'Budget']) {
       await tap(t, find.byTooltip(tab));
       expect(find.textContaining('2134,25 MAD'), findsWidgets);
     }

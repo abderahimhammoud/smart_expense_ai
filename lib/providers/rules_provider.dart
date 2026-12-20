@@ -79,7 +79,7 @@ class RulesProvider extends ChangeNotifier {
 
       notifyListeners();
     } catch (e) {
-      debugPrint('Erreur chargement règles : $e');
+      debugPrint('Erreur chargement règles (${e.runtimeType})');
       rethrow;
     }
   }
@@ -105,7 +105,7 @@ class RulesProvider extends ChangeNotifier {
       try {
         await operation(currentUserId);
       } catch (e) {
-        debugPrint('Erreur sauvegarde règles : $e');
+        debugPrint('Erreur sauvegarde règles (${e.runtimeType})');
       }
     });
   }

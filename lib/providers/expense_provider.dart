@@ -46,7 +46,14 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   // Liste en lecture seule
-  List<Expense> get all => List.unmodifiable(_items);
+  List<Expense>? _snapshot;
+  List<Expense> get all => _snapshot ??= List.unmodifiable(_items);
+
+  @override
+  void notifyListeners() {
+    _snapshot = null;
+    super.notifyListeners();
+  }
 
   String? get userId => _userId;
   bool _loaded = true;
@@ -77,7 +84,7 @@ class ExpenseProvider extends ChangeNotifier {
 
       notifyListeners();
     } catch (e) {
-      debugPrint('Erreur chargement dépenses : $e');
+      debugPrint('Erreur chargement dépenses (${e.runtimeType})');
       rethrow;
     }
   }
@@ -105,9 +112,60 @@ class ExpenseProvider extends ChangeNotifier {
       try {
         await operation(userId);
       } catch (e) {
-        debugPrint('Erreur sauvegarde dépenses : $e');
+        debugPrint('Erreur sauvegarde dépenses (${e.runtimeType})');
       }
     });
+  }
+
+  // Form edits, deletion and undo only become visible after storage succeeds.
+  // Compare against the original record so stale screens cannot overwrite it.
+  Future<void> commit({Expense? before, Expense? after}) {
+    if (before == null && after == null ||
+        before != null && after != null && before.id != after.id) {
+      throw ArgumentError('Invalid expense change');
+    }
+    final id = (before ?? after!).id;
+    final user = _userId;
+    final generation = _loadGeneration;
+    void checkSession() {
+      if (generation != _loadGeneration || user != _userId || !_loaded) {
+        throw StateError('Session terminée');
+      }
+    }
+
+    Future<void> applyChange() async {
+      checkSession();
+      final original = _items.where((item) => item.id == id).firstOrNull;
+      if (original != before) throw StateError('Dépense modifiée');
+      if (user != null) {
+        if (after == null) {
+          await _repository.delete(user, id);
+        } else if (before == null) {
+          await _repository.add(user, after);
+        } else {
+          await _repository.update(user, after);
+        }
+      }
+      checkSession();
+      final index = _items.indexWhere((item) => item.id == id);
+      if ((index == -1 ? null : _items[index]) != before) {
+        throw StateError('Dépense modifiée');
+      }
+      if (after == null) {
+        _items.removeAt(index);
+      } else if (index == -1) {
+        _items.add(after);
+      } else {
+        _items[index] = after;
+      }
+      notifyListeners();
+    }
+
+    // In-memory profiles have no database writes to wait for.
+    if (user == null) return applyChange();
+    final write = _writeQueue.then((_) => applyChange());
+    _writeQueue = write.catchError((Object _) {});
+    return write;
   }
 
   // Ajouter une dépense

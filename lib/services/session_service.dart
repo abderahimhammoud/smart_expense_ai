@@ -1,4 +1,3 @@
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/storage_service.dart';
@@ -10,11 +9,9 @@ class SessionService {
   final StorageService _storage;
   final UserRepository _userRepository;
 
-  SessionService({
-    StorageService? storage,
-    UserRepository? userRepository,
-  })  : _storage = storage ?? StorageService(),
-        _userRepository = userRepository ?? UserRepository();
+  SessionService({StorageService? storage, UserRepository? userRepository})
+    : _storage = storage ?? StorageService(),
+      _userRepository = userRepository ?? UserRepository();
 
   Future<void> saveSession(String userId) async {
     await _storage.saveString(_sessionKey, userId);
@@ -39,6 +36,8 @@ class SessionService {
 
   Future<void> clearSession() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_sessionKey);
+    if (!await prefs.remove(_sessionKey)) {
+      throw StateError('Impossible de supprimer la session.');
+    }
   }
 }

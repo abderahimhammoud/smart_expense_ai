@@ -1,6 +1,6 @@
 # Local et Cloud Premium
 
-Au premier démarrage, choisissez **Continuer sans compte**. Les profils locaux existants restent accessibles par e-mail. Sur Android, le micro du formulaire dicte la description en français avec la reconnaissance locale du système (Android 12 ou ultérieur et modèle français disponible). Le montant reste à confirmer manuellement.
+Au premier démarrage, choisissez **Continuer sans compte**. Les anciens profils locaux restent accessibles par e-mail. Consultez les guides de [saisie vocale](photo_expense.md) et de [restauration par fichier](recovery.md).
 
 ## Démonstration Android en Wi-Fi
 
@@ -28,13 +28,17 @@ En cas d’échec, vérifiez que le réseau autorise les communications entre ap
 
 ## Paiement de démonstration
 
+En invité, ouvrez **Passer à Premium** et utilisez le code de démonstration `424242`. Le montant fictif est de 29 MAD. Seul le badge local change. Aucun compte, débit ou droit d’accès au serveur n’est créé.
+
+Pour tester le changement de formule d’un compte connecté, utilisez un serveur de démonstration.
+
 Arrêtez le serveur avec Ctrl+C. Pour autoriser la simulation uniquement pendant la démonstration, lancez la commande suivante depuis la racine du projet.
 
 ```powershell
 .\server\wifi.cmd -DemoPayments
 ```
 
-Connectez-vous avec un compte gratuit. Dans **Paramètres → Mon profil → Passer à Premium**, vérifiez l’adresse puis choisissez **Simuler le paiement**. La carte fictive et le montant unique de 29 MAD servent uniquement à la démonstration. Aucun numéro bancaire n’est demandé et aucun débit n’a lieu. Après confirmation, le serveur enregistre réellement le statut Premium. Activez séparément la synchronisation si vous souhaitez transférer les données.
+Connectez-vous avec un compte gratuit. Dans **Paramètres → Mon profil → Passer à Premium**, vérifiez l’adresse puis choisissez **Simuler le paiement**. Utilisez le code affiché pour confirmer les 29 MAD fictifs. Aucun numéro bancaire n’est demandé et aucun débit n’a lieu. Après confirmation, le serveur enregistre réellement le statut Premium. Activez séparément la synchronisation si vous souhaitez transférer les données.
 
 Ce mode permet à tout compte connecté de passer à Premium. Utilisez-le sur un réseau de confiance. Les appels au coach et au scanner IA peuvent entraîner des frais OpenAI si une clé est configurée. Relancez sans l’option pour désactiver le paiement simulé. Les comptes déjà passés à Premium le restent.
 
@@ -70,14 +74,16 @@ finally { Remove-Item Env:CLOUD_PASSWORD }
 Le lanceur configure ADB et demande la clé OpenAI dans le terminal du serveur. Une clé vide permet de tester uniquement la synchronisation. Gardez ce terminal ouvert et lancez `flutter run` dans un second terminal.
 
 1. Ajoutez une dépense en Local. Dans **Paramètres → Mon profil → Se connecter à un compte**, connectez-vous et choisissez si vous voulez importer le profil actif. L’original local reste séparé. Le choix concerne la première création de la copie Cloud sur cet appareil.
-2. Utilisez **Synchroniser et restaurer** puis ouvrez le même compte sur un autre appareil connecté au serveur. La restauration fusionne la dernière sauvegarde avec les modifications de l’appareil. Elle ne restaure pas une ancienne version.
+2. Activez explicitement la synchronisation sur un compte Premium. Utilisez **Synchroniser et restaurer** puis ouvrez le même compte sur un autre appareil connecté au serveur. La restauration fusionne la dernière sauvegarde avec les modifications de l’appareil. Elle ne restaure pas une ancienne version.
 3. Débranchez le câble, modifiez une dépense, puis reconnectez le téléphone et relancez `adb reverse tcp:8787 tcp:8787`. La synchronisation reprend à l’ouverture de l’application, à la demande et toutes les 30 secondes en premier plan pendant la session.
 4. Dans le Coach, activez OpenAI après lecture du consentement. Pour suspendre l’accès, lancez `node server/cloud.mjs disable demo@example.org`. Utilisez `enable` pour le rétablir.
 5. À la déconnexion, conservez ou supprimez la copie Cloud. La suppression locale abandonne les changements en attente. Les données du profil Local initial et du serveur sont préservées.
 
 ## Portée et exploitation
 
-SQLite conserve les dépenses, budgets et règles par compte. Les déclencheurs enregistrent les changements et suppressions dans sync_state. Chaque échange envoie jusqu’à 250 changements et récupère l’état complet du compte. L’horodatage le plus récent gagne, le serveur départage les égalités. Réglez les horloges des appareils automatiquement. Les photos, notifications, charges fixes, préférences et historiques des outils restent sur l’appareil et certains sont partagés entre profils.
+SQLite conserve les dépenses, budgets et règles par compte. Les déclencheurs enregistrent les changements et suppressions dans sync_state. Chaque échange envoie jusqu’à 250 changements et récupère l’état complet du compte. L’horodatage le plus récent gagne, le serveur départage les égalités. Réglez les horloges des appareils automatiquement. Les plafonds, objectifs, échéanciers, photos, notifications et charges fixes restent hors de la synchronisation. Les préférences du Coach et l’historique Wallet sont propres au profil. Pour conserver les données financières locales, créez un [fichier de sauvegarde](recovery.md).
+
+La pause de synchronisation persiste pour le profil. Elle conserve la copie sur le serveur. Vérifiez la date de dernière réussite avant de supprimer la copie locale. Le Coach, la voix et le scanner peuvent toujours effectuer leurs propres requêtes si vous choisissez leurs fonctions en ligne.
 
 Les jetons restent en mémoire pendant 24 heures au maximum. Après redémarrage du serveur ou de l’application, reconnectez-vous dans les paramètres pour reprendre les échanges. Le profil actif reste accessible hors ligne. La déconnexion hors ligne efface le jeton du téléphone sans révocation immédiate sur le serveur.
 

@@ -1,148 +1,40 @@
-# Guide d'installation et de configuration — SmartExpense AI
+# Installer FinFloussi
 
-## 1. Prérequis
+## Environnement Android
 
-Avant de lancer le projet, installer :
+- Flutter sur le canal stable avec Dart compatible avec la contrainte de `pubspec.yaml` (actuellement `^3.13.7`).
+- Android Studio, Android SDK, outils en ligne de commande, ADB et JDK 17.
+- Un téléphone avec débogage USB autorisé ou un émulateur. Utilisez un vrai téléphone pour les essais micro, caméra, fichiers et notifications.
+- Node.js 24 uniquement pour le serveur facultatif et ses tests. Le mode Wi-Fi local utilise aussi OpenSSL.
 
-- Flutter SDK : version 3.47.8 (stable)
-- Dart SDK : version 3.13.7
-- Android Studio ou Visual Studio Code
-- Un émulateur Android ou un téléphone Android
-- Git
+À la racine du dépôt, exécutez les commandes suivantes.
 
-Vérifier les versions :
-
-```bash
+```powershell
 flutter --version
-dart --version
-```
-
-Tous les membres de l'équipe doivent utiliser la même version de Flutter.
-
-## 2. Récupération du projet
-
-Cloner le dépôt :
-
-```bash
-git clone https://github.com/abderahimhammoud/smartexpense_ai.git
-```
-
-Accéder au dossier :
-
-```bash
-cd smartexpense_ai
-```
-
-Récupérer la dernière version de develop :
-
-```bash
-git checkout develop
-git pull origin develop
-```
-
-## 3. Installation des dépendances
-
-Exécuter :
-
-```bash
+flutter doctor -v
 flutter pub get
-```
-
-Cette commande télécharge les dépendances définies dans `pubspec.yaml`.
-
-## 4. Préparation de l'émulateur Android
-
-1. Ouvrir Android Studio.
-2. Accéder à Device Manager.
-3. Démarrer un émulateur Android.
-4. Vérifier que Flutter détecte l'appareil :
-
-```bash
 flutter devices
-```
-
-Pour utiliser un téléphone physique :
-
-1. Activer les options développeur.
-2. Activer le débogage USB.
-3. Connecter le téléphone à l'ordinateur.
-4. Autoriser le débogage USB sur le téléphone.
-5. Vérifier sa détection avec `flutter devices`.
-
-## 5. Lancement de l'application
-
-Dans le dossier du projet, exécuter :
-
-```bash
 flutter run
 ```
 
-L'application SmartExpense AI devrait démarrer sur l'appareil sélectionné.
+Si plusieurs appareils apparaissent, utilisez `flutter run -d IDENTIFIANT`. Ouvrez un profil invité et testez une saisie manuelle avant de configurer le réseau.
 
-## 6. Vérification du projet
+## Options de compilation
 
-Analyser le code :
+| Option | Effet |
+| --- | --- |
+| `--dart-define=COACH=false` | Retire le Coach activé par défaut sur Android |
+| `--dart-define=COACH_ONLINE=false` | Désactive les questions distantes du Coach |
+| `--dart-define=PHOTO_EXPENSE=false` | Retire les contrôles du scanner |
+| `--dart-define=WALLET_CAPTURE=false` | Désactive la capture Wallet et son service |
+| `--dart-define=COACH_URL=https://votre-domaine.example/coach` | Désigne le serveur des fonctions connectées |
 
-```bash
-flutter analyze
+Relancez une compilation complète après un changement de configuration native. Gardez les clés API sur le serveur. Suivez le [guide réseau](cloud.md) pour choisir entre USB, Wi-Fi et serveur HTTPS.
+
+## Construire et tester
+
+```powershell
+flutter build apk --debug --no-pub
 ```
 
-Exécuter les tests :
-
-```bash
-flutter test
-```
-
-## 7. Génération de l'APK
-
-Pour générer une version Android Release :
-
-```bash
-flutter build apk --release
-```
-
-Le fichier APK sera disponible dans :
-
-```text
-build/app/outputs/flutter-apk/app-release.apk
-```
-
-## 8. Dépannage
-
-### Flutter n'est pas reconnu
-
-Vérifier que Flutter est correctement installé et ajouté à la variable d'environnement PATH.
-
-### Aucun appareil détecté
-
-Exécuter :
-
-```bash
-flutter devices
-```
-
-Vérifier que l'émulateur est démarré ou que le débogage USB est activé.
-
-### Problème de dépendances
-
-Exécuter :
-
-```bash
-flutter clean
-flutter pub get
-```
-
-Puis relancer :
-
-```bash
-flutter run
-```
-
-## 9. Données de démonstration
-
-SmartExpense AI est un projet académique. Utiliser uniquement des données fictives pour les tests et les démonstrations. Ne pas saisir de véritables informations bancaires ou financières sensibles.
-
----
-
-**SmartExpense AI — ENIAD Berkane**  
-Projet académique — Mini-projet 07
+L’APK de développement se trouve dans `build/app/outputs/flutter-apk/app-debug.apk`. Exportez le journal avant toute désinstallation ou changement de signature. Consultez les [tests](tests.md), le [guide de récupération](recovery.md) et les [conditions de publication](release.md).

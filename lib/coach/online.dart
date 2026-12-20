@@ -42,7 +42,7 @@ class OnlineCoach {
     String question,
     AdviceContext context,
   ) async {
-    // Les charges et paiements sont communs à l’appareil. Recalculer
+    // Les charges et paiements restent sur l’appareil. Recalculer
     // les agrégats exportables uniquement avec les données du compte.
     final a = AllowanceCalculator.calculate(
       now: context.now,

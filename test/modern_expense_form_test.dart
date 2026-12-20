@@ -193,6 +193,12 @@ void main() {
     expect(find.text('Suggestion : Transport'), findsOneWidget);
     await t.pageBack();
     await t.pumpAndSettle();
+    await tap(t, find.text('Continuer la saisie'));
+    expect(find.text('Bus vers ENIAD'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await tap(t, find.text('Abandonner'));
+    expect(find.byType(ExpensesFormScreen), findsNothing);
     expect(provider.all, isEmpty);
   });
   testWidgets('Date choisie et précision décimale', (t) async {

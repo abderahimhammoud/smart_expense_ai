@@ -20,7 +20,23 @@ internal object WalletQueue {
     private val learn = ArrayDeque<Map<String, Any>>()
     private var until = 0L
     private val expire = Runnable { stopLearn() }
-    private fun prefs(c: Context) = c.getSharedPreferences("wallet_notifications", Context.MODE_PRIVATE)
+    private fun selection(c: Context) = c.getSharedPreferences("wallet_active", Context.MODE_PRIVATE)
+    private fun prefs(c: Context) = c.getSharedPreferences(
+        "wallet_" + selection(c).getString("profile", "inactive"), Context.MODE_PRIVATE)
+
+    @Synchronized fun select(c: Context, owner: String?) {
+        stopLearn()
+        val profile = owner?.let {
+            android.util.Base64.encodeToString(it.toByteArray(), android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
+        }
+        check(selection(c).edit().putString("profile", profile).commit())
+    }
+
+    @Synchronized fun erase(c: Context) {
+        stopLearn()
+        check(prefs(c).edit().clear().commit())
+        select(c, null)
+    }
     fun enabled(c: Context) = BuildConfig.WALLET_CAPTURE && prefs(c).getBoolean("enabled", false)
 
     @Synchronized fun configure(c: Context, enabled: Boolean, packages: List<String>) {

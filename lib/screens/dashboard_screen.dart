@@ -1,11 +1,12 @@
 import '../language.dart';
+import 'recurring_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../coach/coach_screen.dart';
-import '../coach/allowance.dart';
+import 'settings_screen.dart';
 import '../coach/provider.dart';
 import '../photo_expense/photo_provider.dart';
 import '../photo_expense/photo_screen.dart';
@@ -21,6 +22,7 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/brand.dart';
 import '../widgets/budget_alert_banner.dart';
+import '../widgets/category_limits.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/financial_overview_card.dart';
@@ -47,9 +49,20 @@ class _FirstSteps extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              context.tr('Premiers pas'),
-              style: theme.textTheme.headlineSmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.tr('Premiers pas'),
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                ),
+                const SizedBox(width: kSpace8),
+                Text(
+                  hasBudget ? '1 / 2' : '0 / 2',
+                  style: theme.textTheme.labelLarge,
+                ),
+              ],
             ),
             const SizedBox(height: kSpace8),
             Text(
@@ -110,6 +123,7 @@ class _FirstSteps extends StatelessWidget {
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
+    this.onMonthChanged,
     this.onStatistics,
     this.onSeeAll,
     this.onBudget,
@@ -118,6 +132,7 @@ class DashboardScreen extends StatefulWidget {
   });
 
   final bool reserveFabSpace;
+  final ValueChanged<DateTime>? onMonthChanged;
   final ValueChanged<DateTime>? onStatistics;
   final ValueChanged<DateTime>? onSeeAll;
   final VoidCallback? onBudget;
@@ -128,7 +143,8 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  bool _hidden = false;
+  bool _localHidden = false;
+  bool? _savedView;
   String? _owner;
   bool _simple = false;
   bool _guideVisible = false;
@@ -138,13 +154,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!mounted || owner != _owner) return;
     setState(() {
       _guideVisible = prefs.getBool('started:$owner') != true;
-      _simple = prefs.getBool('simpleDashboard:$owner') ?? false;
+      _savedView = prefs.getBool('simpleDashboard:$owner');
+      _simple = _savedView ?? false;
     });
   }
 
   Future<void> _selectView(String? owner, bool simple) async {
     if (!mounted || owner != _owner || simple == _simple) return;
-    setState(() => _simple = simple);
+    setState(() => _simple = _savedView = simple);
     if (owner == null) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -163,6 +180,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!mounted || owner != _owner || !_guideVisible) return;
     setState(() => _guideVisible = false);
     final prefs = await SharedPreferences.getInstance();
+    if (mounted && owner == _owner && _simple && _savedView == null) {
+      await prefs.setBool('simpleDashboard:$owner', true);
+    }
     await prefs.setBool('started:$owner', true);
   }
 
@@ -172,6 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final owner = context.watch<ExpenseProvider>().userId;
     if (_owner == owner) return;
     _owner = owner;
+    _savedView = null;
     _simple = false;
     _guideVisible = false;
     if (owner != null) _loadPreferences(owner);
@@ -179,10 +200,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   DateTime get _today => widget.today ?? DateTime.now();
   late DateTime _selected = DateTime(_today.year, _today.month);
+  late String _lastMonth = monthKey(_today);
   String get _month => monthKey(_selected);
 
   void _changeMonth(int offset) => setState(() {
     _selected = DateTime(_selected.year, _selected.month + offset);
+    widget.onMonthChanged?.call(_selected);
   });
 
   @override
@@ -191,9 +214,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       (user) => user?.name?.trim(),
     );
     final expenses = context.watch<ExpenseProvider>();
+    final budgets = context.watch<BudgetProvider>();
+    final todayKey = monthKey(_today);
+    if (_lastMonth != todayKey) {
+      if (_month == _lastMonth) _selected = DateTime(_today.year, _today.month);
+      widget.onMonthChanged?.call(_selected);
+      _lastMonth = todayKey;
+    }
     final entries = expenses.expensesOfMonth(_month);
     final total = StatsService.total(entries);
-    final budgets = context.watch<BudgetProvider>();
     final budget = budgets.infoFor(_month, total);
     final current = _month == monthKey(_today);
     final owner = expenses.userId;
@@ -210,16 +239,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (started) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _finishGuide(owner));
     }
+    if (ready && !started && _savedView == null) {
+      _simple = true;
+    }
+    final visibility = context.watch<BudgetVisibility?>();
+    final hidden = visibility?.hidden ?? _localHidden;
     final guide =
-        ready && !started && current && !_hidden && widget.onBudget != null;
+        ready && !started && current && !hidden && widget.onBudget != null;
 
-    final showInsights = !_simple && !_hidden && !guide && entries.isNotEmpty;
+    final showInsights = !_simple && !hidden && !guide && entries.isNotEmpty;
     final previous = showInsights
         ? expenses.expensesOfMonth(
             monthKey(DateTime(_selected.year, _selected.month - 1)),
           )
         : null;
-    final previousTotal = previous == null ? 0.0 : StatsService.total(previous);
+    final partial =
+        current && _today.day < DateTime(_today.year, _today.month + 1, 0).day;
+    final days = partial
+        ? _today.day.clamp(1, DateTime(_today.year, _today.month, 0).day)
+        : 31;
+    final matched = previous?.where((e) => e.date.day <= days).toList();
+    final previousTotal = matched == null ? 0.0 : StatsService.total(matched);
     final projection = showInsights
         ? projectedEndOfMonth(spent: total, today: _today, monthKey: _month)
         : null;
@@ -236,38 +276,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final coach = context.watch<CoachProvider?>();
     final showToday =
         !_simple &&
-        !_hidden &&
+        !hidden &&
         current &&
-        expenses.userId == budgets.userId &&
-        (coach == null || DateUtils.isSameDay(coach.context.now, _today));
-    final allowance = showToday && budget.hasBudget
-        ? coach?.info ??
-              AllowanceCalculator.calculate(
-                now: _today,
-                expenses: entries,
-                limit: budget.limit,
-              )
-        : null;
+        coach?.sameProfile == true &&
+        DateUtils.isSameDay(coach?.context.now, _today);
     final overview = Reveal(
       duration: AppMotion.emphasis,
       child: FinancialOverviewCard(
         simple: _simple,
-        hidden: _hidden,
-        onToggle: () => setState(() => _hidden = !_hidden),
+        hidden: hidden,
+        onToggle: visibility == null
+            ? () => setState(() => _localHidden = !hidden)
+            : () => visibility.toggle(context),
         info: budget,
-        daily: allowance == null || allowance.limit != budget.limit
-            ? null
-            : dailyText(allowance, translate: context.tr),
+        today: current ? _today : null,
       ),
     );
-    final controls = QuickActions(
-      simple: _simple,
-      onBudget: current ? widget.onBudget : null,
-    );
+    final controls = hidden
+        ? const SizedBox.shrink()
+        : QuickActions(simple: _simple);
     final tip = showToday
         ? coach?.localizedTips(context.appLocale).firstOrNull
         : null;
-    final difference = total - previousTotal;
+    final difference =
+        (current
+            ? StatsService.total(
+                entries.where((e) => e.date.day <= days).toList(),
+              )
+            : total) -
+        previousTotal;
     final insights = Card(
       child: Padding(
         padding: const EdgeInsets.all(kSpace16),
@@ -278,7 +315,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               context.tr('Vos dépenses en bref'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            if (previous?.isNotEmpty == true) ...[
+            if (matched?.isNotEmpty == true) ...[
               const SizedBox(height: kSpace8),
               Text(
                 difference == 0
@@ -293,6 +330,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
               ),
             ],
+            if (partial && matched?.isNotEmpty == true)
+              Text(
+                fillMessage(context.tr('Jours 1 à {0} · {1}'), [
+                  days,
+                  context.month(monthLabel(_month)),
+                ]),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             if (projection != null)
               _buildProjectionCard(projection, budget.limit),
             if (widget.onStatistics != null)
@@ -340,6 +385,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
             ],
           ),
+          if (!hidden)
+            IconButton(
+              tooltip: context.tr('Paramètres'),
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              ),
+            ),
           if (context.read<CloudSession?>() != null)
             IconButton(
               tooltip: context.tr('Mon profil'),
@@ -371,7 +425,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 overview,
                 controls,
               ],
-              if (!_hidden) BudgetAlertBanner(budgetInfo: budget),
+              if (!hidden && current) const UpcomingBills(),
+              if (!hidden) BudgetAlertBanner(budgetInfo: budget),
+              if (!_simple && !hidden && current) CategoryAlerts(month: _month),
               if (!guide) ...[
                 const SizedBox(height: kSpace16),
                 Wrap(
@@ -412,15 +468,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: ExpenseTile(
                         expense: expense,
                         pastel: true,
-                        hideAmount: _hidden,
-                        onTap: () => Navigator.pushNamed(
-                          context,
-                          Routes.form,
-                          arguments: expense,
-                        ),
+                        hideAmount: hidden,
+                        onTap: hidden
+                            ? null
+                            : () => Navigator.pushNamed(
+                                context,
+                                Routes.form,
+                                arguments: expense,
+                              ),
                       ),
                     ),
-                if (!_hidden && tip != null && entries.isNotEmpty)
+                if (!hidden && tip != null && entries.isNotEmpty)
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.lightbulb_outline),

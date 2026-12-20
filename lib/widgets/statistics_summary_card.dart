@@ -11,7 +11,9 @@ class StatisticsSummaryCard extends StatelessWidget {
     super.key,
     required this.stats,
     required this.previous,
+    this.monthlyLimit,
   });
+  final double? monthlyLimit;
   final PeriodStats stats, previous;
   @override
   Widget build(BuildContext context) {
@@ -67,6 +69,10 @@ class StatisticsSummaryCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (monthlyLimit != null)
+              Text(
+                '${context.tr("Budget mensuel")} · ${formatMad(monthlyLimit!)}',
+              ),
             if (comparison.baseline > 0) ...[
               const SizedBox(height: kSpace8),
               Wrap(
