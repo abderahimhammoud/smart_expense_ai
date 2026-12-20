@@ -68,6 +68,17 @@ class CloudSession extends ChangeNotifier {
     return data;
   }
 
+  Future<String> transcribeVoice(Uint8List pcm, String language) async {
+    final bearer = token;
+    if (bearer == null) throw StateError('Premium requis');
+    final data = await _post('voice', {
+      'audio': base64Encode(pcm),
+      'language': language,
+    }, bearer);
+    if (token != bearer) throw StateError('Session terminée');
+    return (data['text'] as String).trim();
+  }
+
   Future<Row> _post(String path, Row body, [String? bearer]) async {
     final uri = OnlineCoach.endpointUri();
     if (uri == null) throw StateError('Serveur Cloud non configuré.');
@@ -85,7 +96,9 @@ class CloudSession extends ChangeNotifier {
         response = await client
             .send(request)
             .then(http.Response.fromStream)
-            .timeout(Duration(seconds: path == 'receipt' ? 40 : 15));
+            .timeout(
+              Duration(seconds: path == 'receipt' || path == 'voice' ? 40 : 15),
+            );
       } on Exception {
         throw const ServerUnavailable();
       }

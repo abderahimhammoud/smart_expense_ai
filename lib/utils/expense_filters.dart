@@ -61,7 +61,7 @@ List<Expense> applyFilters(
       return false;
     }
     if (start != null && end != null) {
-      final day = dayOf(e.date);
+      final day = dayOf(e.date.toLocal());
       if (day.isBefore(start) || day.isAfter(end)) {
         return false;
       }

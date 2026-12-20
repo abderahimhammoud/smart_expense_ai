@@ -48,13 +48,27 @@ class _HomeShellState extends State<HomeShell>
 
   late final List<Widget> _screens = [
     DashboardScreen(
-      onSeeAll: () => _selectTab(1),
+      onSeeAll: _showMonth,
+      onStatistics: (month) {
+        _screens[2] = StatsScreen(key: UniqueKey(), initialMonth: month);
+        _selectTab(2);
+      },
       onBudget: () => openMonthlyBudget(context),
     ),
     const ExpensesScreen(showAddButton: false),
     const StatsScreen(),
     const SettingsScreen(),
   ];
+
+  void _showMonth(DateTime month) {
+    // A fresh list clears any search or filters from the last visit.
+    _screens[1] = ExpensesScreen(
+      key: UniqueKey(),
+      showAddButton: false,
+      initialMonth: month,
+    );
+    _selectTab(1);
+  }
 
   void _selectTab(int index) {
     if (_index == index) return;

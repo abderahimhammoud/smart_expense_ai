@@ -18,9 +18,10 @@ void main() {
   Future<ExpenseProvider> open(
     WidgetTester t, {
     Expense? expense,
+    List<Expense>? initial,
     bool dark = false,
   }) async {
-    final provider = ExpenseProvider();
+    final provider = ExpenseProvider(initial: initial);
     await t.pumpWidget(
       MultiProvider(
         providers: [
@@ -58,6 +59,76 @@ void main() {
     await t.tap(f);
     await t.pumpAndSettle();
   }
+
+  testWidgets(
+    'Most used category leads, ties use recency, manual choices stay put',
+    (t) async {
+      final now = DateTime.now();
+      Expense item(int day, String name) => Expense(
+        id: '$day',
+        description: name,
+        amountMad: 10,
+        date: now.subtract(Duration(days: day)),
+        category: name,
+      );
+      final items = [
+        item(0, 'Transport'),
+        item(1, 'Santé'),
+        item(2, 'Loisirs'),
+        item(3, 'Santé'),
+        item(4, 'Loisirs'),
+      ];
+      final provider = await open(t, initial: items);
+      CategoryPickerGrid grid() =>
+          t.widget<CategoryPickerGrid>(find.byType(CategoryPickerGrid));
+      expect(grid().categories.take(3), ['Santé', 'Loisirs', 'Transport']);
+      expect(grid().selected, 'Santé');
+      await t.enterText(description, 'Taxi');
+      await t.pump(const Duration(milliseconds: 350));
+      expect(grid().selected, 'Transport');
+      await t.enterText(description, '');
+      await t.pumpAndSettle();
+      expect(grid().selected, 'Santé');
+      await tap(t, find.text('Études'));
+      await t.enterText(amount, '13');
+      await tap(t, save);
+      expect(
+        provider.all.singleWhere((e) => e.amountMad == 13).category,
+        'Études',
+      );
+    },
+  );
+
+  testWidgets('Phone grid uses two equal rows and Save follows the fields', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    await open(t);
+    final grid = t.widget<CategoryPickerGrid>(find.byType(CategoryPickerGrid));
+    final rows = <double, int>{};
+    for (final name in grid.categories) {
+      final top = t
+          .getTopLeft(
+            find
+                .ancestor(of: find.text(name), matching: find.byType(InkWell))
+                .first,
+          )
+          .dy;
+      rows[top] = (rows[top] ?? 0) + 1;
+    }
+    expect(rows.values, [4, 4]);
+    final date = find.byType(InputDecorator).last;
+    final button = find.widgetWithText(
+      ElevatedButton,
+      'Enregistrer la dépense',
+    );
+    expect(
+      t.getTopLeft(button).dy - t.getBottomLeft(date).dy,
+      inInclusiveRange(0, 52),
+    );
+  });
 
   for (final input in ['', '-1', 'abc', '0', '100001']) {
     testWidgets('Refus du montant « $input » et note trop longue', (t) async {

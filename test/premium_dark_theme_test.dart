@@ -121,7 +121,21 @@ void main() {
         of: find.byType(FinancialOverviewCard),
         matching: find.byType(Card),
       );
-      expect(t.widget<Card>(card).color, c.primaryContainer);
+      final surface = find
+          .descendant(of: card, matching: find.byType(Material))
+          .first;
+      expect(t.widget<Material>(surface).color, c.surface);
+      final wallet = find.descendant(
+        of: card,
+        matching: find.byIcon(Icons.account_balance_wallet_outlined),
+      );
+      final accent = find
+          .ancestor(of: wallet, matching: find.byType(Container))
+          .first;
+      expect(
+        (t.widget<Container>(accent).decoration as BoxDecoration).color,
+        c.primaryContainer,
+      );
       await t.tap(find.byTooltip('Masquer les montants'));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Statistiques'));

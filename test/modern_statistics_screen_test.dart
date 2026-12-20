@@ -7,6 +7,7 @@ import 'package:smart_expense_ai/models/expense.dart';
 import 'package:smart_expense_ai/providers/budget_provider.dart';
 import 'package:smart_expense_ai/providers/expense_provider.dart';
 import 'package:smart_expense_ai/screens/stats_screen.dart';
+import 'package:smart_expense_ai/widgets/expense_tile.dart';
 import 'package:smart_expense_ai/screens/home_shell.dart';
 import 'package:smart_expense_ai/services/statistics_period.dart';
 import 'package:smart_expense_ai/theme/app_theme.dart';
@@ -75,6 +76,109 @@ void main() {
 
   PeriodStats summary(WidgetTester t) =>
       t.widget<StatisticsSummaryCard>(find.byType(StatisticsSummaryCard)).stats;
+  test(
+    'Le mois en cours ne se compare pas aux jours futurs du mois précédent',
+    () {
+      final day = DateTime(2026, 3, 10);
+      final month = StatisticsPeriod.calendar(PeriodKind.month, day);
+      final items = [
+        entry.copyWith(date: day),
+        entry.copyWith(id: '2', date: DateTime(2026, 2, 10, 23), amountMad: 50),
+        entry.copyWith(id: '3', date: DateTime(2026, 2, 11), amountMad: 150),
+      ];
+      final previous = PeriodStats(month.shift(-1), items, day);
+      final stats = PeriodStats(month, items, day);
+      expect(stats.points.map((p) => p.upcoming), [
+        false,
+        false,
+        true,
+        true,
+        true,
+      ]);
+      expect(stats.comparison(previous), (
+        current: 75.0,
+        baseline: 50.0,
+        days: 10,
+      ));
+      expect(previous.total, 200);
+      expect(
+        PeriodStats(
+          month,
+          items,
+          DateTime(2026, 4),
+        ).comparison(previous).baseline,
+        200,
+      );
+    },
+  );
+
+  testWidgets(
+    'La simulation ouvre uniquement les dépenses de la catégorie et de la période',
+    (t) async {
+      await open(
+        t,
+        initial: [
+          entry,
+          entry.copyWith(
+            id: '2',
+            description: 'Pain',
+            category: 'Alimentation',
+            amountMad: 40,
+          ),
+          entry.copyWith(
+            id: '3',
+            description: 'Fruits',
+            category: 'Alimentation',
+            date: DateTime(now.year, now.month - 1),
+          ),
+        ],
+      );
+      await tap(
+        t,
+        find.descendant(
+          of: find.byType(ExpenseDonutChart),
+          matching: find.text('Alimentation'),
+        ),
+      );
+      await tap(t, find.text('15 %'));
+      expect(
+        find.textContaining('Économie estimée : 6,00 MAD'),
+        findsOneWidget,
+      );
+      await tap(t, find.text('Voir les dépenses'));
+      expect(t.widget<ExpenseTile>(find.byType(ExpenseTile)).expense.id, '2');
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(summary(t).total, 115);
+      expect(
+        find.textContaining('Économie estimée : 6,00 MAD'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('Le rapport copié contient les totaux sans les descriptions', (
+    t,
+  ) async {
+    String? copied;
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = call.arguments['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await open(t);
+    await tap(t, find.byTooltip('Rapport de dépenses'));
+    expect(copied, isNull);
+    await tap(t, find.text('Copier le rapport'));
+    expect(copied, contains('Transport · 75,00 MAD'));
+    expect(copied, contains(summary(t).period.dates));
+    expect(copied, isNot(contains('Bus')));
+  });
   testWidgets(
     'Actualisation directe après confirmation Scanner et import Wallet',
     (t) async {

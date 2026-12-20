@@ -127,11 +127,14 @@ void main() {
     t,
   ) async {
     await open(t);
+    await tap(t, find.text('Toutes les dates'));
     await tap(t, find.text('Mois courant'));
-    await tap(t, find.text('Personnalisé'));
+    await tap(t, find.byTooltip('Filtres et tri'));
+    await tap(t, option('Personnalisé'));
     expect(find.byType(DateRangePickerDialog), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
+    await tap(t, option('Appliquer les filtres'));
     expect(find.text('2 transactions'), findsOneWidget);
   });
 }

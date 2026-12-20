@@ -23,9 +23,18 @@ import '../widgets/brand.dart';
 import 'expenses_form_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
-  const ExpensesScreen({super.key, this.showAddButton = true});
+  const ExpensesScreen({
+    super.key,
+    this.showAddButton = true,
+    this.initialMonth,
+    this.initialRange,
+    this.initialCategory,
+  });
 
   final bool showAddButton;
+  final DateTime? initialMonth;
+  final DateTimeRange? initialRange;
+  final String? initialCategory;
 
   @override
   State<ExpensesScreen> createState() => _ExpensesScreenState();
@@ -35,7 +44,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   // Garder le focus quand le clavier impose le défilement des filtres.
   final _searchKey = GlobalKey();
   final TextEditingController _searchController = TextEditingController();
-  ExpenseFilters _filters = ExpenseFilters();
+  late ExpenseFilters _filters = ExpenseFilters()
+    ..category = widget.initialCategory
+    ..range =
+        widget.initialRange ??
+        (widget.initialMonth == null ? null : monthRange(widget.initialMonth!));
 
   @override
   void dispose() {
@@ -73,14 +86,24 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   Future<void> _details(Expense expense, Widget? badge) async {
+    final provider = context.read<ExpenseProvider>();
+    final user = provider.userId;
+    final photos = context.read<PhotoExpenseProvider?>();
     final action = await _sheet<ExpenseAction>(
-      ExpenseDetailsSheet(expense: expense, badge: badge),
+      ExpenseDetailsSheet(
+        expense: expense,
+        badge: badge,
+        photos: photos,
+        session: photos?.scanSession,
+      ),
     );
-    if (!mounted || action == null) return;
+    if (!mounted || provider.userId != user || action == null) return;
     if (action == ExpenseAction.edit) {
       _openEditForm(context, expense);
-    } else if (await _confirmDelete(context, expense) && mounted) {
-      _deleteWithUndo(context, context.read<ExpenseProvider>(), expense);
+    } else if (await _confirmDelete(context, expense) &&
+        mounted &&
+        provider.userId == user) {
+      _deleteWithUndo(context, provider, expense);
     }
   }
 
@@ -131,17 +154,28 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     Expense expense,
   ) {
     final messenger = ScaffoldMessenger.of(context);
-    provider.delete(expense.id);
+    final user = provider.userId;
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    final notice = messenger.showSnackBar(
       SnackBar(
         content: Text(context.tr('Dépense supprimée')),
         action: SnackBarAction(
           label: context.tr('ANNULER'),
-          onPressed: () => provider.add(expense),
+          onPressed: () {
+            if (mounted &&
+                provider.userId == user &&
+                !provider.all.any((e) => e.id == expense.id)) {
+              provider.add(expense);
+            }
+          },
         ),
       ),
     );
+    context.read<PhotoExpenseProvider?>()?.retainForUndo(
+      expense.id,
+      notice.closed,
+    );
+    provider.delete(expense.id);
   }
 
   @override
@@ -165,6 +199,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         );
       }
     }
+    final user = provider.userId;
+    final extraFilters =
+        _filters.minimum != null ||
+        _filters.maximum != null ||
+        _filters.sort != SortOrder.dateDesc;
+    final periodOnly =
+        _filters.range != null &&
+        _filters.query.trim().isEmpty &&
+        _filters.category == null &&
+        !extraFilters;
     final theme = Theme.of(context);
     final side = pageInsets(context).left;
     final header = Padding(
@@ -175,6 +219,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           _ExpensesSummary(
             total: StatsService.total(filteredExpenses),
             count: filteredExpenses.length,
+            range: _filters.range,
+            onRange: (range) =>
+                _apply(ExpenseFilters.copy(_filters)..range = range),
           ),
           const SizedBox(height: kSpace12),
           TextField(
@@ -204,7 +251,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           if (expenses.isNotEmpty || _filters.active) ...[
             const SizedBox(height: kSpace8),
             FilterBar(selection: _filters, onChanged: _apply),
-            if (_filters.active)
+            if (extraFilters)
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -235,7 +282,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         ],
       ),
     );
-    final empty = expenses.isEmpty && !_filters.active;
+    final empty = expenses.isEmpty && (!_filters.active || periodOnly);
     final results = filteredExpenses.isEmpty
         ? SingleChildScrollView(
             padding: EdgeInsets.only(
@@ -245,9 +292,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               icon: empty ? Icons.receipt_long_outlined : Icons.search_off,
               message: empty
                   ? context.tr('Vos dépenses apparaîtront ici.')
+                  : periodOnly
+                  ? context.tr('Aucune dépense pour cette période.')
                   : context.tr('Aucune dépense ne correspond aux critères.'),
               actionLabel: empty
                   ? context.tr('Ajouter une dépense')
+                  : periodOnly
+                  ? context.tr('Toutes les dates')
                   : context.tr('Réinitialiser les filtres'),
               onAction: empty
                   ? () => _openAddForm(context)
@@ -289,10 +340,23 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   if (first) _DateHeader(date: date, total: days[date]!),
                   Dismissible(
                     key: ValueKey(expense.id),
-                    direction: DismissDirection.endToStart,
                     background: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: kSpace24),
+                      alignment: AlignmentDirectional.centerStart,
+                      padding: const EdgeInsetsDirectional.only(
+                        start: kSpace24,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary,
+                        borderRadius: AppRadii.card,
+                      ),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                    ),
+                    secondaryBackground: Container(
+                      alignment: AlignmentDirectional.centerEnd,
+                      padding: const EdgeInsetsDirectional.only(end: kSpace24),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.error,
                         borderRadius: AppRadii.card,
@@ -302,14 +366,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                         color: theme.colorScheme.onError,
                       ),
                     ),
-                    confirmDismiss: (_) => _confirmDelete(context, expense),
+                    confirmDismiss: (direction) async {
+                      if (direction == DismissDirection.startToEnd) {
+                        _openEditForm(context, expense);
+                        return false;
+                      }
+                      return await _confirmDelete(context, expense) &&
+                          provider.userId == user;
+                    },
                     onDismissed: (_) =>
                         _deleteWithUndo(context, provider, expense),
                     child: ExpenseTile(
                       expense: expense,
+                      groupedByDay: grouped,
                       pastel: true,
                       badge: badge,
-                      onTap: () => _openEditForm(context, expense),
+                      onTap: () => _details(expense, badge),
                       onDetails: () => _details(expense, badge),
                     ),
                   ),
@@ -327,7 +399,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             tooltip: context.tr('Filtres et tri'),
             onPressed: _openFilters,
             icon: Badge(
-              isLabelVisible: _filters.active,
+              isLabelVisible: extraFilters,
               child: const Icon(Icons.tune_rounded),
             ),
           ),
@@ -376,7 +448,14 @@ class _ExpenseBody extends StatelessWidget {
 }
 
 class _ExpensesSummary extends StatelessWidget {
-  const _ExpensesSummary({required this.total, required this.count});
+  const _ExpensesSummary({
+    required this.total,
+    required this.count,
+    required this.range,
+    required this.onRange,
+  });
+  final DateTimeRange? range;
+  final ValueChanged<DateTimeRange?> onRange;
   final double total;
   final int count;
 
@@ -384,6 +463,38 @@ class _ExpensesSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ink = theme.colorScheme.onPrimary;
+    final dates = range;
+    final now = DateTime.now();
+    final anchor = dates?.start ?? now;
+    final whole =
+        anchor.day == 1 &&
+        DateUtils.isSameDay(dates?.end, monthRange(anchor).end);
+    final label = dates == null
+        ? context.tr('Toutes les dates')
+        : whole
+        ? context.month(monthLabel(monthKey(anchor)))
+        : '${formatDate(anchor)} – ${formatDate(dates.end)}';
+    Widget step(int delta) {
+      final current = dates == null && delta > 0;
+      final target = current
+          ? now
+          : DateTime(anchor.year, anchor.month + delta);
+      return IconButton(
+        tooltip: context.tr(
+          current
+              ? 'Mois courant'
+              : delta < 0
+              ? 'Mois précédent'
+              : 'Mois suivant',
+        ),
+        color: ink,
+        onPressed: target.year < 2000 || target.year > now.year + 5
+            ? null
+            : () => onRange(monthRange(target)),
+        icon: Icon(delta < 0 ? Icons.chevron_left : Icons.chevron_right),
+      );
+    }
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.primary,
@@ -392,11 +503,52 @@ class _ExpensesSummary extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: kSpace20,
-          vertical: kSpace16,
+          vertical: kSpace8,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              children: [
+                step(-1),
+                Expanded(
+                  child: PopupMenuButton<bool>(
+                    tooltip: context.tr('Période'),
+                    onSelected: (current) =>
+                        onRange(current ? monthRange(now) : null),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: false,
+                        child: Text(context.tr('Toutes les dates')),
+                      ),
+                      PopupMenuItem(
+                        value: true,
+                        child: Text(context.tr('Mois courant')),
+                      ),
+                    ],
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              label,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.arrow_drop_down, color: ink),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                step(1),
+              ],
+            ),
             SizedBox(
               width: double.infinity,
               child: Wrap(
@@ -409,7 +561,12 @@ class _ExpensesSummary extends StatelessWidget {
                     style: theme.textTheme.labelLarge?.copyWith(color: ink),
                   ),
                   Text(
-                    '$count transaction${count > 1 ? 's' : ''}',
+                    fillMessage(
+                      context.tr(
+                        count > 1 ? '{0} transactions' : '{0} transaction',
+                      ),
+                      ['$count'],
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(color: ink),
                   ),
                 ],

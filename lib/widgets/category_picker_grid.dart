@@ -11,7 +11,9 @@ class CategoryPickerGrid extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onChanged,
+    this.categories = AppCategory.names,
   });
+  final List<String> categories;
   final String selected;
   final ValueChanged<String> onChanged;
 
@@ -25,27 +27,18 @@ class CategoryPickerGrid extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, box) {
-        // Mesurer les vrais libellés, y compris avec la police agrandie.
-        final painter = TextPainter(
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        );
-        double widest = 0;
-        for (final name in AppCategory.names) {
-          painter.text = TextSpan(text: context.tr(name), style: style);
-          painter.layout();
-          if (painter.width > widest) widest = painter.width;
-        }
-        painter.dispose();
-        final columns = ((box.maxWidth + kSpace8) / (widest + 12 + kSpace8))
-            .floor()
-            .clamp(1, 4);
+        final scale = MediaQuery.textScalerOf(context);
+        final columns = box.maxWidth >= 4 * scale.scale(74) + 3 * kSpace8
+            ? 4
+            : box.maxWidth >= 2 * scale.scale(64) + kSpace8
+            ? 2
+            : 1;
         final width = (box.maxWidth - (columns - 1) * kSpace8) / columns;
         return Wrap(
           spacing: kSpace8,
           runSpacing: kSpace8,
           children: [
-            for (final name in AppCategory.names)
+            for (final name in categories)
               Semantics(
                 button: true,
                 selected: name == selected,
@@ -111,10 +104,13 @@ class CategoryPickerGrid extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: kSpace4),
-                          Text(
-                            context.tr(name),
-                            style: style,
-                            textAlign: TextAlign.center,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              context.tr(name),
+                              style: style,
+                              textAlign: TextAlign.center,
+                            ),
                           ),
                         ],
                       ),

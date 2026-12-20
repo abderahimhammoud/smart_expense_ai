@@ -81,7 +81,12 @@ class StatisticsPeriod {
   }
 }
 
-typedef TrendPoint = ({String label, String detail, double amount});
+typedef TrendPoint = ({
+  String label,
+  String detail,
+  double amount,
+  bool upcoming,
+});
 
 class PeriodStats {
   final StatisticsPeriod period;
@@ -94,12 +99,28 @@ class PeriodStats {
   late final categories = StatsService.topCategories(expenses, expenses.length);
   double get daily => elapsedDays == 0 ? 0 : total / elapsedDays;
   double get average => expenses.isEmpty ? 0 : total / expenses.length;
+  // Compare only matching calendar days while a period is in progress.
+  ({double current, double baseline, int? days}) comparison(PeriodStats other) {
+    if (elapsedDays == period.days) {
+      return (current: total, baseline: other.total, days: null);
+    }
+    final days = math.min(elapsedDays, other.elapsedDays);
+    double firstDays(PeriodStats stats) {
+      final until = DateUtils.addDaysToDate(stats.period.start, days);
+      return stats.expenses
+          .where((e) => e.date.isBefore(until))
+          .fold<double>(0, (sum, e) => sum + e.amountMad);
+    }
+
+    return (current: firstDays(this), baseline: firstDays(other), days: days);
+  }
+
   late final byDay = _dailyTotals();
   Map<DateTime, double> _dailyTotals() {
     final result = <DateTime, double>{};
     for (final e in expenses) {
       result.update(
-        DateUtils.dateOnly(e.date),
+        DateUtils.dateOnly(e.date.toLocal()),
         (v) => v + e.amountMad,
         ifAbsent: () => e.amountMad,
       );
@@ -149,7 +170,13 @@ class PeriodStats {
           : a == b
           ? formatDate(a)
           : '${formatDate(a)} – ${formatDate(b)}';
-      return (label: label, detail: detail, amount: sums[i]);
+      final firstDay = annual ? DateTime(start.year, i + 1) : a;
+      return (
+        label: label,
+        detail: detail,
+        amount: sums[i],
+        upcoming: sums[i] == 0 && _days(start, firstDay) > elapsedDays,
+      );
     });
   }
 }

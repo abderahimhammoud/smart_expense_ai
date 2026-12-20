@@ -156,15 +156,6 @@ class StatisticsPeriodSelector extends StatelessWidget {
               controls.last,
             ],
           ),
-        if (monthly || period.kind == PeriodKind.year)
-          Padding(
-            padding: const EdgeInsets.only(top: kSpace8),
-            child: Text(
-              period.dates,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
       ],
     );
   }

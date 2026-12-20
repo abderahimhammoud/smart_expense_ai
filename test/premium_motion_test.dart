@@ -118,9 +118,14 @@ void main() {
   testWidgets(
     'Les anciennes valeurs disparaissent et le masquage coupe la transition',
     (t) async {
+      var hidden = false;
       Widget card(double spent) => scene(
-        FinancialOverviewCard(
-          info: BudgetCalc.calculate(limit: 500, spent: spent),
+        StatefulBuilder(
+          builder: (context, update) => FinancialOverviewCard(
+            hidden: hidden,
+            onToggle: () => update(() => hidden = !hidden),
+            info: BudgetCalc.calculate(limit: 500, spent: spent),
+          ),
         ),
       );
       await t.pumpWidget(card(10));

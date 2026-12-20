@@ -12,6 +12,8 @@ class ExpenseTile extends StatelessWidget {
   final Widget? badge;
   final VoidCallback? onDetails;
   final bool pastel;
+  final bool hideAmount;
+  final bool groupedByDay;
 
   const ExpenseTile({
     super.key,
@@ -20,6 +22,8 @@ class ExpenseTile extends StatelessWidget {
     this.badge,
     this.onDetails,
     this.pastel = false,
+    this.hideAmount = false,
+    this.groupedByDay = false,
   });
 
   String _formatDate(DateTime date) {
@@ -50,10 +54,16 @@ class ExpenseTile extends StatelessWidget {
     final stacked =
         pastel &&
         MediaQuery.sizeOf(context).width <
-            MediaQuery.textScalerOf(context)
-                .scale(onDetails == null ? 340 : 400);
+            MediaQuery.textScalerOf(context).scale(
+              onDetails == null
+                  ? 340
+                  : expense.amountMad >= 10000
+                  ? 420
+                  : 380,
+            );
     final amount = Text(
-      _formatAmount(expense.amountMad),
+      hideAmount ? '••••' : _formatAmount(expense.amountMad),
+      semanticsLabel: hideAmount ? context.tr('Montant masqué') : null,
       textAlign: stacked ? TextAlign.start : TextAlign.end,
       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
     );
@@ -87,15 +97,19 @@ class ExpenseTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      categoryOnly
-                          ? date
-                          : '$date • ${context.tr(expense.category)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    if (!groupedByDay || !categoryOnly) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        groupedByDay
+                            ? context.tr(expense.category)
+                            : categoryOnly
+                            ? date
+                            : '$date • ${context.tr(expense.category)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
+                    ],
                     if (stacked) ...[const SizedBox(height: kSpace4), amount],
                     ?badge,
                   ],
@@ -103,12 +117,12 @@ class ExpenseTile extends StatelessWidget {
               ),
               if (!stacked) ...[
                 const SizedBox(width: kSpace8),
-                Expanded(flex: 2, child: amount),
+                Expanded(flex: onDetails == null ? 2 : 3, child: amount),
               ],
               if (onDetails != null)
                 IconButton(
                   tooltip: fillMessage(context.tr('Détails de {0}'), [title]),
-                  icon: const Icon(Icons.more_horiz_rounded),
+                  icon: const Icon(Icons.chevron_right_rounded),
                   onPressed: onDetails,
                 ),
             ],
