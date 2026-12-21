@@ -247,6 +247,10 @@ class _AuthDataSyncState extends State<AuthDataSync> {
     await context.read<CaptureProvider?>()?.switchProfile(userId);
     if (!mounted || generation != _generation || _lastUserId != userId) return;
     setState(() => _readyUser = userId);
+    final cloud = context.read<CloudSession?>();
+    if (cloud != null && cloud.cached && !cloud.signedIn) {
+      unawaited(cloud.restore());
+    }
     // Scanner recovery is optional. A scanner failure must not block the ledger.
     try {
       await scanner?.initialize();

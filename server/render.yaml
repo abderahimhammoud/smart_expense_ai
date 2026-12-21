@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: finfloussi-api
+    runtime: node
+    plan: starter
+    buildCommand: npm test
+    startCommand: node api.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: CLOUD_DB
+        value: /var/data/finfloussi.sqlite
+    disk:
+      name: finfloussi-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -43,14 +43,30 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/.kotlin/
 
 # Widget Preview related
 .widget_preview/
 
-#pubspec.lock
-pubspec.lock
 .env
 .env.*
 
 finfloussi.sqlite*
 server/.lan/
+
+# Local packaging, presentation files and diagnostics
+/FinFloussi-API.zip
+/FinFloussi-Render.zip
+server/*.sqlite*
+server/*.db*
+server/*.pem
+server/*.key
+/FinFloussi-Render/
+/Presentation/
+/flutter_*.png
+node_modules/
+*.jks
+*.keystore
+*.apk
+*.aab
+android/key.properties

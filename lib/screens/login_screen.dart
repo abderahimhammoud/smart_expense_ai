@@ -156,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } on LoginRejected {
       _error = 'Adresse e-mail ou mot de passe incorrect. Vérifiez les identifiants du compte FinFloussi.';
     } on ServerUnavailable {
-      _error = 'Serveur inaccessible. Vérifiez le Wi-Fi, le serveur du PC et la configuration de l’application.';
+      _error = 'Serveur inaccessible. Vérifiez votre connexion et réessayez.';
     } on StateError catch (e) {
       _error = e.message;
     } catch (_) {

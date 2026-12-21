@@ -27,7 +27,7 @@ node --test server/cloud.test.mjs server/coach.test.mjs server/receipt.test.mjs 
 flutter build appbundle --release --no-pub
 ```
 
-Cette commande construit une version sans serveur configuré. Pour les comptes en ligne, la synchronisation, la voix Premium et le Coach en ligne, ajoutez `--dart-define=COACH_URL=https://votre-domaine/coach` à la dernière commande avec le domaine réel et un certificat de confiance. Validez aussi les routes de compte sur ce même hôte. Gardez la clé OpenAI sur le serveur. Les certificats LAN sont réservés aux tests. N’activez pas `--demo-payments` sur le serveur public.
+Sur Android, la version standard utilise `https://finfloussi-api.onrender.com/coach`. Pour changer de serveur, ajoutez `--dart-define=COACH_URL=https://votre-domaine/coach` avec le domaine réel et un certificat de confiance. Pour une version release hors ligne, utilisez `--dart-define=COACH_URL=`. Validez aussi les routes de compte sur ce même hôte. Gardez la clé OpenAI sur le serveur. Les certificats LAN sont réservés aux tests. N’activez pas `--demo-payments` sur le serveur public.
 
 Le paiement local de démonstration reste accessible sans inscription et ne donne pas de jeton serveur. Il n’y a aucun encaissement réel. Le serveur de démonstration et sa base de comptes doivent rester séparés du service public.
 

@@ -17,8 +17,11 @@ Future<String?> listenForSpeech(
 }) {
   FocusScope.of(context).unfocus();
   final session = context.read<CloudSession?>();
-  return showDialog<String>(
+  return showModalBottomSheet<String>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
     builder: (_) => _VoiceDialog(
       locale: context.appLocale,
       noteOnly: noteOnly,
@@ -48,6 +51,8 @@ class _VoiceDialogState extends State<_VoiceDialog> {
   bool sending = false;
   Uint8List? clip;
   late final String? bearer;
+  Timer? ticker;
+  int seconds = 0;
 
   @override
   void initState() {
@@ -68,6 +73,7 @@ class _VoiceDialogState extends State<_VoiceDialog> {
 
   @override
   void dispose() {
+    ticker?.cancel();
     if (listening) unawaited(_cancel());
     super.dispose();
   }
@@ -75,6 +81,10 @@ class _VoiceDialogState extends State<_VoiceDialog> {
   Future<void> _listen() async {
     if (listening || sending) return;
     listening = true;
+    seconds = 0;
+    ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => seconds = timer.tick);
+    });
     final language = switch (widget.locale.code) {
       'ar' => 'ar-MA',
       'en' => 'en-US',
@@ -101,10 +111,14 @@ class _VoiceDialogState extends State<_VoiceDialog> {
     } on MissingPluginException {
       problem = 'unavailable';
     }
+    ticker?.cancel();
     listening = false;
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (audio != null && audio.isNotEmpty) {
-      setState(() => clip = audio);
+      setState(() {
+        clip = audio;
+        seconds = audio!.length ~/ 32000;
+      });
       return;
     }
     if (text != null && text.trim().isNotEmpty) {
@@ -175,91 +189,182 @@ class _VoiceDialogState extends State<_VoiceDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    icon: Icon(error == null ? Icons.mic_rounded : Icons.mic_off_outlined),
-    title: Text(
-      context.tr(
-        error != null
-            ? 'Dictée indisponible'
-            : sending
-            ? 'Transcription en cours…'
-            : clip != null
-            ? 'Dictée Premium'
-            : bearer != null
-            ? 'Parlez… (20 s maximum)'
-            : 'Parlez…',
-      ),
-    ),
-    content: Semantics(
-      liveRegion: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (listening && error == null) ...[
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             Text(
               context.tr(
-                bearer == null ? 'Dictée hors ligne · Sur cet appareil' : 'Premium · Vous décidez ensuite si vous envoyez cet enregistrement.',
+                error != null
+                    ? 'Dictée indisponible'
+                    : sending
+                    ? 'Transcription en cours…'
+                    : clip != null
+                    ? 'Dictée Premium'
+                    : bearer != null
+                    ? 'Parlez… (20 s maximum)'
+                    : 'Parlez…',
               ),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelLarge,
             ),
             const SizedBox(height: 12),
-          ],
-          Text(
-            context.tr(
-              error ??
-                  (sending
-                      ? 'Votre enregistrement a été envoyé.'
-                      : clip != null
-                      ? 'Envoyer cet enregistrement au serveur du Coach et à OpenAI pour le transcrire ?'
-                      : widget.noteOnly
-                      ? 'Dictez votre note.'
-                      : 'Dites par exemple « Taxi 25 dirhams hier ». Vous pourrez vérifier avant d’enregistrer.'),
+            if (error == null)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(32),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      listening ? Icons.mic_rounded : Icons.graphic_eq,
+                      color: listening ? colors.error : colors.onSurface,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '0:${seconds.toString().padLeft(2, '0')}',
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 28,
+                        child: LayoutBuilder(
+                          builder: (_, box) => Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: List.generate(box.maxWidth ~/ 6, (i) {
+                              const heights = [
+                                6,
+                                12,
+                                20,
+                                10,
+                                26,
+                                16,
+                                8,
+                                14,
+                                22,
+                                8,
+                                4,
+                              ];
+                              return Container(
+                                width: 3,
+                                height: heights[(i + seconds) % heights.length]
+                                    .toDouble(),
+                                decoration: BoxDecoration(
+                                  color: colors.onSurfaceVariant,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (listening && error == null) ...[
+                    Text(
+                      context.tr(
+                        bearer == null
+                            ? 'Dictée hors ligne · Sur cet appareil'
+                            : 'Premium · Vous décidez ensuite si vous envoyez cet enregistrement.',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  Text(
+                    context.tr(
+                      error ??
+                          (sending
+                              ? 'Votre enregistrement a été envoyé.'
+                              : clip != null
+                              ? 'Envoyer cet enregistrement au serveur du Coach et à OpenAI pour le transcrire ?'
+                              : widget.noteOnly
+                              ? 'Dictez votre note.'
+                              : 'Dites par exemple « Taxi 25 dirhams hier ». Vous pourrez vérifier avant d’enregistrer.'),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => Navigator.pop(context),
+                  label: Text(context.tr('Annuler')),
+                ),
+                if (clip != null && !sending) ...[
+                  TextButton(
+                    onPressed: () {
+                      if (widget.session?.token != bearer) {
+                        Navigator.pop(context);
+                        return;
+                      }
+                      setState(() {
+                        clip = null;
+                        error = null;
+                      });
+                      _listen();
+                    },
+                    child: Text(context.tr('Dictez à nouveau')),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _send,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xff007961),
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.send_rounded),
+                    label: Text(context.tr('Envoyer')),
+                  ),
+                ] else if (bearer != null && listening)
+                  FilledButton.icon(
+                    onPressed: _stop,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.error,
+                      foregroundColor: colors.onError,
+                    ),
+                    icon: const Icon(Icons.stop_circle_outlined),
+                    label: Text(context.tr('Arrêter')),
+                  )
+                else if (error != null)
+                  FilledButton(
+                    onPressed: () {
+                      setState(() => error = null);
+                      _listen();
+                    },
+                    child: Text(context.tr('Réessayer')),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.tr('Annuler')),
-      ),
-      if (clip != null && !sending) ...[
-        TextButton(
-          onPressed: () {
-            if (widget.session?.token != bearer) {
-              Navigator.pop(context);
-              return;
-            }
-            setState(() {
-              clip = null;
-              error = null;
-            });
-            _listen();
-          },
-          child: Text(context.tr('Dictez à nouveau')),
-        ),
-        FilledButton.icon(
-          onPressed: _send,
-          icon: const Icon(Icons.cloud_upload_outlined),
-          label: Text(context.tr('Envoyer')),
-        ),
-      ] else if (bearer != null && listening)
-        FilledButton.icon(
-          onPressed: _stop,
-          icon: const Icon(Icons.stop_circle_outlined),
-          label: Text(context.tr('Arrêter')),
-        )
-      else if (error != null)
-        FilledButton(
-          onPressed: () {
-            setState(() => error = null);
-            _listen();
-          },
-          child: Text(context.tr('Réessayer')),
-        ),
-    ],
-  );
+    );
+  }
 }

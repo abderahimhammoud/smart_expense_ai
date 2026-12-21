@@ -33,6 +33,7 @@ class ScanButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: context.tr('Scanner'),
+    color: Theme.of(context).colorScheme.onSurface,
     icon: const Icon(Icons.document_scanner_outlined),
     onPressed: () => openScanner(context),
   );
@@ -740,7 +741,11 @@ class ScanBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Chip(
     visualDensity: VisualDensity.compact,
-    label: Text(context.tr('Scan')),
+    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+    label: Text(
+      context.tr('Scan'),
+      style: TextStyle(color: Theme.of(context).colorScheme.onPrimaryContainer),
+    ),
     avatar: meta.status == ScanStatus.confirmed
         ? null
         : Tooltip(

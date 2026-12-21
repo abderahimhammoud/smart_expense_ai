@@ -22,10 +22,11 @@ class OnlineCoach {
 
   static Uri? endpointUri() {
     const address = String.fromEnvironment('COACH_URL');
-    if (address.isEmpty &&
-        kDebugMode &&
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android) {
+    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    if (android && !const bool.hasEnvironment('COACH_URL')) {
+      return Uri.parse('https://finfloussi-api.onrender.com/coach');
+    }
+    if (android && kDebugMode && address.isEmpty) {
       return Uri.parse('http://127.0.0.1:8787/coach');
     }
     final uri = Uri.tryParse(address);

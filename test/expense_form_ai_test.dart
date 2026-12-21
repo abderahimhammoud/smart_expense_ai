@@ -95,6 +95,7 @@ void main() {
     await tester.ensureVisible(find.text('Appliquer'));
     await tester.tap(find.text('Appliquer'));
     await tester.pumpAndSettle();
+    expect(find.text('Appliquer'), findsNothing);
 
     expect(selectedCategory(tester), 'Transport');
     expect(find.text('Mémoriser cette règle'), findsNothing);

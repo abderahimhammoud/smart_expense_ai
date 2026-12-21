@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -345,6 +347,7 @@ void main() {
     );
     var premium = false;
     final paths = <String>[];
+    FlutterSecureStorage.setMockInitialValues({});
     final session = CloudSession(
       auth,
       CloudExpenseRepository(db),
@@ -400,12 +403,28 @@ void main() {
     expect(last, isNotNull);
     await session.pauseSync();
     expect(session.needsConsent, isTrue);
+    final reopened = CloudSession(
+      auth,
+      CloudExpenseRepository(db),
+      ExpenseProvider(),
+      BudgetProvider(),
+      RulesProvider(),
+      null,
+      clientFactory: session.clientFactory,
+    );
+    addTearDown(reopened.dispose);
+    paths.clear();
+    await reopened.restore();
+    expect(paths, ['/profile']);
+    expect(reopened.token, 'example');
+    expect(reopened.needsConsent, isTrue);
     paths.clear();
     await session.sync();
     expect(paths, ['/profile']);
     expect(session.lastSync, last);
     await session.disconnect(false);
     expect(session.lastSync, isNull);
+    expect(await const FlutterSecureStorage().readAll(), isEmpty);
     await session.connect('demo@example.org', 'test', (_) async => false);
     expect(session.needsConsent, isTrue);
     expect(session.lastSync, last);

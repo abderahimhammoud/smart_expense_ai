@@ -103,11 +103,14 @@ class CloudExpenseRepository extends ExpenseRepository {
 
   Future<void> discard(String user) async {
     if (!user.startsWith('cloud:')) throw ArgumentError();
-    await (await store.database).delete(
-      'users',
-      where: 'id=?',
-      whereArgs: [user],
-    );
+    await (await store.database).transaction((tx) async {
+      // DELETE triggers write sync_state rows that require a live user.
+      // Remove tracked data first, then cascade away the entire sync queue.
+      for (final table in keys.keys) {
+        await tx.delete(table, where: 'user_id=?', whereArgs: [user]);
+      }
+      await tx.delete('users', where: 'id=?', whereArgs: [user]);
+    });
   }
 
   Future<List<Row>> pending(String user) async {

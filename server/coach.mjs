@@ -55,7 +55,8 @@ export function coachServer({key, cloud = new Cloud(), tls, demoPayments=false, 
       res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
       res.end(JSON.stringify(data));
     };
-    if (req.method === 'GET' && req.url === '/health') return finish(200,{ok:true});
+    if (req.method === 'GET' && req.url === '/') return finish(200,{service:'FinFloussi API',health:'/health'});
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.url === '/health') return finish(200,{ok:true});
     const receipt = req.url === '/receipt';
     const voice = req.url === '/voice';
     if (req.method !== 'POST' || !['/voice','/receipt','/coach','/sync','/profile','/login','/register','/demo-payment','/logout'].includes(req.url)) return finish(404);

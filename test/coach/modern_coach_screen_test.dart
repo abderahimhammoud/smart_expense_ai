@@ -169,6 +169,25 @@ void main() {
     expect(coach.messages.last.text, 'Aucune dépense ce mois-ci.');
     expect(calls, isEmpty);
   });
+  scenario('Send while the keyboard is composing and via IME action', (
+    t,
+  ) async {
+    await open(t);
+    await t.showKeyboard(field);
+    t.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'Taxi',
+        composing: TextRange(start: 0, end: 4),
+      ),
+    );
+    await t.pump();
+    await tap(t, send);
+    expect(coach.messages.first.text, 'Taxi');
+    await t.enterText(field, 'Bus');
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    await t.pumpAndSettle();
+    expect(coach.messages.where((m) => m.text == 'Bus'), hasLength(1));
+  });
   scenario('Espaces refusés, question multiligne inconnue, copie locale', (
     t,
   ) async {

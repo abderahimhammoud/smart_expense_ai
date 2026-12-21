@@ -170,10 +170,7 @@ class _ConversationState extends State<_Conversation> {
   void send([String? suggestion]) {
     final coach = context.read<CoachProvider>();
     final text = suggestion ?? question.text;
-    if (text.trim().isEmpty ||
-        coach.sending ||
-        question.value.composing.isValid &&
-            !question.value.composing.isCollapsed) {
+    if (text.trim().isEmpty || coach.sending) {
       return;
     }
     if (suggestion == null) question.clear();

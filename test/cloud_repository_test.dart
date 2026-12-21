@@ -44,6 +44,16 @@ void main() {
       await repo.delete(u, '1');
       await repo.add(u, (await repo.getAll('local')).single);
       expect((await repo.pending(u)).single['deleted'], false);
+
+      // Discard while tracked rows still exist, as on a populated phone.
+      await repo.discard(u);
+      expect(await repo.getAll(u), isEmpty);
+      expect(await repo.pending(u), isEmpty);
+      expect((await repo.getAll('local')).single.amountMad, 5);
+      expect(
+        await (await db.database).rawQuery('PRAGMA foreign_key_check'),
+        isEmpty,
+      );
     },
   );
 }

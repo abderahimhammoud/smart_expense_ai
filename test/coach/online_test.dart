@@ -15,6 +15,15 @@ import 'package:smart_expense_ai/services/storage_service.dart';
 import 'fixture.dart';
 
 void main() {
+  test('Android uses Render for coach and account routes by default', () {
+    final coach = OnlineCoach.endpointUri();
+    expect(coach, Uri.parse('https://finfloussi-api.onrender.com/coach'));
+    expect(
+      coach!.resolve('login'),
+      Uri.parse('https://finfloussi-api.onrender.com/login'),
+    );
+  }, skip: const bool.hasEnvironment('COACH_URL'));
+
   CoachProvider setup(MockClientHandler handler) {
     final c = CoachProvider(
       ExpenseProvider(initial: [item(125, 1)]),
