@@ -1,5 +1,7 @@
 # Local et Cloud Premium
 
+Sur Android, les builds standard utilisent désormais `https://finfloussi-api.onrender.com/coach`. Le téléphone communique directement avec Render par Internet. Aucun serveur PC ni câble USB n’est nécessaire après l’installation. Les comptes du PC ne sont pas transférés automatiquement.
+
 Au premier démarrage, choisissez **Continuer sans compte**. Les anciens profils locaux restent accessibles par e-mail. Consultez les guides de [saisie vocale](photo_expense.md) et de [restauration par fichier](recovery.md).
 
 ## Démonstration Android en Wi-Fi
@@ -24,7 +26,7 @@ Installez `build/app/outputs/flutter-apk/app-debug.apk` sur chaque téléphone. 
 
 Le serveur écoute uniquement sur l’adresse IPv4 Wi-Fi du PC, port TCP 8787. Si votre carte réseau porte un autre nom, ajoutez `-Address 192.168.0.105` aux deux commandes en adaptant l’adresse. Réservez cette adresse dans le routeur ou reconstruisez et réinstallez l’APK si elle change. Après un an, le renouvellement du certificat nécessite aussi une reconstruction. Ne partagez pas le dossier `server/.lan` qui contient la clé privée. L’APK embarque uniquement le certificat public et l’adresse.
 
-En cas d’échec, vérifiez que le réseau autorise les communications entre appareils. Sur un réseau privé de confiance, vérifiez que le pare-feu autorise Node.js sur le port TCP 8787 depuis le sous-réseau local. N’ouvrez aucun port sur le routeur. L’APK Wi-Fi reste distinct de la configuration USB par défaut.
+En cas d’échec, vérifiez que le réseau autorise les communications entre appareils. Sur un réseau privé de confiance, vérifiez que le pare-feu autorise Node.js sur le port TCP 8787 depuis le sous-réseau local. N’ouvrez aucun port sur le routeur. L’APK Wi-Fi reste distinct de la configuration Render par défaut.
 
 ## Paiement de démonstration
 
@@ -57,7 +59,7 @@ node server/cloud.mjs enable demo@example.org
 node server/cloud.mjs disable demo@example.org
 ```
 
-Remplacez l’adresse par celle du compte et exécutez une seule commande à la fois. Appuyez sur **Actualiser le statut** dans le profil. Après un passage de Gratuit à Premium, **Activer la synchronisation** autorise l’envoi des données. Le retour à Gratuit conserve la session et bloque immédiatement les routes de synchronisation et de coach en ligne. La vérification automatique a lieu toutes les 30 secondes pendant une session active. Après un redémarrage, reconnectez-vous pour vérifier la formule.
+Remplacez l’adresse par celle du compte et exécutez une seule commande à la fois. Appuyez sur **Actualiser le statut** dans le profil. Après un passage de Gratuit à Premium, **Activer la synchronisation** autorise l’envoi des données. Le retour à Gratuit conserve la session et bloque immédiatement les routes de synchronisation et de coach en ligne. La vérification automatique a lieu toutes les 30 secondes pendant une session active. À la réouverture, l’application vérifie la formule auprès du serveur.
 
 ## Variante Android par USB
 
@@ -71,11 +73,13 @@ finally { Remove-Item Env:CLOUD_PASSWORD }
 .\server\start.cmd
 ```
 
-Le lanceur configure ADB et demande la clé OpenAI dans le terminal du serveur. Une clé vide permet de tester uniquement la synchronisation. Gardez ce terminal ouvert et lancez `flutter run` dans un second terminal.
+Si le compte existe déjà, lancez simplement `.\server\start.cmd`. L’[API indépendante](../server/README.md) écoute sur `127.0.0.1:8080` et utilise la même base que le serveur Wi-Fi. Le relais USB relie le port 8787 du téléphone à cette API. Les deux processus Node.js continuent en arrière-plan après la fermeture du terminal. Utilisez `npm --prefix server run status` pour vérifier le serveur et `npm --prefix server stop` pour l’arrêter. Pour utiliser les fonctions OpenAI, lancez `.\server\start.cmd -AI` ou définissez `OPENAI_API_KEY` avant le démarrage.
+
+Pour choisir le mode USB, lancez `flutter build apk --debug --no-pub --dart-define=COACH_URL=` puis `adb -d install -r build/app/outputs/flutter-apk/app-debug.apk`. La valeur vide explicite active le relais USB en mode debug Android.
 
 1. Ajoutez une dépense en Local. Dans **Paramètres → Mon profil → Se connecter à un compte**, connectez-vous et choisissez si vous voulez importer le profil actif. L’original local reste séparé. Le choix concerne la première création de la copie Cloud sur cet appareil.
 2. Activez explicitement la synchronisation sur un compte Premium. Utilisez **Synchroniser et restaurer** puis ouvrez le même compte sur un autre appareil connecté au serveur. La restauration fusionne la dernière sauvegarde avec les modifications de l’appareil. Elle ne restaure pas une ancienne version.
-3. Débranchez le câble, modifiez une dépense, puis reconnectez le téléphone et relancez `adb reverse tcp:8787 tcp:8787`. La synchronisation reprend à l’ouverture de l’application, à la demande et toutes les 30 secondes en premier plan pendant la session.
+3. Débranchez le câble, modifiez une dépense, puis reconnectez le même téléphone. Le lanceur rétablit automatiquement le tunnel USB en quelques secondes. La synchronisation reprend à l’ouverture de l’application, à la demande et toutes les 30 secondes en premier plan pendant la session.
 4. Dans le Coach, activez OpenAI après lecture du consentement. Pour suspendre l’accès, lancez `node server/cloud.mjs disable demo@example.org`. Utilisez `enable` pour le rétablir.
 5. À la déconnexion, conservez ou supprimez la copie Cloud. La suppression locale abandonne les changements en attente. Les données du profil Local initial et du serveur sont préservées.
 
@@ -85,6 +89,6 @@ SQLite conserve les dépenses, budgets et règles par compte. Les déclencheurs 
 
 La pause de synchronisation persiste pour le profil. Elle conserve la copie sur le serveur. Vérifiez la date de dernière réussite avant de supprimer la copie locale. Le Coach, la voix et le scanner peuvent toujours effectuer leurs propres requêtes si vous choisissez leurs fonctions en ligne.
 
-Les jetons restent en mémoire pendant 24 heures au maximum. Après redémarrage du serveur ou de l’application, reconnectez-vous dans les paramètres pour reprendre les échanges. Le profil actif reste accessible hors ligne. La déconnexion hors ligne efface le jeton du téléphone sans révocation immédiate sur le serveur.
+Le téléphone conserve le jeton dans le stockage sécurisé du système pour le compte et le serveur sélectionnés. À la réouverture, la synchronisation reprend après vérification du profil si elle a été autorisée. Le serveur garde les sessions en mémoire pendant 24 heures au maximum. Après expiration ou redémarrage du serveur, reconnectez-vous dans les paramètres. Le profil actif reste accessible hors ligne. La déconnexion hors ligne efface le jeton du téléphone sans révocation immédiate sur le serveur.
 
 Pour un serveur distant, exposez le service local derrière un proxy HTTPS et compilez avec `--dart-define=COACH_URL=https://votre-domaine.example/coach`. Les routes POST login, sync et logout sont à côté de coach. Définissez OPENAI_API_KEY sur le serveur uniquement. Protégez et sauvegardez le fichier server/finfloussi.sqlite ou définissez CLOUD_DB avec un chemin absolu. Cette version de démonstration utilise un processus Node et une gestion manuelle des comptes Premium sans paiement intégré.

@@ -22,14 +22,23 @@ Depuis la racine du projet, avec le SDK Flutter et Node installés, exécutez le
 flutter pub get
 flutter analyze --no-pub
 flutter test --no-pub
-node --test server/cloud.test.mjs server/coach.test.mjs server/receipt.test.mjs server/voice.test.mjs
-.\android\gradlew.bat -p android :app:checkFinFloussiRelease
+npm --prefix server test
 flutter build appbundle --release --no-pub
 ```
 
-Cette commande construit une version sans serveur configuré. Pour les comptes en ligne, la synchronisation, la voix Premium et le Coach en ligne, ajoutez `--dart-define=COACH_URL=https://votre-domaine/coach` à la dernière commande avec le domaine réel et un certificat de confiance. Validez aussi les routes de compte sur ce même hôte. Gardez la clé OpenAI sur le serveur. Les certificats LAN sont réservés aux tests. N’activez pas `--demo-payments` sur le serveur public.
+La compilation Flutter déclenche automatiquement la tâche Gradle `checkFinFloussiRelease` avant `preReleaseBuild`. Si elle échoue, vérifiez les cinq variables de signature et retirez les certificats LAN ou secrets des paramètres Dart. Le script Gradle Windows peut être absent d’un dépôt fraîchement cloné.
+
+Sur Android, la version standard utilise `https://finfloussi-api.onrender.com/coach`. Pour changer de serveur, ajoutez `--dart-define=COACH_URL=https://votre-domaine/coach` avec le domaine réel et un certificat de confiance. Pour une version release hors ligne, utilisez `--dart-define=COACH_URL=`. Validez aussi les routes de compte sur ce même hôte. Gardez la clé OpenAI sur le serveur. Les certificats LAN sont réservés aux tests. N’activez pas `--demo-payments` sur le serveur public.
 
 Le paiement local de démonstration reste accessible sans inscription et ne donne pas de jeton serveur. Il n’y a aucun encaissement réel. Le serveur de démonstration et sa base de comptes doivent rester séparés du service public.
+
+## Tester une version optimisée sous Windows
+
+Après `flutter pub get`, exécutez `.\tools\build-local-release.ps1` depuis la racine. Le script utilise `JAVA_HOME` ou le JDK intégré à Android Studio. Il crée une clé de test et protège son mot de passe avec le compte Windows dans `%LOCALAPPDATA%\FinFloussi\localtest`. Il rétablit les variables de signature en quittant.
+
+Installez uniquement pour les essais `build/app/outputs/flutter-apk/FinFloussi-localtest.apk`. Son identifiant `com.finfloussi.localtest` permet de conserver l’application de développement à côté. Les deux installations ont des données distinctes. Le fichier `app-release.apk` issu de cette commande porte aussi la signature de test. Pour publier, reconstruisez le paquet avec les paramètres de publication ci-dessus.
+
+Vérifiez la lecture d’un reçu en mode avion sur cette version. Le scanner local utilise le modèle latin. Les règles de `android/app/proguard-rules.pro` ignorent les avertissements liés aux modèles facultatifs absents. Si vous activez un autre modèle, ajoutez sa dépendance et retirez les règles correspondantes.
 
 Le paquet de publication est attendu dans `build/app/outputs/bundle/release/app-release.aab`. Pour les essais locaux sans signature de publication, utilisez `flutter build apk --debug --no-pub`. Ne distribuez pas cet APK comme version de production.
 

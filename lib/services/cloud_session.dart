@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,6 +42,56 @@ class CloudSession extends ChangeNotifier {
   String? _owner;
   bool _premium = false;
   SharedPreferences? _preferences;
+  static const _vault = FlutterSecureStorage();
+  static const _key = 'cloud_session_v1';
+
+  Future<void> _persist(String? bearer) async {
+    try {
+      if (bearer == null) {
+        await _vault.delete(key: _key);
+      } else {
+        await _vault.write(
+          key: _key,
+          value: jsonEncode({
+            'user': _owner,
+            'endpoint': OnlineCoach.endpointUri().toString(),
+            'token': bearer,
+          }),
+        );
+      }
+    } on Exception {
+      // Devices without a usable keychain can still sign in for this run.
+      debugPrint('Secure session storage unavailable');
+    }
+  }
+
+  Future<void> restore() async {
+    final user = auth.userId;
+    if (!cached || busy || signedIn) return;
+    try {
+      final raw = await _vault.read(key: _key);
+      if (raw == null) return;
+      final saved = jsonDecode(raw) as Map<String, dynamic>;
+      final bearer = saved['token'];
+      if (saved['user'] != user ||
+          saved['endpoint'] != OnlineCoach.endpointUri()?.toString() ||
+          bearer is! String ||
+          bearer.isEmpty) {
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (auth.userId != user || busy || signedIn) return;
+      _preferences = prefs;
+      _needsConsent = prefs.getBool('localOnly:$user') != false;
+      _owner = user;
+      _token = bearer;
+      await sync();
+    } on Exception {
+      // The local profile remains available without secure storage.
+      debugPrint('Could not restore cloud session');
+    }
+  }
+
   Future<void> loadDemoPayments() async {
     _preferences = await SharedPreferences.getInstance();
     notifyListeners();
@@ -105,7 +156,13 @@ class CloudSession extends ChangeNotifier {
             .send(request)
             .then(http.Response.fromStream)
             .timeout(
-              Duration(seconds: path == 'receipt' || path == 'voice' ? 40 : 15),
+              Duration(
+                seconds: switch (path) {
+                  'login' || 'register' => 75,
+                  'receipt' || 'voice' => 40,
+                  _ => 15,
+                },
+              ),
             );
       } on Exception {
         throw const ServerUnavailable();
@@ -121,14 +178,15 @@ class CloudSession extends ChangeNotifier {
       if (response.statusCode == 404) {
         throw StateError(
           path == 'demo-payment'
-              ? 'Simulation indisponible. Lancez wifi.cmd -DemoPayments sur le PC.'
-              : 'Redémarrez le serveur Wi-Fi avec la dernière version.',
+              ? 'La simulation de paiement est désactivée sur ce serveur.'
+              : 'Cette fonctionnalité est indisponible sur le serveur.',
         );
       }
       if (response.statusCode == 401 || response.statusCode == 403) {
         if (bearer != null && bearer == _token) {
           if (response.statusCode == 401) {
             _forget();
+            await _persist(null);
           } else {
             await _setPlan(_owner!, false);
           }
@@ -216,6 +274,7 @@ class CloudSession extends ChangeNotifier {
       _owner = user;
       _token = pendingToken;
       pendingToken = null;
+      await _persist(_token);
       status = paid && !needsConsent
           ? 'Synchronisation en attente'
           : 'Données sur cet appareil';
@@ -314,7 +373,10 @@ class CloudSession extends ChangeNotifier {
     notifyListeners();
     try {
       final profile = await _post('profile', {}, bearer);
-      if (_token != bearer || !signedIn || 'cloud:${profile['id']}' != user) {
+      if (_token != bearer || !signedIn) return;
+      if ('cloud:${profile['id']}' != user) {
+        _forget();
+        await _persist(null);
         return;
       }
       final paid = profile['premium'] == true;
@@ -381,6 +443,7 @@ class CloudSession extends ChangeNotifier {
     try {
       final bearer = _token;
       _forget();
+      await _persist(null);
       if (bearer != null) unawaited(_revoke(bearer));
       await _flush();
       if (auth.userId != user) return;

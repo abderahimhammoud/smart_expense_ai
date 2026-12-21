@@ -1,0 +1,13 @@
+{
+  "name": "finfloussi-api",
+  "private": true,
+  "version": "1.0.0",
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "start": "node api.mjs",
+    "background": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./background.ps1 start",
+    "status": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./background.ps1 status",
+    "stop": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./background.ps1 stop",
+    "test": "node --test api.test.mjs cloud.test.mjs coach.test.mjs receipt.test.mjs voice.test.mjs"
+  }
+}

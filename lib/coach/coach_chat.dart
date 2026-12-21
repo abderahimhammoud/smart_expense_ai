@@ -152,7 +152,9 @@ class CoachComposer extends StatelessWidget {
                   maxLength: 300,
                   maxLines: compact ? 1 : 4,
                   minLines: 1,
-                  textInputAction: TextInputAction.newline,
+                  textInputAction: TextInputAction.send,
+                  onEditingComplete: controller.clearComposing,
+                  onSubmitted: (_) => onSend(),
                   buildCounter:
                       (
                         context, {

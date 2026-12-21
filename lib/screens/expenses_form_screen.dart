@@ -306,6 +306,7 @@ class _ExpensesFormScreenState extends State<ExpensesFormScreen> {
         _selectedCategory = result.category;
       }
       _categoryManual = true;
+      _result = null;
       _rememberRule = false;
       _ruleKeyword = '';
     });

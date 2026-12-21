@@ -179,11 +179,10 @@ const translations = <String, (String, String)>{
         'Incorrect email or password. Check your FinFloussi credentials.',
         'البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقّق من بيانات حساب FinFloussi.',
       ),
-  'Serveur inaccessible. Vérifiez le Wi-Fi, le serveur du PC et la configuration de l’application.':
-      (
-        'Cannot reach the server. Check Wi-Fi, the PC server and your app configuration.',
-        'تعذّر الوصول إلى الخادم. تحقّق من شبكة واي فاي وخادم الحاسوب وإعدادات التطبيق.',
-      ),
+  'Serveur inaccessible. Vérifiez votre connexion et réessayez.': (
+    'Cannot reach the server. Check your connection and try again.',
+    'تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مجدداً.',
+  ),
   'Impossible d’ouvrir le compte. Vérifiez le serveur et réessayez.': (
     'Cannot open account. Check the server and try again.',
     'تعذّر فتح الحساب. تحقّق من الخادم وحاول مجدداً.',
@@ -200,9 +199,9 @@ const translations = <String, (String, String)>{
     'This email is already registered. Sign in to your account.',
     'هذا البريد الإلكتروني مسجّل مسبقاً. سجّل الدخول إلى حسابك.',
   ),
-  'Redémarrez le serveur Wi-Fi avec la dernière version.': (
-    'Restart the Wi-Fi server using the latest version.',
-    'أعد تشغيل خادم واي فاي باستخدام أحدث إصدار.',
+  'Cette fonctionnalité est indisponible sur le serveur.': (
+    'This feature is unavailable on the server.',
+    'هذه الميزة غير متاحة على الخادم.',
   ),
   'Identifiants incorrects ou session expirée.': (
     'Incorrect credentials or expired session.',
@@ -245,9 +244,9 @@ const translations = <String, (String, String)>{
     'Offline · Last known status',
     'دون اتصال · آخر حالة معروفة',
   ),
-  'Simulation indisponible. Lancez wifi.cmd -DemoPayments sur le PC.': (
-    'Simulation unavailable. Run wifi.cmd -DemoPayments on the PC.',
-    'المحاكاة غير متاحة. شغّل wifi.cmd -DemoPayments على الحاسوب.',
+  'La simulation de paiement est désactivée sur ce serveur.': (
+    'Payment simulation is disabled on this server.',
+    'محاكاة الدفع معطّلة على هذا الخادم.',
   ),
   'Abonnement Premium requis.': (
     'Premium subscription required.',
