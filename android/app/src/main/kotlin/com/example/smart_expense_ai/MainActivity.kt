@@ -18,8 +18,31 @@ class MainActivity : FlutterActivity() {
     private var pending: MethodChannel.Result? = null
     private var speechLanguage = "fr-FR"
     private var recording: VoiceRecording? = null
+    private val voiceHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val phrases = mutableListOf<String>()
+    private var partial = ""
+    private var stopping = false
+
+    private fun finishDictation() {
+        val text = (phrases + partial).joinToString(" ").trim()
+        if (text.isEmpty()) finishSpeech(null, "no_match") else finishSpeech(text)
+    }
+
+    private fun stopDictation() {
+        if (stopping) return
+        stopping = true
+        voiceHandler.removeCallbacksAndMessages(null)
+        val active = speech ?: return finishDictation()
+        // Allow the last phrase to finalize even when Stop is tapped mid-word.
+        voiceHandler.postDelayed({ finishDictation() }, 2000)
+        active.stopListening()
+    }
 
     private fun finishSpeech(text: Any?, error: String? = null) {
+        voiceHandler.removeCallbacksAndMessages(null)
+        phrases.clear()
+        partial = ""
+        stopping = false
         val reply = pending
         pending = null
         recording?.stop()
@@ -31,7 +54,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onStop() {
-        if (speech != null || recording != null) finishSpeech(null)
+        if (pending != null) finishSpeech(null)
         super.onStop()
     }
 
@@ -90,19 +113,47 @@ class MainActivity : FlutterActivity() {
                 requestPermissions(arrayOf(mic), 8142)
                 return
             }
+            voiceHandler.postDelayed({ stopDictation() }, 20000)
+            listenForPhrase()
+        } catch (_: Exception) {
+            finishSpeech(null, "unavailable")
+        }
+    }
+
+    private fun listenForPhrase() {
+        try {
             val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             speech = recognizer
             recognizer.setRecognitionListener(object : RecognitionListener {
+                private fun best(results: Bundle?) = results?.getStringArrayList(
+                    SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+
+                // Android finalizes a single utterance after a pause. Keep the
+                // same Flutter request and deadline across all utterances.
+                private fun nextPhrase(text: String) {
+                    if (speech !== recognizer) return
+                    if (text.isNotEmpty()) phrases.add(text)
+                    partial = ""
+                    speech = null
+                    recognizer.destroy()
+                    if (stopping) finishDictation()
+                    else voiceHandler.postDelayed({ listenForPhrase() }, 150)
+                }
+
                 override fun onResults(results: Bundle?) {
-                    if (speech === recognizer) finishSpeech(results?.getStringArrayList(
-                        SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
+                    nextPhrase(best(results).ifEmpty { partial })
                 }
                 override fun onError(error: Int) {
-                    if (speech === recognizer) finishSpeech(null, when (error) {
+                    if (speech !== recognizer) return
+                    if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                        error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                        return nextPhrase(partial)
+                    }
+                    if (stopping) return finishDictation()
+                    finishSpeech(null, when (error) {
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "permission"
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
                         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "language"
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no_match"
                         else -> "unavailable"
                     })
                 }
@@ -111,11 +162,15 @@ class MainActivity : FlutterActivity() {
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onPartialResults(results: Bundle?) {}
+                override fun onPartialResults(results: Bundle?) {
+                    if (speech === recognizer) best(results).takeIf { it.isNotEmpty() }?.let { partial = it }
+                }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
             recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage))
         } catch (_: Exception) {
             finishSpeech(null, "unavailable")
@@ -162,7 +217,8 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     call.method == "stop" -> {
-                        recording?.stop()
+                        if (recording != null) recording?.stop()
+                        else if (pending != null) stopDictation()
                         result.success(null)
                     }
                     call.method != "dictate" && call.method != "record" -> result.notImplemented()

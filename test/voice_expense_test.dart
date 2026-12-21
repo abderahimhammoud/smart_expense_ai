@@ -124,6 +124,27 @@ void main() {
     return expenses;
   }
 
+  testWidgets('Offline dictation stays open past 3s until Stop', (t) async {
+    final result = Completer<String>();
+    final calls = <String>[];
+    await start(t, (call) async {
+      calls.add(call.method);
+      if (call.method == 'stop') {
+        result.complete('Taxi 25 dirhams hier');
+        return null;
+      }
+      return result.future;
+    });
+    await t.pump(const Duration(seconds: 8));
+    expect(find.text('0:08'), findsOneWidget);
+    expect(calls, ['dictate']);
+    await t.tap(find.text('Arrêter'));
+    await t.pumpAndSettle();
+    expect(calls, ['dictate', 'stop']);
+    expect(t.widget<TextFormField>(amount).controller!.text, '25');
+    expect(t.widget<TextFormField>(note).controller!.text, 'Taxi');
+  });
+
   testWidgets(
     'Premium records without Android dictation and waits for consent',
     (t) async {

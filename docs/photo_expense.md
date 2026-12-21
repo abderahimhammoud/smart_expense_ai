@@ -10,7 +10,9 @@ En développement, les reçus de démonstration sont fournis par la configuratio
 
 ## Voix
 
-Touchez le micro dans le formulaire et dictez par exemple « café 18 dirhams ». Relisez le texte, le montant proposé et la catégorie. Corrigez les champs puis enregistrez.
+Touchez le micro dans le formulaire et dictez par exemple « café 18 dirhams ». Touchez **Arrêter** dès que vous avez terminé. La durée maximale est de 20 secondes. En local, vous pouvez marquer une pause entre le libellé et le montant pendant la même dictée. Le téléphone peut prendre un court instant pour terminer la dernière phrase.
+
+En mode Premium connecté, vérifiez que vous souhaitez transmettre l’enregistrement puis touchez **Envoyer** pour lancer la transcription. Vous pouvez annuler avant l’envoi. Dans les deux modes, relisez le texte, le montant proposé, la date et la catégorie. Corrigez les champs puis enregistrez.
 
 - Le mode local demande Android 12 ou supérieur, le moteur de reconnaissance sur l’appareil et la langue hors ligne correspondante.
 - La transcription Premium envoie l’enregistrement au même serveur que le Coach. Elle requiert une connexion et les droits Premium serveur. Elle fonctionne sans installer le modèle vocal local.

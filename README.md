@@ -21,6 +21,8 @@ Choisissez **Continuer sans compte**. Les fonctions locales ne nécessitent ni s
 
 ## Suivre un mois
 
+Le [guide pratique](docs/guide.md) explique comment corriger une dépense, retrouver un achat et interpréter les statistiques. Pour changer de téléphone, consultez le [guide de récupération](docs/recovery.md) avant de désinstaller l’application.
+
 1. Définissez le budget mensuel et, si nécessaire, les plafonds par catégorie. Activez la reconduction si vous souhaitez reprendre les limites au mois suivant.
 2. Touchez **+** pour saisir une dépense. Vérifiez la date, le montant et la catégorie. La dictée et le [scan de reçu](docs/photo_expense.md) facilitent la saisie sur Android.
 3. Ajoutez les échéances récurrentes. Pour un paiement déjà saisi, sélectionnez la dépense correspondante. Une liaison ne crée aucun mouvement supplémentaire.
@@ -38,7 +40,7 @@ Le [Coach](docs/coach.md) explique l’enveloppe du jour. Les projections resten
 | Mode | Périmètre |
 | --- | --- |
 | Profil local | Données sur l’appareil. La désinstallation peut les effacer. |
-| Fichier Android | Export manuel de tous les profils, un à la fois. Restauration dans un profil invité vide. Fichier JSON non chiffré, 8 Mo maximum. |
+| Fichier Android | Export manuel du profil actif. Restauration dans un profil invité vide. Fichier JSON non chiffré, 8 Mo maximum. |
 | Compte Premium connecté | Synchronisation facultative des dépenses, budgets mensuels et règles. La fusion propage aussi les suppressions. |
 
 Consultez le [guide de restauration](docs/recovery.md) avant de changer de téléphone. Le paiement simulé local ne donne aucun accès aux services distants.
@@ -46,6 +48,7 @@ Consultez le [guide de restauration](docs/recovery.md) avant de changer de tél�
 ## Documentation
 
 - [Installation et options Android](docs/setup.md) · [Serveur et Premium](docs/cloud.md)
+- [API Node.js](server/README.md) · [Déploiement sur Render](server/RENDER.md)
 - [Architecture et stockage](docs/architecture.md) · [Interface et identité visuelle](docs/design.md)
 - [Coach et calculs](docs/coach.md) · [Reçus et dictée](docs/photo_expense.md) · [Wallet](docs/wallet_capture.md)
 - [Tests et scénarios de vérification](docs/tests.md) · [Publication Android](docs/release.md)
@@ -55,7 +58,7 @@ Consultez le [guide de restauration](docs/recovery.md) avant de changer de tél�
 ```powershell
 flutter analyze --no-pub
 flutter test --no-pub
-node --test server/cloud.test.mjs server/coach.test.mjs server/receipt.test.mjs server/voice.test.mjs
+npm --prefix server test
 ```
 
 Les tests du serveur utilisent Node.js 24. Les essais de paiement sont des démonstrations. La publication demande une configuration de signature et des vérifications sur appareil.

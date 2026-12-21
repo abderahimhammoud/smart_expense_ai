@@ -48,6 +48,7 @@ class _VoiceDialogState extends State<_VoiceDialog> {
   static const channel = MethodChannel('finfloussi/voice');
   String? error;
   bool listening = false;
+  bool stopping = false;
   bool sending = false;
   Uint8List? clip;
   late final String? bearer;
@@ -81,9 +82,11 @@ class _VoiceDialogState extends State<_VoiceDialog> {
   Future<void> _listen() async {
     if (listening || sending) return;
     listening = true;
+    stopping = false;
     seconds = 0;
     ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() => seconds = timer.tick);
+      if (timer.tick >= 20) timer.cancel();
     });
     final language = switch (widget.locale.code) {
       'ar' => 'ar-MA',
@@ -101,7 +104,7 @@ class _VoiceDialogState extends State<_VoiceDialog> {
       } else {
         text = await channel
             .invokeMethod<String>('dictate', {'language': language})
-            .timeout(const Duration(seconds: 30));
+            .timeout(const Duration(seconds: 45));
       }
     } on PlatformException catch (e) {
       problem = e.code;
@@ -139,6 +142,9 @@ class _VoiceDialogState extends State<_VoiceDialog> {
   }
 
   Future<void> _stop() async {
+    if (!listening || stopping) return;
+    ticker?.cancel();
+    setState(() => stopping = true);
     try {
       await channel.invokeMethod<void>('stop');
     } on PlatformException {
@@ -206,9 +212,7 @@ class _VoiceDialogState extends State<_VoiceDialog> {
                     ? 'Transcription en cours…'
                     : clip != null
                     ? 'Dictée Premium'
-                    : bearer != null
-                    ? 'Parlez… (20 s maximum)'
-                    : 'Parlez…',
+                    : 'Parlez… (20 s maximum)',
               ),
             ),
             const SizedBox(height: 12),
@@ -342,9 +346,9 @@ class _VoiceDialogState extends State<_VoiceDialog> {
                     icon: const Icon(Icons.send_rounded),
                     label: Text(context.tr('Envoyer')),
                   ),
-                ] else if (bearer != null && listening)
+                ] else if (listening)
                   FilledButton.icon(
-                    onPressed: _stop,
+                    onPressed: stopping ? null : _stop,
                     style: FilledButton.styleFrom(
                       backgroundColor: colors.error,
                       foregroundColor: colors.onError,

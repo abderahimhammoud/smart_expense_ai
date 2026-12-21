@@ -7,11 +7,11 @@ Après `flutter pub get`, exécutez depuis la racine du dépôt avec Flutter et 
 ```powershell
 flutter analyze --no-pub
 flutter test --no-pub --reporter expanded
-node --test server/cloud.test.mjs server/coach.test.mjs server/receipt.test.mjs server/voice.test.mjs
+npm --prefix server test
 flutter build apk --debug --no-pub
 ```
 
-Pour cibler les calculs, les échéances et les migrations, utilisez cette commande.
+La commande npm lance les suites API, comptes et synchronisation, Coach, reçus et voix définies dans [package.json](../server/package.json). Pour cibler les calculs, les échéances et les migrations, utilisez cette commande.
 
 ```powershell
 flutter test --no-pub test/ledger_backup_test.dart test/recurring_test.dart test/coach/allowance_test.dart test/database_helper_test.dart
@@ -29,6 +29,10 @@ Les tests utilisent des données fictives. Les essais sur un vrai téléphone re
 | Refuser le rapprochement puis ouvrir le paiement récurrent | Choix entre une dépense existante et un nouvel enregistrement |
 | Passer au mois précédent, toucher **+** et choisir un jour | Date reprise par le formulaire. Vérifier le mois dans **Voir tout** |
 | Corriger la date d’un scan et annuler une modification | Journal inchangé après annulation |
+| En mode avion avec le modèle français installé, dire « taxi », marquer une pause puis dire « 25 dirhams » et toucher **Arrêter** | Un seul formulaire à vérifier, montant de 25 MAD, aucune dépense avant validation |
+| Laisser la dictée locale atteindre 20 secondes et recommencer après avoir quitté l’application | Le micro se libère. La nouvelle dictée ne reprend aucun fragment précédent |
+| En Premium connecté, enregistrer la voix et annuler avant **Envoyer** | Aucun envoi audio, journal inchangé |
+| Comparer deux mois puis simuler une économie par catégorie | Les montants enregistrés restent identiques en quittant la simulation |
 | Masquer les montants puis redémarrer | Confidentialité conservée sur les onglets principaux du profil |
 | Passer du profil A à B puis revenir à A | Vérifier dépenses, objectifs, charges, alertes, événements et file Wallet séparément |
 | Exporter puis restaurer sur un profil invité vide | Vérifier les sept tables, la reconduction, les liens, les totaux et les rappels désactivés |
