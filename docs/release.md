@@ -1,5 +1,12 @@
 # FinFloussi — publication Android
 
+## APK de démonstration sans accès aux notifications des autres applications
+
+Sous Windows, après `flutter pub get`, exécutez `.\tools\build-local-release.ps1 -Submission`.
+Le fichier `build/app/outputs/flutter-apk/FinFloussi-Submission.apk` utilise la clé de test locale.
+Cette variante désactive la capture Wallet et retire le service d’écoute du manifeste Android.
+Les rappels de factures restent disponibles.
+
 ## Préparer le paquet
 
 Le paquet de développement conserve l’identifiant `com.example.smart_expense_ai`. Gradle vérifie les paramètres ci-dessous avant de compiler une version de publication. Les valeurs sont fournies uniquement à l’environnement de compilation, par exemple par un gestionnaire de secrets de CI. Ne placez ni mots de passe ni clés dans le dépôt ou dans les paramètres Dart.

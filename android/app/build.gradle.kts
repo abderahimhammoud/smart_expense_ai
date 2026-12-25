@@ -57,6 +57,9 @@ tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
 }
 
 android {
+    if (!walletCapture) {
+        sourceSets.getByName("release").manifest.srcFile("src/noWallet/AndroidManifest.xml")
+    }
     sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("photoDemoAssets").get().asFile)
     buildFeatures { buildConfig = true }
     namespace = "com.example.smart_expense_ai"

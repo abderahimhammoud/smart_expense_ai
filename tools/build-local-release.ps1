@@ -1,3 +1,4 @@
+param([switch]$Submission)
 # Local test builds only. Keep the signing settings scoped to this script.
 $keys = @('JAVA_HOME', 'FINFLOUSSI_APPLICATION_ID', 'FINFLOUSSI_KEY_ALIAS',
     'FINFLOUSSI_STORE_FILE', 'FINFLOUSSI_STORE_PASSWORD', 'FINFLOUSSI_KEY_PASSWORD')
@@ -31,11 +32,17 @@ try {
         if ($LASTEXITCODE -ne 0) {throw 'Key generation failed'}
     }
 
-    flutter build apk --release --no-pub
+    $buildArgs = @('build', 'apk', '--release', '--no-pub')
+    $name = 'FinFloussi-localtest.apk'
+    if ($Submission) {
+        $buildArgs += '--dart-define=WALLET_CAPTURE=false'
+        $name = 'FinFloussi-Submission.apk'
+    }
+    flutter @buildArgs
     if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
     $out = 'build\app\outputs\flutter-apk'
-    Copy-Item -LiteralPath "$out\app-release.apk" -Destination "$out\FinFloussi-localtest.apk"
-    Write-Host "Test only: $out\FinFloussi-localtest.apk"
+    Copy-Item -LiteralPath "$out\app-release.apk" -Destination "$out\$name"
+    Write-Host "Test only: $out\$name"
 } finally {
     foreach ($key in $keys) { [Environment]::SetEnvironmentVariable($key, $previous[$key]) }
     Pop-Location
