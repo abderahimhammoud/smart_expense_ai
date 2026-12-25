@@ -4,14 +4,29 @@ Application Flutter de suivi des dépenses en dirhams marocains, conçue pour An
 
 Mini-projet 07 · ENIAD Berkane · Année universitaire 2026–2027
 
-Le nom technique du paquet Dart reste `smart_expense_ai`.
+## Essayer la version de démonstration
 
-## Démarrer
+Sur un appareil Android 7.0 ou plus récent, ouvrez l’APK fourni avec le projet et choisissez **Continuer sans compte**. Pour tester le suivi mensuel, fixez un budget de 3 000 MAD, ajoutez une dépense de 100 MAD et vérifiez que le solde passe à 2 900 MAD.
 
-Utilisez Flutter avec un SDK Dart compatible avec `pubspec.yaml`, un JDK 17 et un appareil Android ou un émulateur.
+La version de démonstration ne peut pas lire les notifications des autres applications. La capture automatique Wallet est donc absente. Les rappels de factures restent disponibles si vous autorisez FinFloussi à envoyer ses propres notifications.
+
+## Construire l’APK de démonstration sous Windows
+
+Installez Flutter avec Dart `^3.13.7`, Android Studio, le SDK Android et un JDK 17. Dans PowerShell, depuis la racine du dépôt, exécutez les commandes suivantes.
 
 ```powershell
 flutter doctor -v
+flutter pub get
+.\tools\build-local-release.ps1 -Submission
+```
+
+Le script produit **`build/app/outputs/flutter-apk/FinFloussi-Submission.apk`**. Il utilise une clé de test stockée dans le profil Windows. Partagez l’APK séparément du code source et gardez la clé privée. Pour une publication sur Google Play, suivez le [guide de signature](docs/release.md).
+
+## Lancer la version de développement
+
+Connectez un appareil Android ou lancez un émulateur. Le paquet Dart s’appelle `smart_expense_ai`. La version de développement inclut l’option [Wallet](docs/wallet_capture.md).
+
+```powershell
 flutter pub get
 flutter devices
 flutter run

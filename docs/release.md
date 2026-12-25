@@ -43,7 +43,7 @@ Le paiement local de démonstration reste accessible sans inscription et ne donn
 
 Après `flutter pub get`, exécutez `.\tools\build-local-release.ps1` depuis la racine. Le script utilise `JAVA_HOME` ou le JDK intégré à Android Studio. Il crée une clé de test et protège son mot de passe avec le compte Windows dans `%LOCALAPPDATA%\FinFloussi\localtest`. Il rétablit les variables de signature en quittant.
 
-Installez uniquement pour les essais `build/app/outputs/flutter-apk/FinFloussi-localtest.apk`. Son identifiant `com.finfloussi.localtest` permet de conserver l’application de développement à côté. Les deux installations ont des données distinctes. Le fichier `app-release.apk` issu de cette commande porte aussi la signature de test. Pour publier, reconstruisez le paquet avec les paramètres de publication ci-dessus.
+Sans `-Submission`, le script produit `build/app/outputs/flutter-apk/FinFloussi-localtest.apk` avec l’option Wallet. Les deux variantes de test utilisent le même identifiant `com.finfloussi.localtest` et la même clé sur ce poste. Installer l’une remplace l’autre. La version de développement peut coexister avec elles et conserve ses propres données. Pour publier, reconstruisez le paquet avec les paramètres de publication ci-dessus.
 
 Vérifiez la lecture d’un reçu en mode avion sur cette version. Le scanner local utilise le modèle latin. Les règles de `android/app/proguard-rules.pro` ignorent les avertissements liés aux modèles facultatifs absents. Si vous activez un autre modèle, ajoutez sa dépendance et retirez les règles correspondantes.
 

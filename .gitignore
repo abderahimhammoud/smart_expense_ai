@@ -76,7 +76,6 @@ server/*.key
 /Presentation/
 /output/pdf/
 /tmp/pdfs/
-/assets/finfloussi_logo.png
 /flutter_*.png
 node_modules/
 *.jks
