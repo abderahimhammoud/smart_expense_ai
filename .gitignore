@@ -4,6 +4,7 @@
 *.pyc
 *.swp
 .DS_Store
+Thumbs.db
 .atom/
 .build/
 .buildlog/
@@ -31,6 +32,11 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+**/build/
+.gradle/
+.expo/
+dist/
+local.properties
 /coverage/
 
 # Symbolication related
@@ -50,6 +56,11 @@ app.*.map.json
 
 .env
 .env.*
+!.env.example
+*.p12
+*.dpapi
+*.pem
+*.key
 
 finfloussi.sqlite*
 server/.lan/
@@ -63,6 +74,9 @@ server/*.pem
 server/*.key
 /FinFloussi-Render/
 /Presentation/
+/output/pdf/
+/tmp/pdfs/
+/assets/finfloussi_logo.png
 /flutter_*.png
 node_modules/
 *.jks
